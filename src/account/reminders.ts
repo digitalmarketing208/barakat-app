@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Lang } from '../i18n';
+import { reorderFireDate } from './reorder';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
@@ -15,7 +16,7 @@ Notifications.setNotificationHandler({
 const KEY = 'eyeHealth.v1';
 const LEGACY_REST_KEY = 'rest';
 const CHANNEL = 'eye-health';
-const IDS = { rest: 'eye-rest-20-20-20', eyeTest: 'eye-test-yearly', rx: 'rx-expiry', booking: 'booking-reminder' } as const;
+const IDS = { rest: 'eye-rest-20-20-20', eyeTest: 'eye-test-yearly', rx: 'rx-expiry', booking: 'booking-reminder', reorder: 'lens-reorder' } as const;
 
 export const RX_VALID_MONTHS = 12;
 const RX_WARN_DAYS = 14;
@@ -180,5 +181,26 @@ export async function scheduleBookingReminder(at: Date, branch: string, time: st
     return true;
   } catch {
     return false;
+  }
+}
+
+/** One-off "time to reorder your contact lenses" reminder (local notification). Returns the fire date, or null when not allowed. */
+export async function scheduleReorderReminder(supplyDays: number, productTitle: string, handle: string, lang: Lang): Promise<Date | null> {
+  if (!(await ensurePermission())) return null;
+  const fire = reorderFireDate(supplyDays);
+  try {
+    await cancel(IDS.reorder);
+    await Notifications.scheduleNotificationAsync({
+      identifier: IDS.reorder,
+      content: {
+        title: lang === 'ar' ? 'حان وقت تجديد عدساتك' : 'Time to reorder your lenses',
+        body: lang === 'ar' ? `${productTitle} - اطلبها الآن قبل أن تنتهي` : `${productTitle} - order now before you run out`,
+        data: { screen: 'Product', handle },
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fire, channelId: CHANNEL },
+    });
+    return fire;
+  } catch {
+    return null;
   }
 }

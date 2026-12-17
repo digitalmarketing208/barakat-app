@@ -18,6 +18,8 @@ import { NewLine, Product, ShopifyConfigError, Variant, fetchProduct, fetchProdu
 import { EMPTY_LENS, LensPicker, LensState, isBasic, lensAlert, lensName, useLensAddons } from '../LensPicker';
 import { whatsapp } from '../links';
 import type { RootParams } from '../types';
+import { REORDER_PLANS } from '../account/reorder';
+import { scheduleReorderReminder } from '../account/reminders';
 import { Gallery, GalleryViewer, Rect } from '../product/Gallery';
 import { StickyBar } from '../product/StickyBar';
 import { ActionTile, DeliveryCard, FrameFit, LinkRow, ProductNotes, PickupCard, Reviews, SizeGuide } from '../product/Sections';
@@ -288,6 +290,22 @@ export default function ProductScreen() {
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: !canBuy ? colors.muted : qty != null && qty <= 5 ? colors.amber : colors.success }} />
             <T style={{ fontSize: 13, color: colors.muted }}>{!canBuy ? t('soldOut') : qty != null && qty <= 5 ? t('lowStock') : t('inStock')}</T>
           </View>
+
+          {isContact && (
+            <Pressable accessibilityRole="button" accessibilityLabel={lang === 'ar' ? 'ذكّرني بإعادة الطلب' : 'Remind me to reorder'}
+              onPress={() => {
+                Alert.alert(lang === 'ar' ? 'ذكّرني بإعادة الطلب' : 'Remind me to reorder', lang === 'ar' ? 'كم تكفيك العبوة؟' : 'How long does one supply last?', [
+                  ...REORDER_PLANS.map((pl) => ({ text: pl[lang], onPress: () => { void scheduleReorderReminder(pl.days, p.title, p.handle, lang).then((d) => {
+                    Alert.alert(d ? (lang === 'ar' ? 'تم ضبط التذكير' : 'Reminder set') : (lang === 'ar' ? 'فعّل الإشعارات لضبط التذكير' : 'Turn on notifications to set the reminder'));
+                  }); } })),
+                  { text: lang === 'ar' ? 'إلغاء' : 'Cancel', style: 'cancel' as const },
+                ]);
+              }}
+              style={{ flexDirection: row, alignItems: 'center', gap: 8, minHeight: 44 }}>
+              <Ionicons name="notifications-outline" size={18} color={colors.red} />
+              <T style={{ color: colors.red, fontFamily: font.bold, fontSize: 13 }}>{lang === 'ar' ? 'ذكّرني بإعادة الطلب' : 'Remind me to reorder'}</T>
+            </Pressable>
+          )}
 
           {realOptions.map((o) => (
             <View key={o.name} style={{ gap: 8, marginTop: 8 }}>
