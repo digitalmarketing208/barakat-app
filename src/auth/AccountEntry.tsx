@@ -43,7 +43,7 @@ export function AccountRow({ style }: { style?: StyleProp<ViewStyle> }) {
 }
 
 /** Round icon sized like the TopBar buttons (38pt, white glyph on translucent white). */
-  const e = useEntry();
+export function AccountIconButton({ style, color = '#fff' }: { style?: StyleProp<ViewStyle>; color?: string }) {
   const { rtl } = useI18n();
   const e = useEntry();
   const s = useAuthStrings();
