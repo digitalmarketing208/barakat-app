@@ -1,3 +1,4 @@
+import { CONTACT } from '../config';
 // Run: npx tsx src/catalog-offline/measure.ts [products=2900]
 // Builds a realistic MOCK catalog (Arabic + English titles, vendors, tags, variants, CDN image paths), encodes it with the
 // real snapshot codec and prints sizes + a few local-query timings. No network, no device.
@@ -33,7 +34,7 @@ function mockNode(i: number, ar: boolean): RawNode {
     title: ar ? `${word(true, ti)} ${vendorsAr[vi % vendorsAr.length]} ${model} ${pick(['رجالي', 'نسائي', 'للجنسين'])} ${pick(['كلاسيكي', 'عصري', 'رياضي', 'أنيق'])}` : `${vendors[vi]} ${model} ${pick(['Mens', 'Women', 'Unisex'])} ${word(false, ti)} ${pick(['Classic', 'Modern', 'Sport', 'Elegant'])}`,
     vendor: vendors[vi], productType: types[ti], tags: Array.from({ length: 4 + Math.floor(rnd() * 5) }, () => pick(tags)).filter((x, j, a) => a.indexOf(x) === j),
     availableForSale: nodes.some((n) => n.availableForSale), createdAt: new Date(1.6e12 + i * 3.2e6).toISOString(), featuredImage: { url: nodes[0].image!.url },
-    priceRange: { minVariantPrice: { amount: `${base}.0`, currencyCode: 'SAR' }, maxVariantPrice: { amount: `${base}.0` } },
+    priceRange: { minVariantPrice: { amount: `${base}.0`, currencyCode: CONTACT.currency }, maxVariantPrice: { amount: `${base}.0` } },
     compareAtPriceRange: { minVariantPrice: { amount: nodes[0].compareAtPrice?.amount ?? '0.0' } },
     options: [{ name: 'Color' }, { name: 'Size' }], variants: { nodes },
   };

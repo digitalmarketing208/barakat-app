@@ -1,3 +1,4 @@
+import { CONTACT } from '../config';
 // Storefront calls used only by the product / cart / wishlist experience.
 // NOTE: gql() disk-caches any query whose text does not contain the word "cart"; keep read queries free of it.
 import { Product, Variant, fetchProducts, gql } from '../shopify';
@@ -154,7 +155,7 @@ export async function applyPromoCode(cartId: string, code: string | null): Promi
         cart { id discountCodes { code applicable } cost { totalAmount { amount currencyCode } } } userErrors { message } } }`,
       { cartId, codes: code ? [code] : [] });
     const r = d.cartDiscountCodesUpdate;
-    if (!code) return { status: 'applied', total: Number(r.cart?.cost.totalAmount.amount ?? 0), currency: r.cart?.cost.totalAmount.currencyCode ?? 'SAR' };
+    if (!code) return { status: 'applied', total: Number(r.cart?.cost.totalAmount.amount ?? 0), currency: r.cart?.cost.totalAmount.currencyCode ?? CONTACT.currency };
     if (r.userErrors.length || !r.cart) return { status: 'invalid' };
     const hit = r.cart.discountCodes.find((x) => x.code.toLowerCase() === code.toLowerCase());
     if (!hit?.applicable) {

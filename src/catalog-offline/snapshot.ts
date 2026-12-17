@@ -84,7 +84,8 @@ export type Loaded = {
   snap: Snapshot; recs: PRec[]; byHandle: Map<string, number>; hay: string[]; cols: Map<string, { title: string; img: string; items: number[] }>;
   currency: string;
 };
-const CUR = 'SAR';
+import { CONTACT } from '../config';
+const CUR = CONTACT.currency;
 export const norm = (s: string): string => s.toLowerCase()
   .replace(/[ً-ٰٟـ‎‏]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
   .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660));

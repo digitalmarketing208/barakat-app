@@ -1,3 +1,4 @@
+import { CONTACT } from './config';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -110,7 +111,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // The saved copy makes the cart visible immediately and with no connection.
         let saved: Cart | null = null;
         try { const c = snap ? (JSON.parse(snap) as Cart) : null; if (c && Array.isArray(c.lines) && c.cost?.subtotalAmount && c.cost?.totalAmount) saved = c; } catch { /* damaged copy: reload from Shopify */ }
-        if (id) server.current = saved && saved.id === id ? saved : { id, checkoutUrl: '', totalQuantity: 0, cost: { subtotalAmount: { amount: '0', currencyCode: 'SAR' }, totalAmount: { amount: '0', currencyCode: 'SAR' } }, lines: [] };
+        if (id) server.current = saved && saved.id === id ? saved : { id, checkoutUrl: '', totalQuantity: 0, cost: { subtotalAmount: { amount: '0', currencyCode: CONTACT.currency }, totalAmount: { amount: '0', currencyCode: CONTACT.currency } }, lines: [] };
         publish();
       } catch { /* storage unavailable: start empty */ }
       ready.current = true;

@@ -75,7 +75,7 @@ export const FreeDeliveryBar = memo(function FreeDeliveryBar({ subtotal }: { sub
         <T style={{ flex: 1, fontFamily: font.bold, fontSize: 13.5, color: done ? colors.success : colors.text }}>
           {done ? t('freeDeliveryDone') : t('freeDeliveryLeft', { n: Math.ceil(left) })}
         </T>
-        {!done && <T style={{ color: colors.muted, fontSize: 12 }}>{s('away', { n: Math.ceil(left) })}</T>}
+        {!done && <T style={{ color: colors.muted, fontSize: 12 }}>{s('away', { n: Math.ceil(left), cur: t('sar') })}</T>}
       </View>
       <View style={[p.track, { flexDirection: row }]}>
         <Animated.View style={[{ height: '100%', borderRadius: 5, backgroundColor: done ? colors.success : colors.amber }, fill]} />

@@ -1,3 +1,4 @@
+import { CONTACT } from '../config';
 // Offline cart: pure helpers that describe a cart change, apply it to a local copy (so the cart is usable with
 // no connection) and replay it against Shopify later. No React / native imports, so it is unit-testable in Node.
 import type { Cart, NewLine } from '../shopify';
@@ -55,12 +56,12 @@ const recalc = (cart: Cart, pending: boolean): Cart => {
 /** Apply one change to a local copy of the cart (optimistic view). Never mutates its input. */
 export function applyLocal(cart: Cart | null, op: CartOp): Cart | null {
   if (op.t === 'add') {
-    const base: Cart = cart ?? { id: 'local', checkoutUrl: '', totalQuantity: 0, cost: { subtotalAmount: { amount: '0', currencyCode: 'SAR' }, totalAmount: { amount: '0', currencyCode: 'SAR' } }, lines: [] };
+    const base: Cart = cart ?? { id: 'local', checkoutUrl: '', totalQuantity: 0, cost: { subtotalAmount: { amount: '0', currencyCode: CONTACT.currency }, totalAmount: { amount: '0', currencyCode: CONTACT.currency } }, lines: [] };
     const lines = base.lines.map((l) => ({ ...l }));
     op.lines.forEach((n, i) => {
       const hit = lines.find((l) => l.merchandise.id === n.variantId && sameAttrs(l.attributes, n.attributes));
       if (hit) { hit.quantity += n.quantity; return; }
-      const info = variantInfo(n.variantId) ?? { id: n.variantId, title: 'Default Title', product: { title: '…', handle: '' }, image: null, price: { amount: '0', currencyCode: 'SAR' } };
+      const info = variantInfo(n.variantId) ?? { id: n.variantId, title: 'Default Title', product: { title: '…', handle: '' }, image: null, price: { amount: '0', currencyCode: CONTACT.currency } };
       lines.push({ id: `local:${op.id}:${i}`, quantity: n.quantity, attributes: n.attributes ?? [], merchandise: info });
     });
     return recalc({ ...base, lines }, true);

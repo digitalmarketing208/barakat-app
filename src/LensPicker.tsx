@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
+import { REGION, REGIONS } from './config';
 import { colors, font, radius, shadow } from './theme';
 import { tint } from './product/tint';
 import { useI18n } from './i18n';
@@ -136,7 +137,7 @@ export function LensPicker({ addons, value, onChange, productHandle }: Props) {
                   <T style={{ fontFamily: font.bold, fontSize: 14 }}>{lensName(l, lang)}</T>
                   <T style={{ color: colors.muted, fontSize: 12 }}>{ar ? l.descAr : l.descEn}</T>
                 </View>
-                <Text style={{ fontFamily: font.black, color: colors.red, writingDirection: rtl ? 'rtl' : 'ltr' }}>+{price} {ar ? 'ر.س' : 'SAR'}</Text>
+                <Text style={{ fontFamily: font.black, color: colors.red, writingDirection: rtl ? 'rtl' : 'ltr' }}>+{price} {REGIONS[REGION.code].cur[ar ? 'ar' : 'en']}</Text>
               </Pressable>
             );
           })}

@@ -3,7 +3,9 @@ import { FlatList, Linking, Pressable, Text, View } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { colors, font } from '../theme';
+import { Ionicons } from '@expo/vector-icons';
+import { useL } from '../account/kit';
+import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { TopBar } from '../TopBar';
 import { ErrorState, ProductCard, ProductCardSkeleton } from '../ui';
@@ -68,7 +70,8 @@ const RAILS: { col: string; title: RailKey; sub: 'newArrSub' | 'gamerSub' | 'eye
 
 export default function HomeScreen() {
   const nav = useNavigation<Nav>();
-  const { t } = useI18n();
+  const { t, row, align } = useI18n();
+  const L = useL();
   const [searching, setSearching] = useState(false);
   const { list } = useNearest();
   const y = useSharedValue(0);
@@ -97,6 +100,14 @@ export default function HomeScreen() {
         <PersonalSections onOpen={open} onResume={resume} />
         <CategoryTiles onGo={go} />
         <Promises />
+        <Pressable onPress={() => nav.navigate('InsuranceGuide')} accessibilityRole="button" accessibilityLabel={L('تحقق من تغطية تأمينك', 'Check your insurance coverage')}
+          style={{ marginHorizontal: 20, marginTop: 20, padding: 16, borderRadius: radius.lg, backgroundColor: colors.maroon, flexDirection: row, alignItems: 'center', gap: 12 }}>
+          <Ionicons name="shield-checkmark" size={28} color={colors.gold} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: font.black, fontSize: 15, color: '#fff', textAlign: align }}>{L('تحقق من تغطية تأمينك', 'Check your insurance coverage')}</Text>
+            <Text style={{ fontFamily: font.regular, fontSize: 12, color: '#F3D9DA', textAlign: align, marginTop: 2 }}>{L('اعرف كيف تستخدم تأمينك عند نظارات البركات', 'See how to use your insurance at Barakat Optical')}</Text>
+          </View>
+        </Pressable>
 
         {RAILS.map((r, i) => (
           <Later key={r.col} ms={i === 0 ? 0 : 500 * i}><View>
