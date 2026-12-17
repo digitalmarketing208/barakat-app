@@ -15,7 +15,7 @@ import { useI18n } from '../i18n';
 import { useStore } from '../store';
 import { Button, ErrorState, ProductCard, SectionHeader, Skeleton, T } from '../ui';
 import { NewLine, Product, ShopifyConfigError, Variant, fetchProduct, fetchProducts, money, sized } from '../shopify';
-import { EMPTY_LENS, LensPicker, LensState, lensAlert, lensName, useLensAddons } from '../LensPicker';
+import { EMPTY_LENS, LensPicker, LensState, isBasic, lensAlert, lensName, useLensAddons } from '../LensPicker';
 import { whatsapp } from '../links';
 import type { RootParams } from '../types';
 import { Gallery, GalleryViewer, Rect } from '../product/Gallery';
@@ -202,8 +202,9 @@ export default function ProductScreen() {
   const qty = variant?.quantityAvailable;
   const canBuy = !!variant?.availableForSale;
   const realOptions = p.options.filter((o) => !(o.name === 'Title' && o.values.length === 1));
-  const addon = lensState.lens ? addons?.[lensState.lens.handle] ?? null : null;
-  const lensPrice = isFrame && lensState.lens ? addon?.price ?? lensState.lens.price : 0;
+  const paidLens = !isBasic(lensState.lens);
+  const addon = paidLens && lensState.lens ? addons?.[lensState.lens.handle] ?? null : null;
+  const lensPrice = isFrame && paidLens && lensState.lens ? addon?.price ?? lensState.lens.price : 0;
   const recentOthers = recent.filter((h) => h !== handle);
   const wished = isWished(p.handle);
   const cartCount = cart?.totalQuantity ?? 0;
@@ -212,7 +213,7 @@ export default function ProductScreen() {
     if (!variant || adding) return;
     setAddErr(false);
     if (isFrame && lensAlert(lensState, lang)) return;
-    const lens = isFrame ? lensState.lens : null;
+    const lens = isFrame && paidLens ? lensState.lens : null;
     if (lens && !addon) {
       Alert.alert(lang === 'ar' ? 'العدسات' : 'Lenses', lang === 'ar' ? 'تعذّر تحميل العدسة، حاول مرة أخرى' : 'This lens could not be loaded, please try again');
       return;
@@ -232,6 +233,11 @@ export default function ProductScreen() {
             { key: '_group', value: group }] },
         ];
         await addLines(lines);
+      } else if (isFrame) {
+        // Basic lenses are included in the frame price: no extra line, just the choice recorded on the frame.
+        await addLines([{ variantId: variant.id, quantity: 1, attributes: [
+          { key: 'Lens', value: lensName(lensState.lens ?? EMPTY_LENS.lens!, lang) },
+          { key: 'Prescription', value: lensState.rx === 'yes' ? 'Yes' : 'No' }] }]);
       } else {
         await addToCart(variant.id);
       }
@@ -239,7 +245,7 @@ export default function ProductScreen() {
       setJustAdded(true);
       if (addedTimer.current) clearTimeout(addedTimer.current);
       addedTimer.current = setTimeout(() => setJustAdded(false), 3200);
-      if (lens && lensState.rx === 'yes') {
+      if (isFrame && lensState.rx === 'yes') {
         Alert.alert(
           lang === 'ar' ? 'أرسل وصفتك الطبية' : 'Send your prescription',
           lang === 'ar' ? 'أرسل صورة الوصفة لفريقنا عبر واتساب لتجهيز عدساتك' : 'Send the prescription photo to our team via WhatsApp so we can prepare your lenses',

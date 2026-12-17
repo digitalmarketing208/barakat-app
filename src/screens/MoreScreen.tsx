@@ -11,7 +11,9 @@ import { useI18n } from '../i18n';
 import { TopBar } from '../TopBar';
 import { T } from '../ui';
 import { whatsapp } from '../links';
-import { CONTACT } from '../config';
+import { CONTACT, REGION, uaeEnabled } from '../config';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Updates from 'expo-updates';
 import type { RootParams } from '../types';
 import { EyeHealthHub } from '../account/EyeHealthHub';
 import { alpha, onBrand, onBrandSoft, tintRed, useL } from '../account/kit';
@@ -49,6 +51,8 @@ export default function MoreScreen() {
         <View style={{ padding: 16, gap: 12 }}>
           <AccountRow />
           <OfflineCatalogCard />
+          {REGION.code === 'SA' && (
+          <>
           <Pressable onPress={() => nav.navigate('Rewards')} accessibilityRole="button" accessibilityLabel={L('مكافآت البركات', 'Barakat Rewards')}
             style={[{ borderRadius: radius.lg, overflow: 'hidden' }, shadow]}>
             <LinearGradient colors={[colors.red, colors.maroon]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { flexDirection: row }]}>
@@ -62,12 +66,15 @@ export default function MoreScreen() {
           </Pressable>
 
           <Row icon="diamond-outline" title="Barakat Plus / Max" sub={L('اشتراكات سنوية بمزايا حصرية', 'Annual plans with exclusive perks')} onPress={() => nav.navigate('Plans')} />
+          </>
+          )}
 
           <Group title={L('خدماتنا', 'Services')} />
           <Row icon="calendar-outline" title={t('bookExam')} sub={t('bookExamSub')} onPress={() => nav.navigate('Booking')} />
           <Row icon="document-text-outline" title={t('uploadRx')} sub={t('uploadRxSub')} onPress={() => nav.navigate('Prescription')} />
           <Row icon="sparkles-outline" title={t('smartFinder')} sub={t('smartFinderSub')} onPress={() => nav.navigate('Finder')} />
           <Row icon="book-outline" title={t('lensGuide')} sub={t('lensGuideSub')} onPress={() => nav.navigate('LensGuide')} />
+          <Row icon="shield-checkmark-outline" title={L('دليل استخدام التأمين', 'Using your insurance')} sub={L('خطوات الاستفادة من تأمينك', 'Steps to use your insurance')} onPress={() => nav.navigate('InsuranceGuide')} />
           <Row icon="heart-outline" title={t('wishlist')} onPress={() => nav.navigate('Wishlist')} />
           <Row icon="cube-outline" title={t('orderTrack')} sub={t('orderTrackSub')}
             onPress={() => whatsapp(L('مرحباً، أرغب بمعرفة حالة طلبي رقم: ', 'Hello, I would like to check my order number: '))} />
@@ -76,11 +83,20 @@ export default function MoreScreen() {
           <EyeHealthHub onBook={() => nav.navigate('Booking')} />
 
           <Group title={L('الإعدادات والتواصل', 'Settings and contact')} />
+          {uaeEnabled && (
+            <Row icon="earth-outline" title={L('الدولة', 'Country')} sub={REGION.code === 'AE' ? L('الإمارات', 'United Arab Emirates') : L('السعودية', 'Saudi Arabia')}
+              right={<T style={{ fontFamily: font.bold, color: colors.red }}>{REGION.code === 'AE' ? L('السعودية', 'Saudi Arabia') : L('الإمارات', 'UAE')}</T>}
+              onPress={async () => {
+                await AsyncStorage.multiRemove(['cartId', 'cartSnap', 'cartOps']).catch(() => {});
+                await AsyncStorage.setItem('region', REGION.code === 'AE' ? 'SA' : 'AE').catch(() => {});
+                Updates.reloadAsync().catch(() => {});
+              }} />
+          )}
           <Row icon="language-outline" title={t('language')} onPress={() => setLang(lang === 'ar' ? 'en' : 'ar')}
             right={<T style={{ fontFamily: font.bold, color: colors.red }}>{lang === 'ar' ? 'English' : 'العربية'}</T>} />
           <Row icon="ear-outline" title={t('hearing')} sub={t('hearingSub')} onPress={() => Linking.openURL('https://linktr.ee/barakatha')} />
-          <Row icon="call-outline" title={t('tollFree')} sub={'‎800 124 8882'} onPress={() => Linking.openURL(`tel:${CONTACT.tollFree}`)} />
-          <Row icon="logo-whatsapp" title={t('whatsapp')} sub={'‎+966 55 907 1446'} onPress={() => whatsapp(L('مرحباً', 'Hello'))} />
+          <Row icon="call-outline" title={L('الخط الساخن', 'Hotline')} sub={'‎800 124 8882'} onPress={() => Linking.openURL(`tel:${CONTACT.tollFree}`)} />
+          <Row icon="logo-whatsapp" title={t('whatsapp')} sub={'‎800 124 8882'} onPress={() => whatsapp(L('مرحباً', 'Hello'))} />
           <Row icon="globe-outline" title="barakatoptical.com.sa" onPress={() => Linking.openURL('https://barakatoptical.com.sa')} />
           <T style={{ textAlign: 'center', color: colors.muted, fontSize: 12, marginTop: 8 }}>{t('about')} · {t('version')} 1.0.0</T>
         </View>

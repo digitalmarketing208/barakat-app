@@ -18,6 +18,7 @@ import WishlistScreen from './screens/WishlistScreen';
 import FinderScreen from './screens/FinderScreen';
 import PrescriptionScreen from './screens/PrescriptionScreen';
 import BookingScreen from './screens/BookingScreen';
+import InsuranceGuideScreen from './screens/InsuranceGuideScreen';
 import LensGuideScreen from './screens/LensGuideScreen';
 import { SignInScreen, AccountScreen } from './auth';
 import PlansScreen from './screens/PlansScreen';
@@ -79,6 +80,7 @@ export default function Navigation() {
         <Stack.Screen name="Prescription" component={PrescriptionScreen} />
         <Stack.Screen name="Booking" component={BookingScreen} />
         <Stack.Screen name="LensGuide" component={LensGuideScreen} />
+        <Stack.Screen name="InsuranceGuide" component={InsuranceGuideScreen} />
         <Stack.Screen name="Rewards" component={RewardsRoute} />
         <Stack.Screen name="Plans" component={PlansScreen} />
         <Stack.Screen name="ReceiptScan" component={ReceiptScanScreen} />

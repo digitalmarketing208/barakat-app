@@ -4,6 +4,7 @@ export const colors = {
   dark: '#3B0204',
   beige: '#E0DDCE',
   amber: '#FFB547',
+  gold: '#DBC28A',
   bg: '#FAF8F4',
   card: '#FFFFFF',
   text: '#1E1415',
@@ -23,8 +24,9 @@ export const shadow = {
 };
 
 export const font = {
-  regular: 'Tajawal_400Regular',
-  medium: 'Tajawal_500Medium',
-  bold: 'Tajawal_700Bold',
-  black: 'Tajawal_800ExtraBold',
+  // Almarai matches the live site theme (no 500 weight: medium uses regular)
+  regular: 'Almarai_400Regular',
+  medium: 'Almarai_400Regular',
+  bold: 'Almarai_700Bold',
+  black: 'Almarai_800ExtraBold',
 };

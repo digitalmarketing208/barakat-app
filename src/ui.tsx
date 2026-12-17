@@ -16,7 +16,7 @@ import { displayPrice, offerForProduct, useOfferNow } from './offers';
 export const T = ({ style, children, ...p }: React.ComponentProps<typeof Text>) => {
   const { align, rtl } = useI18n();
   const fs = (StyleSheet.flatten(style) as TextStyle | undefined)?.fontSize ?? 14;
-  // Tajawal has tall ascenders: give every text an explicit line height so Arabic/English never clip
+  // Almarai needs generous line height: give every text an explicit line height so Arabic/English never clip
   return <Text {...p} style={[{ fontFamily: font.regular, color: colors.text, textAlign: align, writingDirection: rtl ? 'rtl' : 'ltr', fontSize: fs, lineHeight: Math.round(fs * 1.5) }, style]}>{children}</Text>;
 };
 

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { REGION, REGIONS } from './config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
 
@@ -151,7 +152,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       lang, rtl,
       setLang: (l) => { applyLang(l); setLangState(l); AsyncStorage.setItem('lang', l).catch(() => {}); },
       t: (k, vars) => {
-        let s: string = dict[lang][k] ?? dict.en[k] ?? String(k);
+        let s: string = k === 'sar' ? REGIONS[REGION.code].cur[lang] : dict[lang][k] ?? dict.en[k] ?? String(k);
         if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, String(b));
         return s;
       },

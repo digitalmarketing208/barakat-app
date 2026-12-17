@@ -367,7 +367,17 @@ function GroupCard({ g, busy, onQty, onRemove, onSave, onOpen, onRx }: {
           <T style={{ fontFamily: font.bold, fontSize: 13.5 }}>{price(g.lens.merchandise.price)}</T>
         </View>
       )}
-      {!!g.lens && rx === 'Yes' && (
+      {!g.lens && !orphanLens && !!lensName && (
+        <View style={[c.lens, { flexDirection: row }]}>
+          <View style={c.lensIcon}><Ionicons name="checkmark" size={16} color={colors.success} /></View>
+          <View style={{ flex: 1 }}>
+            <T numberOfLines={2} style={{ fontFamily: font.bold, fontSize: 13 }}>{s('lens')}: {lensName}</T>
+            {!!rx && <T style={{ color: colors.muted, fontSize: 12 }}>{s('rx')}: {rx === 'Yes' ? s('rxYes') : s('rxNo')}</T>}
+          </View>
+          <T style={{ fontFamily: font.bold, fontSize: 13, color: colors.success }}>{s('included')}</T>
+        </View>
+      )}
+      {!orphanLens && rx === 'Yes' && (
         <Pressable onPress={onRx} accessibilityRole="button" style={{ flexDirection: row, alignItems: 'center', gap: 6 }}>
           <Ionicons name="document-text-outline" size={15} color={colors.red} />
           <Text style={{ fontFamily: font.bold, fontSize: 12.5, color: colors.red }}>{s('sendRx')}</Text>

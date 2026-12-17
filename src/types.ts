@@ -22,4 +22,5 @@ export type RootParams = {
   Account: undefined;
   Booking: { branch?: string } | undefined;
   LensGuide: undefined;
+  InsuranceGuide: undefined;
 };
