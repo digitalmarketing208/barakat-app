@@ -552,12 +552,21 @@ export function SecurityPrivacySection({ profile }: { profile: Profile }) {
       <Divider />
       <T style={{ fontFamily: font.bold }}>{s('deleteAccount')}</T>
       <T style={{ color: colors.muted, fontSize: 12 }}>{s('deleteAccountSub')}</T>
-      <View style={{ flexDirection: row, gap: 18, marginTop: 6, flexWrap: 'wrap' }}>
-        <LinkButton title={s('deleteViaWhatsapp')} icon="logo-whatsapp" onPress={() => { whatsapp(deleteMsg).catch(() => {}); }} />
-        {AUTH.privacyEmail ? (
-          <LinkButton title={s('deleteViaEmail')} icon="mail-outline"
-            onPress={() => { Linking.openURL(`mailto:${AUTH.privacyEmail}?subject=${encodeURIComponent(s('deleteSubject'))}&body=${encodeURIComponent(deleteMsg)}`).catch(() => {}); }} />
-        ) : null}
+      <View style={{ marginTop: 8 }}>
+        <Button title="حذف الحساب / Delete account" icon="trash-outline" variant="ghost"
+          onPress={() => Alert.alert(s('deleteQTitle'), s('deleteQ'), [
+            { text: s('cancel'), style: 'cancel' },
+            { text: s('deleteBtn'), style: 'destructive', onPress: () => {
+              // Shopify's Customer Account API has no account-deletion mutation, so the request goes to support (email, else WhatsApp).
+              // Then the phone is wiped and the user is signed out. Support deletes the customer in Shopify admin.
+              if (AUTH.privacyEmail) Linking.openURL(`mailto:${AUTH.privacyEmail}?subject=${encodeURIComponent(s('deleteSubject'))}&body=${encodeURIComponent(deleteMsg)}`).catch(() => {});
+              else whatsapp(deleteMsg).catch(() => {});
+              setTimeout(() => {
+                void signOut({ wipeLocal: true });
+                Alert.alert(s('deleteDoneTitle'), s('deleteDone'));
+              }, 800);
+            } },
+          ])} />
       </View>
       <Divider />
       <Pressable onPress={() => confirm(s('wipeQ'), s('remove'), s('cancel'), () => { void signOut({ wipeLocal: true }); })} accessibilityRole="button" accessibilityLabel={s('wipeLocal')}

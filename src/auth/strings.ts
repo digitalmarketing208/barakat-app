@@ -37,7 +37,7 @@ const ar = {
   rewardsNotMember: 'رقمك موثّق لكنك لست عضواً بعد. انضم من صفحة المكافآت.', rewardsMismatch: 'رقم العضوية يختلف عن رقم جوال حسابك.', rewardsError: 'تعذّر تحميل المكافآت', tierMember: 'عضو', tierSilver: 'فضي', tierGold: 'ذهبي',
   security: 'الأمان', biometric: 'قفل الحساب بالبصمة أو الوجه', biometricSub: 'يُطلب عند فتح حسابك', biometricPrompt: 'تأكيد هويتك', biometricUnavailable: 'أضف بصمة أو قفل شاشة من إعدادات الجوال أولاً',
   privacy: 'الخصوصية والبيانات', deleteAccount: 'طلب حذف الحساب', deleteAccountSub: 'نحذف حسابك وبياناتك خلال المدة النظامية', deleteViaWhatsapp: 'عبر واتساب', deleteViaEmail: 'عبر البريد',
-  deleteMsg: 'مرحباً، أرغب بحذف حسابي وبياناتي لدى بركات للبصريات. البريد المسجّل: {email}', deleteSubject: 'طلب حذف حساب',
+  deleteMsg: 'مرحباً، أرغب بحذف حسابي وبياناتي لدى بركات للبصريات. البريد المسجّل: {email}', deleteSubject: 'طلب حذف حساب', deleteBtn: 'حذف الحساب', deleteQTitle: 'حذف الحساب', deleteQ: 'سنرسل طلب حذف حسابك وبياناتك لفريقنا، ثم يُمسح ما حُفظ على هذا الجوال وتُسجَّل خروجك. لا يمكن التراجع عن هذا الإجراء. المتابعة؟', deleteDoneTitle: 'تم تسجيل طلبك', deleteDone: 'أرسل رسالة الطلب من تطبيق البريد أو واتساب ليصلنا. نؤكد الحذف خلال المدة النظامية. تم مسح بياناتك من هذا الجوال وتسجيل خروجك.',
   wipeLocal: 'حذف بياناتي من هذا الجوال', wipeLocalSub: 'يمسح الوصفات والبيانات المحفوظة ويسجّل خروجك', wipeQ: 'سيُحذف كل ما حُفظ على هذا الجوال (الوصفات والملف المحفوظ) وتُسجَّل خروجك. المتابعة؟',
   signOutQ: 'تسجيل الخروج من حسابك؟', hello: 'أهلاً، {name}',
 };
@@ -76,7 +76,7 @@ const en: Record<keyof typeof ar, string> = {
   rewardsNotMember: 'Your number is verified but you are not a member yet. Join from the Rewards page.', rewardsMismatch: 'The membership number differs from your account mobile.', rewardsError: 'Could not load Rewards', tierMember: 'Member', tierSilver: 'Silver', tierGold: 'Gold',
   security: 'Security', biometric: 'Lock account with fingerprint or face', biometricSub: 'Asked when you open your account', biometricPrompt: 'Confirm it is you', biometricUnavailable: 'Add a fingerprint or screen lock in your phone settings first',
   privacy: 'Privacy & data', deleteAccount: 'Request account deletion', deleteAccountSub: 'We delete your account and data within the legal period', deleteViaWhatsapp: 'On WhatsApp', deleteViaEmail: 'By email',
-  deleteMsg: 'Hello, I would like to delete my Barakat Optical account and data. Registered email: {email}', deleteSubject: 'Account deletion request',
+  deleteMsg: 'Hello, I would like to delete my Barakat Optical account and data. Registered email: {email}', deleteSubject: 'Account deletion request', deleteBtn: 'Delete account', deleteQTitle: 'Delete account', deleteQ: 'We will send a request to delete your account and data to our team, then erase what is saved on this phone and sign you out. This cannot be undone. Continue?', deleteDoneTitle: 'Request recorded', deleteDone: 'Send the request message from your mail app or WhatsApp so it reaches us. We confirm deletion within the legal period. Your data on this phone was erased and you were signed out.',
   wipeLocal: 'Remove my data from this phone', wipeLocalSub: 'Erases saved prescriptions and cached data, then signs you out', wipeQ: 'Everything saved on this phone (prescriptions and cached profile) will be erased and you will be signed out. Continue?',
   signOutQ: 'Sign out of your account?', hello: 'Hi, {name}',
 };

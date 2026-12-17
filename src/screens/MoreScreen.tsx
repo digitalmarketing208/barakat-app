@@ -5,13 +5,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, font, radius, shadow } from '../theme';
-import { AccountRow } from '../auth';
+import { AccountRow, useAuth } from '../auth';
 import { OfflineCatalogCard } from '../catalog-offline/OfflineCatalogCard';
 import { useI18n } from '../i18n';
 import { TopBar } from '../TopBar';
 import { T } from '../ui';
 import { whatsapp } from '../links';
-import { CONTACT, REGION, uaeEnabled } from '../config';
+import { CONTACT, REGION, showPaidPlans, uaeEnabled } from '../config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
 import type { RootParams } from '../types';
@@ -43,6 +43,7 @@ export default function MoreScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const { t, row, rtl, lang, setLang } = useI18n();
   const L = useL();
+  const { status } = useAuth();
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -59,13 +60,13 @@ export default function MoreScreen() {
               <View style={s.heroIc}><Ionicons name="gift" size={26} color={colors.amber} /></View>
               <View style={{ flex: 1 }}>
                 <T style={{ color: onBrand, fontFamily: font.black, fontSize: 18 }}>{L('مكافآت البركات', 'Barakat Rewards')}</T>
-                <T style={{ color: onBrandSoft, fontSize: 12, marginTop: 2 }}>{L('نقاطك، بطاقة العضوية وباقات Plus و Max', 'Your points, member card and Plus / Max plans')}</T>
+                <T style={{ color: onBrandSoft, fontSize: 12, marginTop: 2 }}>{showPaidPlans ? L('نقاطك، بطاقة العضوية وباقات Plus و Max', 'Your points, member card and Plus / Max plans') : L('نقاطك وبطاقة العضوية', 'Your points and member card')}</T>
               </View>
               <Ionicons name={rtl ? 'chevron-back' : 'chevron-forward'} size={20} color={onBrand} />
             </LinearGradient>
           </Pressable>
 
-          <Row icon="diamond-outline" title="Barakat Plus / Max" sub={L('اشتراكات سنوية بمزايا حصرية', 'Annual plans with exclusive perks')} onPress={() => nav.navigate('Plans')} />
+          {showPaidPlans && <Row icon="diamond-outline" title="Barakat Plus / Max" sub={L('اشتراكات سنوية بمزايا حصرية', 'Annual plans with exclusive perks')} onPress={() => nav.navigate('Plans')} />}
           </>
           )}
 
@@ -92,6 +93,7 @@ export default function MoreScreen() {
                 Updates.reloadAsync().catch(() => {});
               }} />
           )}
+          {status === 'signedIn' && <Row icon="trash-outline" title={L('حذف الحساب', 'Delete account')} sub={L('اطلب حذف حسابك وبياناتك', 'Request deletion of your account and data')} onPress={() => nav.navigate('Account')} />}
           <Row icon="language-outline" title={t('language')} onPress={() => setLang(lang === 'ar' ? 'en' : 'ar')}
             right={<T style={{ fontFamily: font.bold, color: colors.red }}>{lang === 'ar' ? 'English' : 'العربية'}</T>} />
           <Row icon="ear-outline" title={t('hearing')} sub={t('hearingSub')} onPress={() => Linking.openURL('https://linktr.ee/barakatha')} />

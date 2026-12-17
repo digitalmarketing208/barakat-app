@@ -2,6 +2,12 @@
 // Token: Shopify admin > Settings > Apps and sales channels > Develop apps (or the Headless channel)
 // > create Storefront API token with unauthenticated_read_product_listings, _read_product_inventory,
 // _read_product_tags, _read_collection_listings, _write_checkouts, _read_checkouts.
+import { Platform } from 'react-native';
+
+/** Paid Plus / Max plans: hidden on iOS (default) until legal decides on Apple in-app purchase rules. Android unaffected.
+ *  Turn on for iOS with EXPO_PUBLIC_IOS_PLANS=1 in the EAS environment. */
+export const showPaidPlans = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_IOS_PLANS === '1';
+
 export type RegionCode = 'SA' | 'AE';
 export const REGIONS: Record<RegionCode, { domain: string; token: string; cur: { ar: string; en: string; code: string }; freeOver: number }> = {
   SA: { domain: process.env.EXPO_PUBLIC_SHOPIFY_DOMAIN ?? 'barakatoptical.com.sa', token: process.env.EXPO_PUBLIC_SHOPIFY_STOREFRONT_TOKEN ?? '', cur: { ar: 'ر.س', en: 'SAR', code: 'SAR' }, freeOver: 150 },

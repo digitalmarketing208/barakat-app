@@ -30,7 +30,8 @@ def page(f, lang):
     return f'''<!doctype html><html lang="{lang}" dir="{'rtl' if ar else 'ltr'}"><meta charset=utf-8><style>
 @font-face{{font-family:A;src:url(fonts/Almarai-Regular.ttf);font-weight:400}}@font-face{{font-family:A;src:url(fonts/Almarai-Bold.ttf);font-weight:700}}@font-face{{font-family:A;src:url(fonts/Almarai-ExtraBold.ttf);font-weight:800}}
 *{{box-sizing:border-box;font-family:A}}body{{margin:0;width:1290px;height:2796px;background:linear-gradient(170deg,{RED} 0 46%,#fff 46%);overflow:hidden;position:relative}}
-h1{{margin:0;padding:150px 90px 0;color:#fff;font-size:110px;line-height:1.3;font-weight:800;text-align:center}}p{{margin:30px 110px 0;color:#FBE3E4;font-size:52px;text-align:center;line-height:1.5}}
+h1{{margin:0;padding:60px 90px 0;color:#fff;font-size:110px;line-height:1.3;font-weight:800;text-align:center}}p{{margin:30px 110px 0;color:#FBE3E4;font-size:52px;text-align:center;line-height:1.5}}
+.lg{{display:block;width:760px;margin:110px auto 0}}
 .ph{{position:absolute;left:215px;top:700px;width:860px;height:1900px;border-radius:110px;background:#fff;border:22px solid #1E1415;box-shadow:0 50px 120px rgba(59,2,4,.35);padding:60px 44px;overflow:hidden;background:#FAF8F4}}
 .hero{{height:380px;border-radius:44px;background:{MAROON};color:#fff;font-size:80px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-bottom:34px;border-bottom:10px solid {GOLD}}}
 .row{{display:flex;gap:20px;margin:20px 0}}.chip{{padding:26px 40px;border-radius:99px;background:#fff;border:3px solid #ECE7DF;font-size:44px}}.chip.on{{background:{RED};color:#fff}}
@@ -38,7 +39,7 @@ h1{{margin:0;padding:150px 90px 0;color:#fff;font-size:110px;line-height:1.3;fon
 .c{{background:#fff;border-radius:44px;padding:44px;margin-bottom:28px;font-size:52px;display:flex;flex-direction:column;gap:26px;box-shadow:0 14px 40px rgba(59,2,4,.08)}}b{{font-weight:800;color:{MAROON}}}
 .o{{display:flex;justify-content:space-between;align-items:center;border:4px solid #ECE7DF;border-radius:30px;padding:30px;font-size:46px}}.o.on{{border-color:{RED};background:#FDECEC}}.o i{{font-style:normal;color:#1F9D55;font-weight:800}}.o em,.c>em{{font-style:normal;color:{RED};font-weight:800}}
 .face{{height:1400px;border-radius:60px;background:linear-gradient(#e9d9c8,#c9a98b);position:relative}}.gl{{position:absolute;left:12%;right:12%;top:36%;height:200px;border:16px solid #1E1415;border-radius:90px;box-shadow:0 0 0 6px {RED}}}
-</style><body><h1>{h}</h1><p>{s}</p><div class="ph">{ui(f['ui'], ar)}</div></body></html>'''
+</style><body><img class=lg src=brand/logo-lockup-white.png><h1>{h}</h1><p>{s}</p><div class="ph">{ui(f['ui'], ar)}</div></body></html>'''
 async def main():
     from playwright.async_api import async_playwright
     async with async_playwright() as pw:

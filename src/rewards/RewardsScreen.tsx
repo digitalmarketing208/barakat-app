@@ -21,6 +21,7 @@ import { Btn, Card, Check, ErrLine, Field, H2, MemberCard, PendingReceipts, Perk
 import { RedeemWallet } from './RedeemWallet';
 import { tierLabel } from './tierLabels';
 import { PlansPanel } from './Plans';
+import { showPaidPlans } from '../config';
 import { fmt, fmtDate, nf, pick, strings } from './strings';
 
 type Phase = 'loading' | 'offline' | 'mobile' | 'code' | 'join' | 'member';
@@ -358,7 +359,7 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
           <Segmented<Tab> value={tab} onChange={setTab} items={[
             { id: 'card', label: t.tabCard, icon: 'card-outline' },
             { id: 'history', label: t.tabHistory, icon: 'time-outline' },
-            { id: 'plans', label: t.tabPlans, icon: 'diamond-outline' },
+            ...(showPaidPlans ? [{ id: 'plans' as const, label: t.tabPlans, icon: 'diamond-outline' as const }] : []),
           ]} />
 
           {tab === 'card' && (
@@ -440,7 +441,7 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
             </FadeIn>
           )}
 
-          {tab === 'plans' && (
+          {tab === 'plans' && showPaidPlans && (
             <FadeIn k="plans">
               <PlansPanel member={member} cfg={cfg} />
             </FadeIn>
