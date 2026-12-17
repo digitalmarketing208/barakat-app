@@ -21,6 +21,7 @@ import BookingScreen from './screens/BookingScreen';
 import InsuranceGuideScreen from './screens/InsuranceGuideScreen';
 import LensGuideScreen from './screens/LensGuideScreen';
 import { SignInScreen, AccountScreen } from './auth';
+import AdmanScreen from './screens/AdmanScreen';
 import PlansScreen from './screens/PlansScreen';
 import RewardsRoute from './screens/RewardsRoute';
 import ReceiptScanScreen from './receipts/ReceiptScanScreen';
@@ -82,6 +83,7 @@ export default function Navigation() {
         <Stack.Screen name="LensGuide" component={LensGuideScreen} />
         <Stack.Screen name="InsuranceGuide" component={InsuranceGuideScreen} />
         <Stack.Screen name="Rewards" component={RewardsRoute} />
+        <Stack.Screen name="Adman" component={AdmanScreen} />
         <Stack.Screen name="Plans" component={PlansScreen} />
         <Stack.Screen name="ReceiptScan" component={ReceiptScanScreen} />
         <Stack.Screen name="SignIn" component={SignInScreen} options={{ animation: 'slide_from_bottom' }} />

@@ -116,7 +116,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <>
             <View style={s.bigIc}><Ionicons name="glasses" size={46} color={colors.amber} /></View>
             <T style={s.title}>{L('أهلاً بك في البركات للبصريات', 'Welcome to Barakat Optical')}</T>
-            <T style={s.sub}>{L('أخصائيون في البصريات منذ 1980. اختر لغتك لنبدأ', 'Optical specialists since 1980. Choose your language to begin')}</T>
+            <T style={s.sub}>{L('نظارات البركات منذ 1980. اختر لغتك لنبدأ', 'Barakat Optical since 1980. Choose your language to begin')}</T>
             <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
               <LangChoice code="ar" label="العربية" sub="التطبيق باللغة العربية" />
               <LangChoice code="en" label="English" sub="Use the app in English" />

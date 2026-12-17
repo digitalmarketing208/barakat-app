@@ -4,10 +4,14 @@
 // _read_product_tags, _read_collection_listings, _write_checkouts, _read_checkouts.
 import { Platform } from 'react-native';
 import { plansVisible } from './planFlag';
+import { admanEnabled } from './adman/content';
 
 /** Paid Plus / Max plans: hidden on iOS (default) until legal decides on Apple in-app purchase rules. Android unaffected.
  *  Turn on for iOS with EXPO_PUBLIC_IOS_PLANS=1 in the EAS environment. */
 export const showPaidPlans = plansVisible(Platform.OS, process.env.EXPO_PUBLIC_IOS_PLANS);
+
+/** «البركات أضمن» screen: off until the launch date is set (EXPO_PUBLIC_ADMAN=1). */
+export const showAdman = admanEnabled(process.env.EXPO_PUBLIC_ADMAN);
 
 export type RegionCode = 'SA' | 'AE';
 export const REGIONS: Record<RegionCode, { domain: string; token: string; cur: { ar: string; en: string; code: string }; freeOver: number }> = {

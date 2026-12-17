@@ -8,7 +8,7 @@ export type Lang = 'ar' | 'en';
 const dict = {
   ar: {
     tabHome: 'الرئيسية', tabShop: 'تسوّق', tabTryOn: 'جرّب', tabBranches: 'الفروع', tabMore: 'المزيد',
-    tagline: 'أخصائيين في البصريات',
+    tagline: 'منذ 1980',
     searchPh: 'ابحث عن نظارة أو عدسات…',
     freeExam: 'فحص نظر مجاني في جميع الفروع',
     freeDelivery: 'توصيل مجاني للطلبات فوق ١٥٠ ريال',
@@ -67,7 +67,7 @@ const dict = {
   },
   en: {
     tabHome: 'Home', tabShop: 'Shop', tabTryOn: 'Try on', tabBranches: 'Branches', tabMore: 'More',
-    tagline: 'Optical specialists',
+    tagline: 'Since 1980',
     searchPh: 'Search glasses or lenses…',
     freeExam: 'Free eye exam at all branches',
     freeDelivery: 'Free delivery over SAR 150',

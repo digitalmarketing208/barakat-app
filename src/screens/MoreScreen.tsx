@@ -11,7 +11,7 @@ import { useI18n } from '../i18n';
 import { TopBar } from '../TopBar';
 import { T } from '../ui';
 import { whatsapp } from '../links';
-import { CONTACT, REGION, showPaidPlans, uaeEnabled } from '../config';
+import { CONTACT, REGION, showAdman, showPaidPlans, uaeEnabled } from '../config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
 import type { RootParams } from '../types';
@@ -75,6 +75,7 @@ export default function MoreScreen() {
           <Row icon="document-text-outline" title={t('uploadRx')} sub={t('uploadRxSub')} onPress={() => nav.navigate('Prescription')} />
           <Row icon="sparkles-outline" title={t('smartFinder')} sub={t('smartFinderSub')} onPress={() => nav.navigate('Finder')} />
           <Row icon="book-outline" title={t('lensGuide')} sub={t('lensGuideSub')} onPress={() => nav.navigate('LensGuide')} />
+          {showAdman && <Row icon="ribbon-outline" title={L('البركات أضمن', 'Barakat Adman')} sub={L('خصومات تصل إلى 75%', 'Discounts up to 75%')} onPress={() => nav.navigate('Adman')} />}
           <Row icon="shield-checkmark-outline" title={L('دليل استخدام التأمين', 'Using your insurance')} sub={L('خطوات الاستفادة من تأمينك', 'Steps to use your insurance')} onPress={() => nav.navigate('InsuranceGuide')} />
           <Row icon="heart-outline" title={t('wishlist')} onPress={() => nav.navigate('Wishlist')} />
           <Row icon="cube-outline" title={t('orderTrack')} sub={t('orderTrackSub')}
