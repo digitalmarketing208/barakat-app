@@ -116,9 +116,9 @@ export default function SignInScreen() {
 }
 
 const st = StyleSheet.create({
-  close: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  close: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
   sheet: { marginHorizontal: 20, marginTop: -18, backgroundColor: '#fff', borderRadius: radius.md, padding: 16, gap: 12 },
-  tick: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#FDEBEC', alignItems: 'center', justifyContent: 'center' },
+  tick: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#FEF3F3', alignItems: 'center', justifyContent: 'center' },
   btn: { height: 54, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 22 },
   rule: { flex: 1, height: 1, backgroundColor: colors.line },
 });

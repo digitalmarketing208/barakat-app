@@ -305,8 +305,8 @@ const ZoomPage = memo(function ZoomPage({ url, i, left, W, H, near, active, scal
 
 const g = StyleSheet.create({
   thumb: { width: 56, height: 56, borderRadius: radius.sm, borderWidth: 1.5, overflow: 'hidden', backgroundColor: colors.card },
-  expand: { position: 'absolute', bottom: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: tint.glass, alignItems: 'center', justifyContent: 'center' },
+  expand: { position: 'absolute', bottom: 10, width: 44, height: 44, borderRadius: 22, backgroundColor: tint.glass, alignItems: 'center', justifyContent: 'center' },
   count: { position: 'absolute', bottom: 14, paddingHorizontal: 10, height: 24, borderRadius: 12, backgroundColor: tint.scrim, alignItems: 'center', justifyContent: 'center' },
-  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   pill: { paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: tint.scrim, alignItems: 'center', justifyContent: 'center' },
 });

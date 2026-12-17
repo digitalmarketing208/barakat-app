@@ -239,5 +239,5 @@ const st = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 11, fontSize: 16, fontFamily: font.regular, color: colors.text,
   },
   pinCard: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, padding: 12, marginBottom: 10 },
-  nudge: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  nudge: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
 });

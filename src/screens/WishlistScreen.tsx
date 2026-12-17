@@ -162,11 +162,11 @@ const WishCard = memo(function WishCard({ p, width, index, busy, onOpen, onRemov
 });
 
 const w = StyleSheet.create({
-  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: colors.card, borderRadius: radius.md, paddingBottom: 10 },
   img: { height: 140, margin: 8, marginBottom: 0, borderRadius: radius.sm, backgroundColor: colors.card, overflow: 'hidden' },
-  heart: { position: 'absolute', top: 8, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  heart: { position: 'absolute', top: 8, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   sold: { position: 'absolute', bottom: 6, backgroundColor: colors.muted, borderRadius: 8, paddingHorizontal: 6 },
   move: { height: 36, marginHorizontal: 10, marginTop: 10, borderRadius: radius.pill, backgroundColor: tint.redSoft, alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 8 },
 });

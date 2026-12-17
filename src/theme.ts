@@ -10,7 +10,7 @@ export const colors = {
   text: '#1E1415',
   muted: '#7A6E6F',
   line: '#ECE7DF',
-  success: '#1F9D55',
+  success: '#187A44',
 };
 
 export const radius = { sm: 10, md: 16, lg: 24, pill: 999 };

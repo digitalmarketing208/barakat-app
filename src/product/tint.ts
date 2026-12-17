@@ -9,7 +9,7 @@ export const alpha = (hex: string, a: number) => {
 
 export const tint = {
   white: colors.card,
-  redSoft: alpha(colors.red, 0.07),
+  redSoft: alpha(colors.red, 0.05),
   redLine: alpha(colors.red, 0.25),
   successSoft: alpha(colors.success, 0.1),
   amberSoft: alpha(colors.amber, 0.18),

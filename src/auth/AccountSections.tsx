@@ -1,6 +1,7 @@
 // The cards that make up the account screen. Each one owns its own form state and error line.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { buildDeleteRoute } from './deleteRequest';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
@@ -559,8 +560,9 @@ export function SecurityPrivacySection({ profile }: { profile: Profile }) {
             { text: s('deleteBtn'), style: 'destructive', onPress: () => {
               // Shopify's Customer Account API has no account-deletion mutation, so the request goes to support (email, else WhatsApp).
               // Then the phone is wiped and the user is signed out. Support deletes the customer in Shopify admin.
-              if (AUTH.privacyEmail) Linking.openURL(`mailto:${AUTH.privacyEmail}?subject=${encodeURIComponent(s('deleteSubject'))}&body=${encodeURIComponent(deleteMsg)}`).catch(() => {});
-              else whatsapp(deleteMsg).catch(() => {});
+              const route = buildDeleteRoute(AUTH.privacyEmail, s('deleteSubject'), deleteMsg);
+              if (route.channel === 'email') Linking.openURL(route.url).catch(() => {});
+              else whatsapp(route.message).catch(() => {});
               setTimeout(() => {
                 void signOut({ wipeLocal: true });
                 Alert.alert(s('deleteDoneTitle'), s('deleteDone'));

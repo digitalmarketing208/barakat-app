@@ -161,7 +161,7 @@ export function LensPicker({ addons, value, onChange, productHandle }: Props) {
       </View>
       {value.rx === 'yes' && (
         <View style={{ gap: 8 }}>
-          <Pressable onPress={pickRx} style={[s.rxBtn, { flexDirection: row }]} accessibilityRole="button">
+          <Pressable onPress={pickRx} style={[s.rxBtn, { flexDirection: row }]} accessibilityRole="button" accessibilityLabel={ar ? 'إرفاق صورة الوصفة' : 'Attach prescription photo'}>
             {value.rxUri ? <Image source={value.rxUri} style={s.rxImg} contentFit="cover" /> : <Ionicons name="camera-outline" size={22} color={colors.red} />}
             <T style={{ flex: 1, fontFamily: font.medium, fontSize: 13 }}>
               {value.rxUri ? (ar ? 'تم اختيار صورة الوصفة (اضغط للتغيير)' : 'Prescription photo selected (tap to change)') : (ar ? 'أرفق صورة الوصفة الطبية (اختياري الآن)' : 'Attach a photo of your prescription (optional now)')}

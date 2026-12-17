@@ -75,7 +75,7 @@ export function Field({ label, style, ltr, ...p }: TextInputProps & { label: str
 }
 
 export function Pill({ text, tone = 'neutral' }: { text: string; tone?: 'neutral' | 'good' | 'warn' | 'bad' }) {
-  const map = { neutral: ['#F2EEE7', colors.muted], good: ['#E4F5EB', colors.success], warn: ['#FFF1DA', '#9A6200'], bad: ['#FDEBEC', colors.red] } as const;
+  const map = { neutral: ['#F2EEE7', colors.muted], good: ['#E4F5EB', colors.success], warn: ['#FFF1DA', '#9A6200'], bad: ['#FEF3F3', colors.red] } as const;
   return (
     <View style={{ backgroundColor: map[tone][0], borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 }}>
       <Text style={{ fontFamily: font.bold, fontSize: 11, color: map[tone][1] }}>{text}</Text>
@@ -87,7 +87,7 @@ export function Notice({ text, tone = 'bad' }: { text: string; tone?: 'bad' | 'g
   const { row } = useI18n();
   const c = tone === 'bad' ? colors.red : tone === 'good' ? colors.success : colors.muted;
   return (
-    <View accessibilityLiveRegion="polite" style={{ flexDirection: row, gap: 8, alignItems: 'center', backgroundColor: tone === 'bad' ? '#FDEBEC' : tone === 'good' ? '#E4F5EB' : '#F2EEE7', borderRadius: radius.sm, padding: 10 }}>
+    <View accessibilityLiveRegion="polite" style={{ flexDirection: row, gap: 8, alignItems: 'center', backgroundColor: tone === 'bad' ? '#FEF3F3' : tone === 'good' ? '#E4F5EB' : '#F2EEE7', borderRadius: radius.sm, padding: 10 }}>
       <Ionicons name={tone === 'bad' ? 'alert-circle-outline' : tone === 'good' ? 'checkmark-circle-outline' : 'information-circle-outline'} size={18} color={c} />
       <T style={{ flex: 1, fontSize: 13, color: c }}>{text}</T>
     </View>
@@ -99,6 +99,6 @@ export const Divider = () => <View style={{ height: 1, backgroundColor: colors.l
 const st = StyleSheet.create({
   back: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: colors.card, borderRadius: radius.md, padding: 16 },
-  ic: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#FDEBEC', alignItems: 'center', justifyContent: 'center' },
+  ic: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#FEF3F3', alignItems: 'center', justifyContent: 'center' },
   input: { minHeight: 46, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg, paddingHorizontal: 12, paddingVertical: 8, fontFamily: font.regular, fontSize: 15, color: colors.text },
 });

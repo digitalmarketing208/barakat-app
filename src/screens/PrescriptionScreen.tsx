@@ -159,8 +159,8 @@ export default function PrescriptionScreen() {
                   <Pressable key={r.id} onPress={() => select(r)} onLongPress={() => remove(r)} accessibilityRole="button" accessibilityState={{ selected: on }}
                     accessibilityLabel={`${t('rxTitle')} ${new Date(r.addedAt).toLocaleDateString(rtl ? 'ar-SA-u-ca-gregory' : 'en-GB')}`}
                     style={[s.thumb, on && { borderColor: colors.red }]}>
-                    <Image source={r.uri} style={StyleSheet.absoluteFill} contentFit="cover" />
-                    <Pressable onPress={() => remove(r)} hitSlop={8} style={[s.del, rtl ? { left: 4 } : { right: 4 }]} accessibilityRole="button" accessibilityLabel={L('حذف', 'Delete')}>
+                    <Image accessibilityLabel={L('صورة الوصفة', 'Prescription photo')} source={r.uri} style={StyleSheet.absoluteFill} contentFit="cover" />
+                    <Pressable onPress={() => remove(r)} hitSlop={10} style={[s.del, rtl ? { left: 4 } : { right: 4 }]} accessibilityRole="button" accessibilityLabel={L('حذف', 'Delete')}>
                       <Ionicons name="close" size={14} color={onBrand} />
                     </Pressable>
                   </Pressable>
@@ -209,7 +209,7 @@ const s = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, gap: 12 },
   stepNo: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.maroon, alignItems: 'center', justifyContent: 'center' },
   thumb: { width: 72, height: 92, borderRadius: radius.sm, overflow: 'hidden', borderWidth: 2, borderColor: colors.line, backgroundColor: colors.card },
-  del: { position: 'absolute', top: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: alpha(colors.dark, 0.7), alignItems: 'center', justifyContent: 'center' },
+  del: { position: 'absolute', top: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: alpha(colors.dark, 0.7), alignItems: 'center', justifyContent: 'center' },
   input: { minHeight: 50, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.sm, paddingHorizontal: 14, fontSize: 16, fontFamily: font.regular, color: colors.text, backgroundColor: colors.bg },
   ic: { width: 40, height: 40, borderRadius: 20, backgroundColor: alpha(colors.red, 0.09), alignItems: 'center', justifyContent: 'center' },
 });

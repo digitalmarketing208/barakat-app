@@ -108,5 +108,5 @@ export default function AccountScreen() {
 const st = StyleSheet.create({
   hero: { borderRadius: radius.lg, padding: 18, alignItems: 'center', gap: 14 },
   avatar: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.beige, alignItems: 'center', justifyContent: 'center' },
-  lock: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#FDEBEC', alignItems: 'center', justifyContent: 'center' },
+  lock: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#FEF3F3', alignItems: 'center', justifyContent: 'center' },
 });

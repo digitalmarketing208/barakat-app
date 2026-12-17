@@ -242,12 +242,12 @@ export function Hero({ title, sub, onPress, icon }: { title: string; sub: string
 
 const styles = StyleSheet.create({
   btn: { height: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 22 },
-  chip: { paddingHorizontal: 16, height: 38, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  chip: { paddingHorizontal: 16, height: 44, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', gap: 6 },
   card: { backgroundColor: colors.card, borderRadius: radius.md },
   cardImg: { height: 150, backgroundColor: colors.card, margin: 8, marginBottom: 0, borderRadius: radius.sm, overflow: 'hidden' },
   rowCard: { backgroundColor: colors.card, borderRadius: radius.md, padding: 10, gap: 12, marginHorizontal: 16 },
   rowImg: { width: 104, height: 104, borderRadius: radius.sm, backgroundColor: colors.card, overflow: 'hidden' },
-  heart: { position: 'absolute', top: 8, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', ...shadow },
+  heart: { position: 'absolute', top: 8, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', ...shadow },
   saleTag: { position: 'absolute', top: 8, minWidth: 40, height: 24, paddingHorizontal: 7, borderRadius: 12, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
   soldTag: { position: 'absolute', bottom: 6, backgroundColor: colors.muted, borderRadius: 8, paddingHorizontal: 6 },
   heroIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: alpha(colors.card, 0.14), alignItems: 'center', justifyContent: 'center' },

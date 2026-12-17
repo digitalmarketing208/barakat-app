@@ -56,9 +56,11 @@
     "upng-js": "^2.1.0"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "@types/react": "~19.2.2",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~57.0.2",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -70,7 +72,8 @@
     "lint": "expo lint",
     "doctor": "expo-doctor",
     "build:preview": "eas build --profile preview --platform android",
-    "update:preview": "eas update --channel preview --message"
+    "update:preview": "eas update --channel preview --message",
+    "test": "tsx --require ./scripts/test-setup.cjs --test tests/*.test.ts src/offers/engine.test.ts src/receipts/zatca.test.ts"
   },
   "private": true
 }

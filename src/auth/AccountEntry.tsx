@@ -43,13 +43,14 @@ export function AccountRow({ style }: { style?: StyleProp<ViewStyle> }) {
 }
 
 /** Round icon sized like the TopBar buttons (38pt, white glyph on translucent white). */
-export function AccountIconButton({ style, color = '#fff' }: { style?: StyleProp<ViewStyle>; color?: string }) {
+  const e = useEntry();
+  const { rtl } = useI18n();
   const e = useEntry();
   const s = useAuthStrings();
   return (
     <Pressable onPress={e.open} style={[st.icon, style]} hitSlop={6} accessibilityRole="button" accessibilityLabel={e.signedIn ? s('account') : s('signIn')}>
       <Ionicons name={e.signedIn ? 'person' : 'person-outline'} size={20} color={color} />
-      {e.signedIn ? <View style={st.dot} /> : null}
+      {e.signedIn ? <View style={[st.dot, rtl ? { left: 8 } : { right: 8 }]} /> : null}
     </Pressable>
   );
 }
@@ -70,7 +71,7 @@ export function SignInHint({ style }: { style?: StyleProp<ViewStyle> }) {
 
 const st = StyleSheet.create({
   row: { backgroundColor: '#fff', borderRadius: radius.md, padding: 14, alignItems: 'center', gap: 12 },
-  ic: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FDEBEC', alignItems: 'center', justifyContent: 'center' },
+  ic: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FEF3F3', alignItems: 'center', justifyContent: 'center' },
   icon: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
-  dot: { position: 'absolute', top: 8, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.amber },
+  dot: { position: 'absolute', top: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.amber },
 });
