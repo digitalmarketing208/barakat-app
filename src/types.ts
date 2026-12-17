@@ -24,4 +24,5 @@ export type RootParams = {
   LensGuide: undefined;
   InsuranceGuide: undefined;
   Adman: undefined;
+  SizeFinder: undefined;
 };

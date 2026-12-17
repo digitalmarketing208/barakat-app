@@ -1,7 +1,9 @@
 import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
+import * as Notifications from 'expo-notifications';
+import { notifTarget } from './account/notifRoute';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { colors, font, shadow } from './theme';
@@ -21,6 +23,7 @@ import BookingScreen from './screens/BookingScreen';
 import InsuranceGuideScreen from './screens/InsuranceGuideScreen';
 import LensGuideScreen from './screens/LensGuideScreen';
 import { SignInScreen, AccountScreen } from './auth';
+import SizeFinderScreen from './screens/SizeFinderScreen';
 import AdmanScreen from './screens/AdmanScreen';
 import PlansScreen from './screens/PlansScreen';
 import RewardsRoute from './screens/RewardsRoute';
@@ -68,10 +71,22 @@ function Tabs() {
   );
 }
 
+const navRef = createNavigationContainerRef<RootParams>();
+function openFromNotification(data: unknown) {
+  const t = notifTarget(data);
+  if (!t || !navRef.isReady()) return;
+  if (t.name === 'Booking') navRef.navigate('Booking'); else navRef.navigate('Product', t.params);
+}
+
 export default function Navigation() {
   const { rtl } = useI18n();
+  React.useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => openFromNotification(r.notification.request.content.data));
+    Notifications.getLastNotificationResponseAsync().then((r) => { if (r) setTimeout(() => openFromNotification(r.notification.request.content.data), 600); }).catch(() => {});
+    return () => sub.remove();
+  }, []);
   return (
-    <NavigationContainer theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.bg, primary: colors.red } }}>
+    <NavigationContainer ref={navRef} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.bg, primary: colors.red } }}>
       <Stack.Navigator screenOptions={{ headerShown: false, animation: rtl ? 'slide_from_left' : 'slide_from_right' }}>
         <Stack.Screen name="Tabs" component={Tabs} />
         <Stack.Screen name="Product" component={ProductScreen} />
@@ -83,6 +98,7 @@ export default function Navigation() {
         <Stack.Screen name="LensGuide" component={LensGuideScreen} />
         <Stack.Screen name="InsuranceGuide" component={InsuranceGuideScreen} />
         <Stack.Screen name="Rewards" component={RewardsRoute} />
+        <Stack.Screen name="SizeFinder" component={SizeFinderScreen} />
         <Stack.Screen name="Adman" component={AdmanScreen} />
         <Stack.Screen name="Plans" component={PlansScreen} />
         <Stack.Screen name="ReceiptScan" component={ReceiptScanScreen} />

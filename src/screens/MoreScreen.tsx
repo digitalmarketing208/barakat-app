@@ -74,6 +74,7 @@ export default function MoreScreen() {
           <Row icon="calendar-outline" title={t('bookExam')} sub={t('bookExamSub')} onPress={() => nav.navigate('Booking')} />
           <Row icon="document-text-outline" title={t('uploadRx')} sub={t('uploadRxSub')} onPress={() => nav.navigate('Prescription')} />
           <Row icon="sparkles-outline" title={t('smartFinder')} sub={t('smartFinderSub')} onPress={() => nav.navigate('Finder')} />
+          <Row icon="resize-outline" title={L('مقاس الإطار', 'Frame size finder')} sub={L('ابحث بأرقام نظارتك الحالية', 'Search by your current frame numbers')} onPress={() => nav.navigate('SizeFinder')} />
           <Row icon="book-outline" title={t('lensGuide')} sub={t('lensGuideSub')} onPress={() => nav.navigate('LensGuide')} />
           {showAdman && <Row icon="ribbon-outline" title={L('البركات أضمن', 'Barakat Adman')} sub={L('خصومات تصل إلى 75%', 'Discounts up to 75%')} onPress={() => nav.navigate('Adman')} />}
           <Row icon="shield-checkmark-outline" title={L('دليل استخدام التأمين', 'Using your insurance')} sub={L('خطوات الاستفادة من تأمينك', 'Steps to use your insurance')} onPress={() => nav.navigate('InsuranceGuide')} />
