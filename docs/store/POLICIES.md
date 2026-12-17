@@ -7,7 +7,7 @@ Basis: Saudi Personal Data Protection Law (PDPL); also compliant wording for UAE
 ## Privacy policy (English)
 **Barakat Optical app: Privacy Policy** Last updated: [date]
 
-**Who we are.** The app is operated by [legal entity name, CR no.], trading as Barakat Optical, Saudi Arabia ("we"). Contact: [privacy email], hotline 800 124 8882.
+**Who we are.** The app is operated by [legal entity name, CR no.], trading as Barakat Optical, Saudi Arabia ("we"). Contact: digitalmarketing@albarakatgroup.com, hotline 800 124 8882.
 
 **What we collect and why**
 - Account details (name, email, phone) when you sign in or create an account, to run your account, orders and Rewards.
@@ -26,7 +26,7 @@ We do not sell your personal data and we do not use it for third-party advertisi
 
 **Retention.** We keep account and order records as long as needed for your orders, warranty, tax and legal duties, then delete or anonymise them.
 
-**Your rights.** You can ask to access, correct, or delete your data, withdraw consent, or object to marketing, by writing to [privacy email] or calling 800 124 8882. You can delete your account from [app path / by request].
+**Your rights.** You can ask to access, correct, or delete your data, withdraw consent, or object to marketing, by writing to digitalmarketing@albarakatgroup.com or calling 800 124 8882. You can delete your account from [app path / by request].
 
 **Children.** The app is for adults. Parents may buy for children.
 
@@ -38,7 +38,7 @@ We do not sell your personal data and we do not use it for third-party advertisi
 ## سياسة الخصوصية (عربي)
 **تطبيق نظارات البركات: سياسة الخصوصية** آخر تحديث: [التاريخ]
 
-**من نحن.** يديره [اسم الشركة النظامي، السجل التجاري] وتجارته باسم نظارات البركات في المملكة العربية السعودية. للتواصل: [بريد الخصوصية] أو الخط الساخن 800 124 8882.
+**من نحن.** يديره [اسم الشركة النظامي، السجل التجاري] وتجارته باسم نظارات البركات في المملكة العربية السعودية. للتواصل: digitalmarketing@albarakatgroup.com أو الخط الساخن 800 124 8882.
 
 **ما الذي نجمعه ولماذا**
 - بيانات الحساب (الاسم والبريد والجوال) عند تسجيل الدخول أو إنشاء حساب، لإدارة حسابك وطلباتك ومكافآت البركات.
@@ -57,7 +57,7 @@ We do not sell your personal data and we do not use it for third-party advertisi
 
 **مدة الاحتفاظ.** نحتفظ بسجلات الحساب والطلبات بالقدر اللازم لطلباتك والضمان والالتزامات الضريبية والنظامية، ثم نحذفها أو نجعلها مجهولة الهوية.
 
-**حقوقك.** لك طلب الاطلاع على بياناتك أو تصحيحها أو حذفها، أو سحب موافقتك، أو إيقاف الرسائل التسويقية، عبر [بريد الخصوصية] أو الاتصال على 800 124 8882. ويمكنك حذف حسابك من [مسار التطبيق / بطلب منك].
+**حقوقك.** لك طلب الاطلاع على بياناتك أو تصحيحها أو حذفها، أو سحب موافقتك، أو إيقاف الرسائل التسويقية، عبر digitalmarketing@albarakatgroup.com أو الاتصال على 800 124 8882. ويمكنك حذف حسابك من [مسار التطبيق / بطلب منك].
 
 **الأطفال.** التطبيق للبالغين، ويمكن للأهل الشراء لأبنائهم.
 
@@ -70,24 +70,24 @@ We do not sell your personal data and we do not use it for third-party advertisi
 **Barakat Optical app support**
 - Hotline and WhatsApp: 800 124 8882
 - Customer service hours: [Sat-Thu hours, from the customer-service page]
-- Email: [support email]
+- Email: digitalmarketing@albarakatgroup.com
 - Order help: tell us your order number on WhatsApp.
 - Prescriptions: send a photo on WhatsApp or from the app (More > Upload prescription).
 - Eye test: book free at any branch (More > Book an eye test).
 - Insurance: see "Using your insurance" in the app, or call us before you visit.
 - Returns, exchange and warranty: [link to policy page].
-- Delete my account or data: email [privacy email] or call the hotline.
+- Delete my account or data: email digitalmarketing@albarakatgroup.com or call the hotline.
 - Website: barakatoptical.com.sa
 
 ## صفحة الدعم (عربي)
 **دعم تطبيق نظارات البركات**
 - الخط الساخن وواتساب: 800 124 8882
 - أوقات خدمة العملاء: [أوقات السبت إلى الخميس من صفحة خدمة العملاء]
-- البريد: [بريد الدعم]
+- البريد: digitalmarketing@albarakatgroup.com
 - مساعدة الطلبات: أرسل لنا رقم طلبك على واتساب.
 - الوصفة الطبية: أرسل صورتها على واتساب أو من التطبيق (المزيد ثم رفع الوصفة).
 - فحص النظر: احجز مجاناً في أي فرع (المزيد ثم حجز فحص نظر).
 - التأمين: اطلع على «دليل استخدام التأمين» في التطبيق أو اتصل بنا قبل زيارتك.
 - الاستبدال والاسترجاع والضمان: [رابط صفحة السياسة].
-- حذف حسابي أو بياناتي: راسلنا على [بريد الخصوصية] أو اتصل بالخط الساخن.
+- حذف حسابي أو بياناتي: راسلنا على digitalmarketing@albarakatgroup.com أو اتصل بالخط الساخن.
 - الموقع: barakatoptical.com.sa

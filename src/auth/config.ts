@@ -12,7 +12,7 @@ export const AUTH = {
   /** "Continue with Shop" is offered by the hosted page when Shop sign-in is on; set to 0 to hide the button. */
   shopLogin: process.env.EXPO_PUBLIC_SHOP_LOGIN !== '0',
   /** Optional address for privacy / delete-account requests. WhatsApp is always offered. */
-  privacyEmail: process.env.EXPO_PUBLIC_PRIVACY_EMAIL ?? '',
+  privacyEmail: process.env.EXPO_PUBLIC_PRIVACY_EMAIL || 'digitalmarketing@albarakatgroup.com',
   scopes: ['openid', 'email', 'customer-account-api:full'],
   domain: SHOPIFY.domain,
   callbackPath: 'callback',
