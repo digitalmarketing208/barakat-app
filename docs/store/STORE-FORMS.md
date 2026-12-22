@@ -2,7 +2,7 @@
 Answers are based on a code review of v1.0.0. Items marked CHECK depend on owner decisions.
 
 ## Google Play: Data safety
-Data is encrypted in transit: YES. Users can request deletion: YES (via email/hotline and account page; add in-app path before launch, CHECK).
+Data is encrypted in transit: YES. Users can request deletion: YES (via email/hotline and account page; in-app path exists: Account > Privacy > Delete account; account-deletion web page for Google Play: https://barakat-rewards.digitalmarketing-b5c.workers.dev/account/delete (live per chat 2 Dec 2026)).
 | Data type | Collected | Shared | Purpose | Optional |
 |---|---|---|---|---|
 | Name, email, phone | Yes | Yes (Shopify, service providers) | Account, orders | Required for account |
@@ -20,7 +20,7 @@ Government ID: none. Face ID/fingerprint stays on device.
 ## Google Play: other
 - App access: login is optional (browse and buy as guest), so no test account is required; provide one if account areas are reviewed (CHECK).
 - Ads: No. Content rating (IARC): Everyone, shopping app, no user-generated content, no gambling (spin wheel is OFF). Target audience: 18+ (parents buying for kids; not designed for children).
-- Category: Shopping. Contact: support email, hotline 800 124 8882, website. Privacy policy URL: [from POLICIES.md].
+- Category: Shopping. Contact: support email, hotline 800 124 8882, website. Privacy policy URL: https://barakatoptical.com.sa/policies/privacy-policy is live today; publish the app-specific text from POLICIES.md at /pages/app-privacy before submission (NEEDS OWNER approval).
 - Permissions declared: CAMERA, ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION (foreground only). Background location, audio, video and audio media blocked.
 - Financial features: none declared; no loans, no crypto. Health features: not a medical device app.
 

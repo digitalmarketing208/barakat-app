@@ -1,13 +1,13 @@
 # Privacy policy and support page text (draft for owner + legal review)
 Publish on barakatoptical.com.sa (suggested handles: /pages/app-privacy, /pages/app-support). Store forms need these two URLs.
-Placeholders in [brackets] must be filled by the owner. Legal entity, CR number and DPO contact are NOT invented here.
+Filled 20 Dec 2026 from the website (footer, /policies/terms-of-service, /policies/refund-policy). Still open: exact registered legal name, support hours (conflict), privacy email choice, "Last updated" date, in-app delete path. Website privacy policy (/policies/privacy-policy, live) names ask@barakatoptical.com.sa as the data-protection contact; this draft uses digitalmarketing@albarakatgroup.com (the app default): owner to pick one.
 Basis: Saudi Personal Data Protection Law (PDPL); also compliant wording for UAE customers.
 
 ---
 ## Privacy policy (English)
 **Barakat Optical app: Privacy Policy** Last updated: [date]
 
-**Who we are.** The app is operated by [legal entity name, CR no.], trading as Barakat Optical, Saudi Arabia ("we"). Contact: digitalmarketing@albarakatgroup.com, hotline 800 124 8882.
+**Who we are.** The app is operated by نظارات البركات (Barakat Optical), a company of Al Barakat Group Ltd, CR 1010166042, VAT 300049401300003, Al Sitteen St, Al Malaz, Riyadh 11411 (as published on the website footer and terms; owner to confirm the exact registered legal name), trading as Barakat Optical, Saudi Arabia ("we"). Contact: digitalmarketing@albarakatgroup.com, hotline 800 124 8882.
 
 **What we collect and why**
 - Account details (name, email, phone) when you sign in or create an account, to run your account, orders and Rewards.
@@ -26,7 +26,7 @@ We do not sell your personal data and we do not use it for third-party advertisi
 
 **Retention.** We keep account and order records as long as needed for your orders, warranty, tax and legal duties, then delete or anonymise them.
 
-**Your rights.** You can ask to access, correct, or delete your data, withdraw consent, or object to marketing, by writing to digitalmarketing@albarakatgroup.com or calling 800 124 8882. You can delete your account from [app path / by request].
+**Your rights.** You can ask to access, correct, or delete your data, withdraw consent, or object to marketing, by writing to digitalmarketing@albarakatgroup.com or calling 800 124 8882. You can delete your account from Account > Privacy > Delete account in the app, or by request.
 
 **Children.** The app is for adults. Parents may buy for children.
 
@@ -38,7 +38,7 @@ We do not sell your personal data and we do not use it for third-party advertisi
 ## سياسة الخصوصية (عربي)
 **تطبيق نظارات البركات: سياسة الخصوصية** آخر تحديث: [التاريخ]
 
-**من نحن.** يديره [اسم الشركة النظامي، السجل التجاري] وتجارته باسم نظارات البركات في المملكة العربية السعودية. للتواصل: digitalmarketing@albarakatgroup.com أو الخط الساخن 800 124 8882.
+**من نحن.** يديره نظارات البركات (إحدى شركات مجموعة البركات المحدودة) سجل تجاري 1010166042 الرقم الضريبي 300049401300003 شارع الستين الملز الرياض 11411 (يؤكد المالك الاسم النظامي المسجل) وتجارته باسم نظارات البركات في المملكة العربية السعودية. للتواصل: digitalmarketing@albarakatgroup.com أو الخط الساخن 800 124 8882.
 
 **ما الذي نجمعه ولماذا**
 - بيانات الحساب (الاسم والبريد والجوال) عند تسجيل الدخول أو إنشاء حساب، لإدارة حسابك وطلباتك ومكافآت البركات.
@@ -57,7 +57,7 @@ We do not sell your personal data and we do not use it for third-party advertisi
 
 **مدة الاحتفاظ.** نحتفظ بسجلات الحساب والطلبات بالقدر اللازم لطلباتك والضمان والالتزامات الضريبية والنظامية، ثم نحذفها أو نجعلها مجهولة الهوية.
 
-**حقوقك.** لك طلب الاطلاع على بياناتك أو تصحيحها أو حذفها، أو سحب موافقتك، أو إيقاف الرسائل التسويقية، عبر digitalmarketing@albarakatgroup.com أو الاتصال على 800 124 8882. ويمكنك حذف حسابك من [مسار التطبيق / بطلب منك].
+**حقوقك.** لك طلب الاطلاع على بياناتك أو تصحيحها أو حذفها، أو سحب موافقتك، أو إيقاف الرسائل التسويقية، عبر digitalmarketing@albarakatgroup.com أو الاتصال على 800 124 8882. ويمكنك حذف حسابك من الحساب ثم الخصوصية ثم حذف الحساب في التطبيق أو بطلب منك.
 
 **الأطفال.** التطبيق للبالغين، ويمكن للأهل الشراء لأبنائهم.
 
@@ -69,25 +69,25 @@ We do not sell your personal data and we do not use it for third-party advertisi
 ## Support page (English)
 **Barakat Optical app support**
 - Hotline and WhatsApp: 800 124 8882
-- Customer service hours: [Sat-Thu hours, from the customer-service page]
+- Customer service hours: NEEDS OWNER: website contact page says 10:00-18:00 every day except Friday; owner memory (5 Nov 2026) says Sat-Wed 9:00-18:00, off Thu and Fri
 - Email: digitalmarketing@albarakatgroup.com
 - Order help: tell us your order number on WhatsApp.
 - Prescriptions: send a photo on WhatsApp or from the app (More > Upload prescription).
 - Eye test: book free at any branch (More > Book an eye test).
 - Insurance: see "Using your insurance" in the app, or call us before you visit.
-- Returns, exchange and warranty: [link to policy page].
+- Returns, exchange and warranty: https://barakatoptical.com.sa/policies/refund-policy (7 working days from delivery; refund within 14 working days; made-to-order prescription glasses not returnable).
 - Delete my account or data: email digitalmarketing@albarakatgroup.com or call the hotline.
 - Website: barakatoptical.com.sa
 
 ## صفحة الدعم (عربي)
 **دعم تطبيق نظارات البركات**
 - الخط الساخن وواتساب: 800 124 8882
-- أوقات خدمة العملاء: [أوقات السبت إلى الخميس من صفحة خدمة العملاء]
+- أوقات خدمة العملاء: يحتاج قرار المالك: صفحة تواصل معنا في الموقع تقول 10 صباحاً إلى 6 مساءً كل يوم عدا الجمعة وذاكرة المالك (5 نوفمبر) تقول السبت إلى الأربعاء 9 إلى 6 والخميس والجمعة إجازة
 - البريد: digitalmarketing@albarakatgroup.com
 - مساعدة الطلبات: أرسل لنا رقم طلبك على واتساب.
 - الوصفة الطبية: أرسل صورتها على واتساب أو من التطبيق (المزيد ثم رفع الوصفة).
 - فحص النظر: احجز مجاناً في أي فرع (المزيد ثم حجز فحص نظر).
 - التأمين: اطلع على «دليل استخدام التأمين» في التطبيق أو اتصل بنا قبل زيارتك.
-- الاستبدال والاسترجاع والضمان: [رابط صفحة السياسة].
+- الاستبدال والاسترجاع والضمان: https://barakatoptical.com.sa/policies/refund-policy (7 أيام عمل من الاستلام والمبلغ يُرد خلال 14 يوم عمل والنظارات الطبية المصنعة حسب الطلب غير قابلة للاسترجاع).
 - حذف حسابي أو بياناتي: راسلنا على digitalmarketing@albarakatgroup.com أو اتصل بالخط الساخن.
 - الموقع: barakatoptical.com.sa

@@ -1,9 +1,9 @@
 # Store listing (Google Play + Apple App Store)
 
-Limits: name 30, iOS subtitle 30, Play short description 80, full description 4000 (we stay near 2500), iOS keywords 100. Lengths below were counted. Hotline 800 124 8882 (الخط الساخن). Brand rules: Arabic name is exactly البركات للنظارات; only the hotline above is public.
+Limits: name 30, iOS subtitle 30, Play short description 80, full description 4000 (we stay near 2500), iOS keywords 100. Lengths below were counted. Hotline 800 124 8882 (الخط الساخن). Brand rules: Arabic name is exactly نظارات البركات; only the hotline above is public.
 
 ## Name
-- AR: البركات للنظارات
+- AR: نظارات البركات
 - EN: Barakat Optical
 
 ## Subtitle (30)
@@ -15,7 +15,7 @@ Limits: name 30, iOS subtitle 30, Play short description 80, full description 40
 - EN: Shop eyeglasses and sunglasses, book a free eye test, earn Barakat points.
 
 ## Full description AR
-نحن البركات للنظارات ونقدم لك تجربة كاملة لنظارتك من الجوال
+نحن نظارات البركات ونقدم لك تجربة كاملة لنظارتك من الجوال
 
 ماذا تجد في التطبيق
 • نظارات طبية ونظارات شمسية وعدسات لاصقة وإكسسوارات لكل الأعمار
@@ -87,7 +87,7 @@ Download now and see the difference.
 - EN: eyeglasses,sunglasses,contact lenses,eye test,optical,glasses,frames,lenses,rewards,saudi
 
 ## What's new (v2.1.0, first store release)
-- AR: الإصدار الأول من تطبيق البركات للنظارات: تسوق وجرب افتراضياً واحجز فحص نظر مجاني وتابع طلبك واكسب نقاط البركات
+- AR: الإصدار الأول من تطبيق نظارات البركات: تسوق وجرب افتراضياً واحجز فحص نظر مجاني وتابع طلبك واكسب نقاط البركات
 - EN: First release of the Barakat Optical app: shop, try on virtually, book a free eye test, track your order and earn Barakat points.
 
 ## Category and rating

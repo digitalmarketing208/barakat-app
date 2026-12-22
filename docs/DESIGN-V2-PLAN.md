@@ -122,7 +122,7 @@ Impact: H = directly blocks or loses purchases, M = raises doubt or effort, L = 
 | 2.5 | No trust message above the fold. | One quiet strip under the search field, rotating real facts: "توصيل خلال 48 ساعة", "فحص نظر مجاني في كل الفروع", "ضمان 12 شهر", "استرجاع خلال 7 أيام عمل". The existing `Strap` does this; restyle to white with a hairline, red icon. | M |
 | 2.6 | Returning shoppers get no shortcut to what they did last. "Continue browsing" exists; nothing for the cart or last lenses. | Personal block order: cart reminder (when the cart has items), reorder lenses (F1), continue browsing, recently viewed, price drops on saved items (F2). | H |
 | 2.7 | Rails show 10 cards with no way to tell sale items apart from the title. | Card: sale price red with the old price struck, saving badge. Already there. Add the instalment hint only on the product page, not on cards (keeps lists light). | L |
-| 2.8 | "من بركات" in `home.default.json:258` and `i18n.tsx` `newArrSub` breaks the brand-name rule. | "من البركات للنظارات". Sweep in WP-B (json) and WP-A (i18n). | L |
+| 2.8 | "من بركات" in `home.default.json:258` and `i18n.tsx` `newArrSub` breaks the brand-name rule. | "من نظارات البركات". Sweep in WP-B (json) and WP-A (i18n). | L |
 
 ### Step 3. Browse, search, filters (`src/screens/ShopScreen.tsx`, `src/discovery/*`)
 
@@ -229,7 +229,7 @@ Rules:
 - The lockup is one image in both languages. Never rebuild it from text.
 - Clear space around the mark: half the emblem height. Minimum lockup width 150dp.
 - Splash and app icon are native config: not changed in this round.
-- In running Arabic text the brand name is always "البركات للنظارات". "نظارات البركات" appears only inside the logo image.
+- In running Arabic text the brand name is always "نظارات البركات". "نظارات البركات" appears only inside the logo image.
 
 ### 3.2 Colour tokens (`src/theme.ts`)
 
@@ -361,7 +361,7 @@ List cards use `border`. `shadow` is for floating things only: sticky bars, shee
 ### 3.7 Voice (Arabic and English)
 
 - Arabic is written fresh in Saudi everyday Arabic, short and warm, not translated from English. Examples the packages should match in tone: "باقي لك 60 ر.س ويصير التوصيل مجاني", "نبّهني إذا توفّرت", "اطلب عدساتك مرة ثانية", "احجزها وجرّبها في الفرع", "قسّمها على 4 دفعات بدون فوائد", "خلصت الكمية", "ما كمّلت طلبك؟".
-- Brand name in Arabic text: "البركات للنظارات". Never "بركات" alone, never "نظارات البركات" in text.
+- Brand name in Arabic text: "نظارات البركات". Never "بركات" alone, never "نظارات البركات" in text.
 - Hotline: label "الخط الساخن", number "800 124 8882", written left to right. It is the only phone and WhatsApp number anywhere (`CONTACT` in `src/config.ts`; never hard-code it).
 - English: plain retail English, sentence case, no exclamation marks.
 - No invented urgency or scarcity. No health claims beyond what the product data says.
@@ -373,7 +373,7 @@ List cards use `border`. `shadow` is for floating things only: sticky bars, shee
 
 | Screen | Changes | Package |
 |---|---|---|
-| Onboarding | One white screen: red mark, "حيّاك في البركات للنظارات", language choice, country choice when two stores, one red button. Notification slide removed; permission asked in context. Segmented progress only if more than one step remains. | WP-A |
+| Onboarding | One white screen: red mark, "حيّاك في نظارات البركات", language choice, country choice when two stores, one red button. Notification slide removed; permission asked in context. Segmented progress only if more than one step remains. | WP-A |
 | Consent | White, black text, red button. Logic untouched. | WP-A |
 | Tab header | White with colour lockup; language toggle removed; red cart badge. | WP-A |
 | Tab bar | White; red active state; labels unchanged. | WP-A |
