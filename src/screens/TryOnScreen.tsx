@@ -18,11 +18,15 @@ import { useI18n } from '../i18n';
 import { Button, Chip, FocusedStatusBar, T } from '../ui';
 import { Product, fetchProduct, sized } from '../shopify';
 import { useStore } from '../store';
-import { quickVariant } from '../product/api';
+import { fetchExtras, quickVariant } from '../product/api';
 import { useProducts } from '../useProducts';
 import { FaceSample, computeFit, speedBoost, stepAngle, stepToward, DEAD_PX } from '../tryon/fit';
 import { measureFromEyes, solveLayers } from '../tryon/fit3d';
 import { TryOnAsset, templeBox, tryOnAsset } from '../tryon/assets';
+import { ResolvedFrame, resolveFrame } from '../tryon/frameMeta';
+import { IrisCalibrator, ScaleMode, measureStill, modeLabel, pdFor } from '../tryon/iris';
+import type { RawMeta } from '../product/fit';
+import { TRYON_TEST, TRYON_V2 } from '../config';
 import type { RootParams, TabParams } from '../types';
 
 // Real-time tracking is a native module: it is absent in Expo Go and on web, so load it defensively.
@@ -32,6 +36,14 @@ let Auto: AutoMod | null = null;
 if (Platform.OS !== 'web') {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy/optional module, keeps web and cold start light
   try { Auto = require('../tryon/AutoCamera') as AutoMod; } catch { Auto = null; }
+}
+
+// MediaPipe Face Landmarker (iris) for the true face scale: optional native module, absent on web / Expo Go / old builds.
+type MeshMod = typeof import('../../modules/barakat-face-mesh/src');
+let Mesh: MeshMod['FaceMesh'] = null;
+if (Platform.OS !== 'web' && TRYON_V2) {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- optional native module
+  try { Mesh = (require('../../modules/barakat-face-mesh/src') as MeshMod).FaceMesh; } catch { Mesh = null; }
 }
 
 const TINTS = [
@@ -143,6 +155,41 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
     return () => { live = false; };
   }, [source]);
 
+  // The frame's real mm from the product's metafields (custom.lens_width / bridge_width / temple_width).
+  const [meta, setMeta] = useState<{ handle: string; metafields: RawMeta[] | null } | null>(null);
+  useEffect(() => {
+    const h = TRYON_V2 && !custom ? picked?.handle : undefined;
+    if (!h) return;
+    let live = true;
+    fetchExtras(h).then((x) => { if (live) setMeta({ handle: h, metafields: x?.metafields ?? null }); }).catch(() => { if (live) setMeta({ handle: h, metafields: null }); });
+    return () => { live = false; };
+  }, [picked?.handle, custom]);
+  const metaNow = meta && meta.handle === picked?.handle && !custom ? meta.metafields : null;
+  const resolved: ResolvedFrame = useMemo(() => (TRYON_V2
+    ? resolveFrame({ asset: exact, metafields: metaNow, cutAspect: exact ? null : cut?.aspect ?? null })
+    : { spec: exact?.spec ?? null, source: exact ? 'asset' : 'relative', meta: { source: 'none', missing: [] }, driftMm: null }), [exact, metaNow, cut?.aspect]);
+  const resolvedRef = useRef(resolved);
+  useEffect(() => { resolvedRef.current = resolved; }, [resolved]);
+
+  // Iris calibration: a few silent stills while the face is near-frontal -> this person's PD (MediaPipe), then the
+  // live ML Kit eye points are scaled with it. No model -> assumed PD 63 (and the overlay says so).
+  const calib = useRef(new IrisCalibrator());
+  const [meshFailed, setMeshFailed] = useState(false);
+  const [scale, setScale] = useState<ScaleMode>(() => new IrisCalibrator().mode(!!Mesh, false));
+  const scaleRef = useRef(scale);
+  useEffect(() => { scaleRef.current = scale; }, [scale]);
+  const yawRef = useRef(99);
+  const calBusy = useRef(false);
+  useEffect(() => {
+    if (!Mesh) return;
+    let live = true;
+    Mesh.load().then((r) => { if (live && !r.ok) { setMeshFailed(true); setScale(calib.current.mode(true, true)); } }).catch(() => { if (live) { setMeshFailed(true); setScale(calib.current.mode(true, true)); } });
+    return () => { live = false; };
+  }, []);
+  useEffect(() => { calib.current.reset(); setScale(calib.current.mode(!!Mesh, meshFailed)); }, [facing, meshFailed]);
+  const [debug, setDebug] = useState('');
+  const debugAt = useRef(0);
+
   // ---- Pose: JS thread writes targets, UI thread smooths them every frame ----
   const tx = useSharedValue(195), ty = useSharedValue(300), tw = useSharedValue(240), tr = useSharedValue(0), ts = useSharedValue(1);
   const cx = useSharedValue(195), cy = useSharedValue(300), fw = useSharedValue(240), rot = useSharedValue(0), sx = useSharedValue(1);
@@ -197,17 +244,26 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
     if (!mounted.current || !smp) return; // a lost face keeps the last pose; the frame callback fades it out
     let fit = computeFit(smp, view.current);
     if (!fit) return;
-    const a = assetRef.current;
-    if (a && fit.fromLandmarks && smp.leftEye && smp.rightEye) {
+    yawRef.current = Math.abs(smp.yawDeg ?? 99);
+    const spec = resolvedRef.current.spec;
+    if (spec && fit.fromLandmarks && smp.leftEye && smp.rightEye) {
       // True scale: the frame's real millimetres (metafields, baked into the asset) against the face's millimetres.
-      // ML Kit has no iris, so the face scale rests on an average adult PD; the turn direction comes from the nose
+      // ML Kit has no iris: the face scale rests on this person's PD measured from the iris (MediaPipe stills), or on an
+      // average adult PD of 63 mm until that is known / when the model is missing; the turn direction comes from the nose
       // landmark (independent of preview mirroring), its size from ML Kit's yaw.
       const midX = (smp.leftEye.x + smp.rightEye.x) / 2;
       const dir = smp.nose ? Math.sign(smp.nose.x - midX) || 1 : 1;
       const m = measureFromEyes({ leftEye: smp.leftEye, rightEye: smp.rightEye, yawDeg: dir * Math.abs(smp.yawDeg ?? 0), pitchDeg: 0, faceWidthPx: smp.bounds.width },
-        { w: view.current.w, h: view.current.h });
+        { w: view.current.w, h: view.current.h, pdMm: pdFor(scaleRef.current) });
       if (m) {
-        const L = solveLayers(m, a.spec);
+        const L = solveLayers(m, spec);
+        if (TRYON_TEST && Date.now() - debugAt.current > 500) {
+          debugAt.current = Date.now();
+          const r = resolvedRef.current, mm = r.meta;
+          setDebug([modeLabel(scaleRef.current),
+            `Frame: ${r.source}${mm.lensMm ? ` · L${mm.lensMm}-B${mm.bridgeMm ?? '?'}-T${mm.templeMm ?? '?'}` : ''} · front ${spec.widthMm.toFixed(1)} mm${r.driftMm != null ? ` · asset vs metafields ${r.driftMm.toFixed(1)} mm` : ''}${mm.missing.length ? ` · missing ${mm.missing.join(',')}` : ''}`,
+            `Face: PD ${m.pdMm.toFixed(1)} · width ${L.info.faceWidthMm.toFixed(0)} mm · ${m.pxPerMm.toFixed(2)} px/mm · ~${(m.distMm / 10).toFixed(0)} cm · yaw ${m.yawDeg.toFixed(0)}°`].join('\n'));
+        }
         fit = { ...fit, cx: L.affine.cx, cy: L.affine.cy, width: L.affine.width, rotDeg: L.affine.rotDeg, scaleX: L.affine.scaleX };
         const mix = (sv: typeof lLen, v: number) => sv.set(sv.get() + (v - sv.get()) * 0.4);
         if (L.left && L.right) {
@@ -215,7 +271,14 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
           mix(rLen, L.right.lengthPx / L.affine.width); mix(rAng, L.right.angleDeg - L.affine.rotDeg); mix(rOp, L.right.opacity);
         } else { lOp.set(0); rOp.set(0); }
       }
-    } else { lOp.set(0); rOp.set(0); }
+    } else {
+      lOp.set(0); rOp.set(0);
+      if (TRYON_TEST && Date.now() - debugAt.current > 500) {
+        debugAt.current = Date.now();
+        const mm = resolvedRef.current.meta;
+        setDebug(`${modeLabel(scaleRef.current)}\nFrame: relative 2.2 x eyes (no mm)${mm.missing.length ? ` · missing ${mm.missing.join(',')}` : ''}`);
+      }
+    }
     const now = Date.now();
     if (now - lastSeenJs.current > LOST_MS) snap.set(true);
     lastSeenJs.current = now;
@@ -271,6 +334,22 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
 
   const resetAdjust = () => { dx.set(0); dy.set(0); sc.set(1); rAdj.set(0); if (!auto) placeDefault(); };
   const onLayout = (e: LayoutChangeEvent) => { view.current = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }; if (!auto) placeDefault(); };
+
+  // Iris calibration loop (new try-on only): one silent still about every second while the face is near-frontal.
+  useEffect(() => {
+    if (!Mesh || meshFailed || !auto || !tracking || frozen || busy || !focused || scale.mode === 'iris') return;
+    const id = setInterval(async () => {
+      if (calBusy.current || yawRef.current > 8 || !shootRef.current) return;
+      calBusy.current = true;
+      try {
+        const shot = await shootRef.current({ silent: true });
+        if (!shot || !mounted.current || !Mesh) return;
+        const used = calib.current.add(measureStill(await Mesh.detect(shot.uri)));
+        if (used && mounted.current) setScale(calib.current.mode(true, false));
+      } catch { /* one bad still: try the next */ } finally { calBusy.current = false; }
+    }, 900);
+    return () => clearInterval(id);
+  }, [auto, tracking, frozen, busy, focused, scale.mode, meshFailed]);
 
   // ---- Capture ----
   // Non-native camera (Expo Go / web sim): take the still through expo-camera.
@@ -492,6 +571,11 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
         </View>
       )}
 
+      {TRYON_TEST && debug && !frozen ? (
+        <Pressable testID="tryon-debug" onLongPress={() => nav.navigate('TryOnTest')} style={[s.debug, { top: insets.top + 8 }]}>
+          <Text style={s.debugTxt}>{debug}</Text>
+        </Pressable>
+      ) : null}
       {toast ? (
         <View pointerEvents="none" style={[s.toast, { top: insets.top + 64 }]}>
           <Text style={{ color: colors.onBrand, fontFamily: font.medium, fontSize: 13, textAlign: 'center' }}>{toast}</Text>
@@ -590,6 +674,8 @@ export default function TryOnScreen() {
 }
 
 const s = StyleSheet.create({
+  debug: { position: 'absolute', left: 8, right: 8, padding: 6, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.6)' },
+  debugTxt: { color: '#9EF59E', fontSize: 10, fontFamily: Platform.OS === 'android' ? 'monospace' : 'Menlo' },
   center: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 18, padding: 32 },
   guide: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   oval: { width: 240, height: 320, borderRadius: 160, borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)', borderStyle: 'dashed' },

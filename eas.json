@@ -37,7 +37,23 @@
       },
       "env": {
         "EXPO_PUBLIC_SHOPIFY_CUSTOMER_CLIENT_ID": "fdadc529-1bbe-4c16-8cf0-3f370443b62e",
-        "EXPO_PUBLIC_SHOPIFY_AUTH_BOUNCE_URL": "https://barakat-rewards.digitalmarketing-b5c.workers.dev/auth/callback"
+        "EXPO_PUBLIC_SHOPIFY_AUTH_BOUNCE_URL": "https://barakat-rewards.digitalmarketing-b5c.workers.dev/auth/callback",
+        "EXPO_PUBLIC_TRYON_TEST": "0",
+        "EXPO_PUBLIC_TRYON_ASSETS_URL": ""
+      }
+    },
+    "tryon-test": {
+      "extends": "preview",
+      "distribution": "internal",
+      "channel": "tryon-test",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_SHOPIFY_CUSTOMER_CLIENT_ID": "fdadc529-1bbe-4c16-8cf0-3f370443b62e",
+        "EXPO_PUBLIC_SHOPIFY_AUTH_BOUNCE_URL": "https://barakat-rewards.digitalmarketing-b5c.workers.dev/auth/callback",
+        "EXPO_PUBLIC_TRYON_TEST": "1",
+        "EXPO_PUBLIC_TRYON_ASSETS_URL": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/tryon-manifest.json?v=1797938269"
       }
     }
   },

@@ -38,12 +38,13 @@ import { fmt, spinStrings } from './spin/strings';
 import type { CodeResult } from './product/discount';
 import { SupportScreen, OrderTrackScreen, InsuranceScreen, RateUsScreen, QitafScreen } from './central';
 import { LegalScreen } from './legal';
+import TryOnTestScreen from './screens/TryOnTestScreen';
 import DeleteAccountScreen from './account/DeleteAccountScreen';
 import { linking } from './linking';
 import { useStore } from './store';
 import { registerPush, retryPendingUnregister, useNotificationTaps } from './push';
 import { readToken } from './rewards/session';
-import { feature, showInsuranceCheck, showSpin } from './config';
+import { TRYON_TEST, feature, showInsuranceCheck, showSpin } from './config';
 import { hasBranches } from './branches';
 import { UnavailableScreen } from './country/Unavailable';
 
@@ -189,6 +190,7 @@ export default function Navigation() {
         <Stack.Screen name="RateUs" component={RateUsScreen} />
         <Stack.Screen name="Qitaf" component={feature('qitaf') ? QitafScreen : UnavailableScreen} />
         <Stack.Screen name="Legal" component={LegalScreen} />
+        {TRYON_TEST ? <Stack.Screen name="TryOnTest" component={TryOnTestScreen} /> : null}
       </Stack.Navigator>
     </NavigationContainer>
   );

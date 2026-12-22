@@ -268,3 +268,7 @@ export function applyRegion(code: RegionCode) { setActiveCountry(code); }
 
 /** Try-on: folder with manifest.json + prepared frame cut-outs (EXPO_PUBLIC_TRYON_ASSETS_URL, https). Unset = on-device cut-out and the old fit. */
 export const TRYON_ASSETS_URL = process.env.EXPO_PUBLIC_TRYON_ASSETS_URL ?? '';
+/** New try-on (prepared assets, metafield sizes, iris scale): on only when the assets URL is set. Production leaves it unset. */
+export const TRYON_V2 = /^https:\/\//.test(TRYON_ASSETS_URL);
+/** Try-on test build (2.4.1-test): debug overlay, "Try-on test build" label, hidden still-photo test mode. Never in production. */
+export const TRYON_TEST = process.env.EXPO_PUBLIC_TRYON_TEST === '1';

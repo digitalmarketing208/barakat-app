@@ -16,4 +16,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: config.name ?? 'Barakat Optical',
   slug: config.slug ?? 'barakat-optical',
   scheme: buildSchemes(config.scheme, process.env.EXPO_PUBLIC_SHOPIFY_AE_SHOP_ID),
+  // Try-on test build (EAS profile "tryon-test"): its own version so it is never mistaken for a store build.
+  ...(process.env.EXPO_PUBLIC_TRYON_TEST === '1' ? { version: '2.4.1-test', android: { ...config.android, versionCode: 241 } } : {}),
 });

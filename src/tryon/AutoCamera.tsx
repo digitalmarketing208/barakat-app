@@ -20,7 +20,7 @@ export function toSample(f: Face): FaceSample {
 
 /** A still from the camera. `mirror` = the image must be flipped horizontally to look like the (mirrored) front preview. */
 export type Shot = { uri: string; mirror: boolean };
-export type ShootFn = () => Promise<Shot | null>;
+export type ShootFn = (o?: { silent?: boolean }) => Promise<Shot | null>;
 
 export function AutoCamera({ facing, active, onFace, onError, shootRef }: {
   facing: 'front' | 'back'; active: boolean;
@@ -45,10 +45,10 @@ export function AutoCamera({ facing, active, onFace, onError, shootRef }: {
 
   useEffect(() => {
     if (!shootRef) return;
-    shootRef.current = async () => {
+    shootRef.current = async (o) => {
       let photo: Awaited<ReturnType<typeof photoOutput.capturePhoto>> | null = null;
       try {
-        photo = await photoOutput.capturePhoto({ flashMode: 'off' }, {});
+        photo = await photoOutput.capturePhoto({ flashMode: 'off', enableShutterSound: !o?.silent }, {});
         const uri = await photo.saveToTemporaryFileAsync();
         // Raw photos are un-mirrored for the front camera while the preview is mirrored: flip to match what the user saw.
         return { uri: uri.startsWith('file://') ? uri : `file://${uri}`, mirror: facing === 'front' && !photo.isMirrored };

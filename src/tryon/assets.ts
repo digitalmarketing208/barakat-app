@@ -3,21 +3,27 @@
 // No manifest, or no entry for a product: the screen falls back to the on-device cut-out (cutout.ts) and the old fit.
 import type { FrameSpec } from './fit3d';
 
-export type TryOnAsset = { front: string; temple: string | null; spec: FrameSpec; tinted: boolean; review: boolean };
-type Entry = { front: string; temple?: string; spec: FrameSpec; lens?: { kind?: string }; review?: boolean };
+export type TryOnAsset = { front: string; temple: string | null; spec: FrameSpec; tinted: boolean; review: boolean; /** lens-bridge-temple mm baked into the asset (from the metafields when it was built) */ mm?: [number, number, number] };
+type Entry = { front: string; temple?: string; spec: FrameSpec; lens?: { kind?: string }; review?: boolean; mm?: unknown };
 
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 
 /** Validates one manifest entry; a broken entry is ignored rather than drawn wrong. */
+/** EXPO_PUBLIC_TRYON_ASSETS_URL is either a folder (…/manifest.json inside) or the manifest file itself (Shopify Files: .../tryon-manifest.json?v=…). */
+export const isManifestFile = (base: string) => /\.json(\?|#|$)/i.test(base);
+export const manifestUrl = (base: string) => (isManifestFile(base) ? base : `${base.replace(/\/+$/, '')}/manifest.json`);
+const folderOf = (base: string) => (isManifestFile(base) ? base.replace(/[?#].*$/, '').replace(/\/[^/]*$/, '') : base.replace(/\/+$/, ''));
+
 export function parseEntry(base: string, e: unknown): TryOnAsset | null {
   const x = e as Entry | null;
   const s = x?.spec;
   if (!x || typeof x.front !== 'string' || !s) return null;
   if (![s.w, s.h, s.widthMm, s.heightMm, s.cxFrac, s.cyFrac, s.bridgeUnderMm, s.hingeUpMm, s.hingeXMm].every(num)) return null;
   if (s.widthMm < 90 || s.widthMm > 190 || s.w < 50 || s.h < 20) return null;
-  const join = (f: string) => (/^https?:\/\//.test(f) ? f : `${base.replace(/\/+$/, '')}/${f}`);
+  const join = (f: string) => (/^https?:\/\//.test(f) ? f : `${folderOf(base)}/${f}`);
   const t = s.temple && [s.temple.w, s.temple.h, s.temple.lengthMm, s.temple.heightMm, s.temple.attachFrac].every(num) && typeof x.temple === 'string';
-  return { front: join(x.front), temple: t ? join(x.temple!) : null, spec: t ? s : { ...s, temple: undefined }, tinted: x.lens?.kind === 'tint', review: !!x.review };
+  const mm = Array.isArray(x.mm) && x.mm.length === 3 && x.mm.every(num) ? (x.mm as [number, number, number]) : undefined;
+  return { front: join(x.front), temple: t ? join(x.temple!) : null, spec: t ? s : { ...s, temple: undefined }, tinted: x.lens?.kind === 'tint', review: !!x.review, mm };
 }
 
 let manifest: Promise<Record<string, unknown>> | null = null;
@@ -32,7 +38,7 @@ export async function tryOnAsset(handle: string, base: string | undefined = proc
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
       try {
-        const r = await fetch(`${base.replace(/\/+$/, '')}/manifest.json`, ctrl ? { signal: ctrl.signal } : undefined);
+        const r = await fetch(manifestUrl(base), ctrl ? { signal: ctrl.signal } : undefined);
         return r.ok ? ((await r.json()) as Record<string, unknown>) : {};
       } catch { return {}; } finally { if (timer) clearTimeout(timer); }
     })();

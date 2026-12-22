@@ -14,7 +14,7 @@ import { useI18n } from '../i18n';
 import { TopBar } from '../TopBar';
 import { T } from '../ui';
 import { whatsapp } from '../links';
-import { CONTACT, SITE, feature, multiCountry, showAdman, showInsuranceCheck, showInsuranceGuide, showPaidPlans } from '../config';
+import { CONTACT, SITE, TRYON_TEST, feature, multiCountry, showAdman, showInsuranceCheck, showInsuranceGuide, showPaidPlans } from '../config';
 import { hasBranches } from '../branches';
 import { activeCountry, countryFlag, countryName } from '../country';
 import { askCountry } from '../country/CountryPicker';
@@ -164,6 +164,12 @@ export default function MoreScreen() {
             ])} />
           </Section>
           <T style={{ textAlign: 'center', color: colors.muted, fontSize: 12, marginTop: 8 }}>{t('about')} · {t('version')} {Constants.expoConfig?.version ?? ''}{Updates.updateId ? ' · ' + Updates.updateId.slice(0, 8) : ''}</T>
+          {TRYON_TEST ? (
+            // test build only: long-press opens the hidden still-photo try-on test mode
+            <Pressable testID="tryon-test-label" onLongPress={() => nav.navigate('TryOnTest')} delayLongPress={800} accessibilityRole="text">
+              <T style={{ textAlign: 'center', color: colors.red, fontSize: 12, marginTop: 4, fontFamily: font.bold }}>Try-on test build</T>
+            </Pressable>
+          ) : null}
         </View>
       </ScrollView>
     </View>

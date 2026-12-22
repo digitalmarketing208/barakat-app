@@ -33,4 +33,5 @@ export type RootParams = {
   RateUs: { branch?: string } | undefined;
   Qitaf: undefined;
   Legal: { doc: 'privacy' | 'terms' | 'spin-terms' | 'rewards-terms' } | undefined;
+  TryOnTest: undefined;
 };
