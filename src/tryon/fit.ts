@@ -4,6 +4,8 @@ export type FaceSample = {
   leftEye?: Pt; rightEye?: Pt;
   bounds: { x: number; y: number; width: number; height: number };
   yawDeg?: number;
+  /** Optional extras used by the true-scale fit (fit3d.ts). */
+  pitchDeg?: number; nose?: Pt;
 };
 export type Fit = { cx: number; cy: number; width: number; rotDeg: number; scaleX: number; fromLandmarks: boolean };
 

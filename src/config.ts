@@ -265,3 +265,6 @@ export const uaeEnabled = AE.enabled;
 export const REGION = { get code(): RegionCode { return active; } };
 /** Points every API client at the chosen country's store (falls back to Saudi Arabia when the UAE is not configured). */
 export function applyRegion(code: RegionCode) { setActiveCountry(code); }
+
+/** Try-on: folder with manifest.json + prepared frame cut-outs (EXPO_PUBLIC_TRYON_ASSETS_URL, https). Unset = on-device cut-out and the old fit. */
+export const TRYON_ASSETS_URL = process.env.EXPO_PUBLIC_TRYON_ASSETS_URL ?? '';

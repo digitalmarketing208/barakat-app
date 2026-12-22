@@ -14,7 +14,7 @@ export function useAutoPermission() {
 export function toSample(f: Face): FaceSample {
   return {
     leftEye: f.landmarks?.LEFT_EYE, rightEye: f.landmarks?.RIGHT_EYE,
-    bounds: f.bounds, yawDeg: f.yawAngle,
+    bounds: f.bounds, yawDeg: f.yawAngle, pitchDeg: f.pitchAngle, nose: f.landmarks?.NOSE_BASE,
   };
 }
 

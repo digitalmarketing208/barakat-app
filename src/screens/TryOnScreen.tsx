@@ -21,6 +21,8 @@ import { useStore } from '../store';
 import { quickVariant } from '../product/api';
 import { useProducts } from '../useProducts';
 import { FaceSample, computeFit, speedBoost, stepAngle, stepToward, DEAD_PX } from '../tryon/fit';
+import { measureFromEyes, solveLayers } from '../tryon/fit3d';
+import { TryOnAsset, templeBox, tryOnAsset } from '../tryon/assets';
 import type { RootParams, TabParams } from '../types';
 
 // Real-time tracking is a native module: it is absent in Expo Go and on web, so load it defensively.
@@ -112,9 +114,24 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   }, [route.params?.handle, lang, nav]);
   if (!picked && items.length) setPicked(items[0]); // default to the first best-seller until the user picks one
 
-  // Cut-out source: gallery upload, else the product photo at 640 px.
+  // Prepared asset (the product's own photo, cut out and calibrated in mm offline). undefined = still looking, null = none.
+  const [asset, setAsset] = useState<TryOnAsset | null | undefined>(undefined);
+  const assetRef = useRef<TryOnAsset | null>(null);
+  const [assetFor, setAssetFor] = useState<string | undefined>(undefined);
+  const wantAsset = custom ? undefined : picked?.handle;
+  if (assetFor !== wantAsset) { setAssetFor(wantAsset); setAsset(wantAsset ? undefined : null); }
+  useEffect(() => {
+    assetRef.current = null;
+    if (!wantAsset) return;
+    let live = true;
+    tryOnAsset(wantAsset).then((a) => { if (live) { assetRef.current = a; setAsset(a); if (a) setAspect(a.spec.w / a.spec.h); } }).catch(() => { if (live) setAsset(null); });
+    return () => { live = false; };
+  }, [wantAsset]);
+  const exact = !custom && asset ? asset : null;
+
+  // Cut-out source: gallery upload, else (no prepared asset) the product photo at 640 px.
   const pickedImg = picked?.featuredImage?.url;
-  const source = custom ?? sized(pickedImg, 640);
+  const source = custom ?? (asset === null ? sized(pickedImg, 640) : null);
   const [cutFor, setCutFor] = useState<string | null | undefined>(undefined);
   if (cutFor !== source) { setCutFor(source); setCut(null); setCutBusy(!!source); } // new source: drop the old cut-out
   useEffect(() => {
@@ -137,6 +154,9 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   const asp = useSharedValue(2);
   const dx = useSharedValue(0), dy = useSharedValue(0), sc = useSharedValue(1), rAdj = useSharedValue(0);
   const sdx = useSharedValue(0), sdy = useSharedValue(0), ssc = useSharedValue(1), sr = useSharedValue(0);
+  // Arms (true-scale fit only), relative to the frame box: length / frame width, angle against the frame, opacity.
+  const lLen = useSharedValue(0), lAng = useSharedValue(180), lOp = useSharedValue(0);
+  const rLen = useSharedValue(0), rAng = useSharedValue(0), rOp = useSharedValue(0);
   useEffect(() => { asp.set(aspect); }, [aspect, asp]);
   useEffect(() => { manual.set(!auto); }, [auto, manual]);
 
@@ -175,8 +195,27 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
 
   const onFace = useCallback((smp: FaceSample | null) => {
     if (!mounted.current || !smp) return; // a lost face keeps the last pose; the frame callback fades it out
-    const fit = computeFit(smp, view.current);
+    let fit = computeFit(smp, view.current);
     if (!fit) return;
+    const a = assetRef.current;
+    if (a && fit.fromLandmarks && smp.leftEye && smp.rightEye) {
+      // True scale: the frame's real millimetres (metafields, baked into the asset) against the face's millimetres.
+      // ML Kit has no iris, so the face scale rests on an average adult PD; the turn direction comes from the nose
+      // landmark (independent of preview mirroring), its size from ML Kit's yaw.
+      const midX = (smp.leftEye.x + smp.rightEye.x) / 2;
+      const dir = smp.nose ? Math.sign(smp.nose.x - midX) || 1 : 1;
+      const m = measureFromEyes({ leftEye: smp.leftEye, rightEye: smp.rightEye, yawDeg: dir * Math.abs(smp.yawDeg ?? 0), pitchDeg: 0, faceWidthPx: smp.bounds.width },
+        { w: view.current.w, h: view.current.h });
+      if (m) {
+        const L = solveLayers(m, a.spec);
+        fit = { ...fit, cx: L.affine.cx, cy: L.affine.cy, width: L.affine.width, rotDeg: L.affine.rotDeg, scaleX: L.affine.scaleX };
+        const mix = (sv: typeof lLen, v: number) => sv.set(sv.get() + (v - sv.get()) * 0.4);
+        if (L.left && L.right) {
+          mix(lLen, L.left.lengthPx / L.affine.width); mix(lAng, (((L.left.angleDeg - L.affine.rotDeg) % 360) + 360) % 360); mix(lOp, L.left.opacity);
+          mix(rLen, L.right.lengthPx / L.affine.width); mix(rAng, L.right.angleDeg - L.affine.rotDeg); mix(rOp, L.right.opacity);
+        } else { lOp.set(0); rOp.set(0); }
+      }
+    } else { lOp.set(0); rOp.set(0); }
     const now = Date.now();
     if (now - lastSeenJs.current > LOST_MS) snap.set(true);
     lastSeenJs.current = now;
@@ -185,7 +224,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
     markTracking(true);
     if (lostTimer.current) clearTimeout(lostTimer.current);
     lostTimer.current = setTimeout(() => markTracking(false), LOST_MS + 50);
-  }, [tx, ty, tw, tr, ts, seen, snap, markTracking]);
+  }, [tx, ty, tw, tr, ts, seen, snap, markTracking, lLen, lAng, lOp, rLen, rAng, rOp]);
 
   // Test hook: a browser test page can define window.__BARAKAT_SIM__ () => FaceSample | null to simulate a tracked face.
   useEffect(() => {
@@ -219,6 +258,15 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
         { rotateZ: `${rot.get() + rAdj.get()}deg` }, { scaleX: sx.get() },
       ],
     };
+  });
+
+  const lArm = useAnimatedStyle(() => {
+    const w = fw.get() * sc.get();
+    return { width: Math.max(1, lLen.get() * w), opacity: lOp.get(), transform: [{ rotateZ: `${lAng.get()}deg` }, { scaleY: -1 }] };
+  });
+  const rArm = useAnimatedStyle(() => {
+    const w = fw.get() * sc.get();
+    return { width: Math.max(1, rLen.get() * w), opacity: rOp.get(), transform: [{ rotateZ: `${rAng.get()}deg` }] };
   });
 
   const resetAdjust = () => { dx.set(0); dy.set(0); sc.set(1); rAdj.set(0); if (!auto) placeDefault(); };
@@ -364,18 +412,34 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
     </View>
   ) : null;
 
+  // Arm boxes are laid out for a reference frame width of 1000 units and scaled with the frame (see armWrap).
+  const lBox = exact ? templeBox(exact.spec, -1, 1000) : null, rBox = exact ? templeBox(exact.spec, 1, 1000) : null;
   const overlayBody = (
     <>
-      {cut ? (
+      {exact ? (
+        <>
+          {exact.temple && lBox && rBox ? (
+            // the frame box is 1000 units wide here and scaled down to the live width, so the arms inherit every move
+            <ArmLayer aspect={exact.spec.w / exact.spec.h}>
+              <Animated.View style={[s.arm, { left: lBox.left, top: lBox.top, height: lBox.height }, lArm]}><Image source={exact.temple} style={StyleSheet.absoluteFill} contentFit="fill" /></Animated.View>
+              <Animated.View style={[s.arm, { left: rBox.left, top: rBox.top, height: rBox.height }, rArm]}><Image source={exact.temple} style={StyleSheet.absoluteFill} contentFit="fill" /></Animated.View>
+            </ArmLayer>
+          ) : null}
+          {/* soft contact shadow of the frame on the skin */}
+          <Image source={exact.front} tintColor="#000" blurRadius={5} style={[StyleSheet.absoluteFill, { opacity: 0.16, transform: [{ translateY: 3 }] }]} contentFit="fill" />
+          <Image source={exact.front} style={StyleSheet.absoluteFill} contentFit="fill" />
+        </>
+      ) : cut ? (
         <Image source={cut.uri} style={StyleSheet.absoluteFill} contentFit="fill" />
-      ) : plainImg && !cutBusy ? (
+      ) : plainImg && !cutBusy && asset === null ? (
         // fallback if the cut-out fails: multiply hides the white background on native
         <View style={[StyleSheet.absoluteFill, { mixBlendMode: 'multiply' }]}>
           <Image source={custom ?? sized(pickedImg, 640)} style={StyleSheet.absoluteFill} contentFit="contain"
             onLoad={(e) => { const { width, height } = e.source; if (width && height) setAspect(width / height); }} />
         </View>
       ) : null}
-      {cut && tn.opacity > 0 && <View pointerEvents="none" style={[s.lensTint, { backgroundColor: tn.color, opacity: tn.opacity }]} />}
+      {/* generic tint only for the plain cut-out: a prepared asset already carries the product's real lens tint */}
+      {cut && !exact && tn.opacity > 0 && <View pointerEvents="none" style={[s.lensTint, { backgroundColor: tn.color, opacity: tn.opacity }]} />}
     </>
   );
 
@@ -458,8 +522,8 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
             </Pressable>
           </View>
           {/* Scrolls so the four tints never overflow a 320dp screen. */}
-          <FlatList horizontal inverted={rtl} data={TINTS} keyExtractor={(x) => x.id} showsHorizontalScrollIndicator={false}
-            style={{ flexGrow: 0, marginBottom: 10 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}
+          <FlatList horizontal inverted={rtl} data={exact ? [] : TINTS} keyExtractor={(x) => x.id} showsHorizontalScrollIndicator={false}
+            style={{ flexGrow: 0, marginBottom: exact ? 0 : 10 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}
             renderItem={({ item: x }) => <Chip label={t(x.key)} active={tint === x.id} onPress={() => setTint(x.id)} />} />
           <FlatList horizontal data={items} keyExtractor={(p) => p.id} showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
             inverted={rtl}
@@ -478,6 +542,19 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
           {picked && !custom && viewProduct}
         </View>
       )}
+    </View>
+  );
+}
+
+/** Lays its children out in a 1000-unit-wide copy of the frame box and scales it to the real box, whatever its size. */
+function ArmLayer({ aspect, children }: { aspect: number; children: React.ReactNode }) {
+  const [w, setW] = useState(0);
+  const k = w / 1000;
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {w > 0 ? (
+        <View style={{ position: 'absolute', left: 0, top: 0, width: 1000, height: 1000 / aspect, transformOrigin: 'left top', transform: [{ scale: k }] }}>{children}</View>
+      ) : null}
     </View>
   );
 }
@@ -517,6 +594,7 @@ const s = StyleSheet.create({
   guide: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   oval: { width: 240, height: 320, borderRadius: 160, borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)', borderStyle: 'dashed' },
   frame: { position: 'absolute', left: 0, top: 0 },
+  arm: { position: 'absolute', transformOrigin: 'left center' },
   lensTint: { position: 'absolute', left: '14%', right: '14%', top: '26%', height: '46%', borderRadius: 40 },
   top: { position: 'absolute', top: 0, left: 16, right: 16, alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   hintPill: { backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8, flexShrink: 1 },
