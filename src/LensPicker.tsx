@@ -11,26 +11,28 @@ import { colors, font, radius } from './theme';
 import type { RootParams } from './types';
 import { getLang, useI18n } from './i18n';
 import { Button, T } from './ui';
-import { Product, fetchProduct } from './shopify';
+import { Product, fetchProduct, fetchProducts } from './shopify';
+import { whatsapp } from './links';
 import { sText, useS } from './product/strings';
-import { SITE, activeStore } from './config';
+import { CONTACT, SITE, activeStore } from './config';
 import { currencyLabel } from './country/money';
 
-export type Lens = { handle: string; price: number; ar: string; en: string; descAr: string; descEn: string };
+export type Lens = { handle: string; /** unused: the price is always read from Shopify */ price: number; ar: string; en: string; descAr: string; descEn: string };
 export const LENSES: Lens[] = [
-  { handle: 'lens-addon-uv', price: 249, ar: 'حماية من الأشعة فوق البنفسجية', en: 'UV protection', descAr: 'عدسات تحجب الأشعة فوق البنفسجية الضارة', descEn: 'Lenses that block harmful UV rays' },
-  { handle: 'lens-addon-blue-cut', price: 500, ar: 'بلو كت', en: 'Blue Cut', descAr: 'حماية من الضوء الأزرق للشاشات', descEn: 'Protection from screen blue light' },
-  { handle: 'lens-addon-gamers', price: 349, ar: 'عدسات جيمرز', en: 'Gamers', descAr: 'تلوين برتقالي يحجب الضوء الأزرق لراحة العين خلال ساعات اللعب الطويلة', descEn: 'Orange blue-light tint for eye comfort in long gaming sessions' },
-  { handle: 'lens-addon-night-driving', price: 599, ar: 'فلتر القيادة الليلية', en: 'Night driving filter', descAr: 'رؤية أوضح وتقليل الوهج أثناء القيادة ليلاً', descEn: 'Clearer vision and less glare when driving at night' },
+  { handle: 'lens-addon-uv', price: 0, ar: 'حماية من الأشعة فوق البنفسجية', en: 'UV protection', descAr: 'عدسات تحجب الأشعة فوق البنفسجية الضارة', descEn: 'Lenses that block harmful UV rays' },
+  { handle: 'lens-addon-blue-cut', price: 0, ar: 'بلو كت', en: 'Blue Cut', descAr: 'حماية من الضوء الأزرق للشاشات', descEn: 'Protection from screen blue light' },
+  { handle: 'lens-addon-gamers', price: 0, ar: 'عدسات جيمرز', en: 'Gamers', descAr: 'تلوين برتقالي يحجب الضوء الأزرق لراحة العين خلال ساعات اللعب الطويلة', descEn: 'Orange blue-light tint for eye comfort in long gaming sessions' },
+  { handle: 'lens-addon-night-driving', price: 0, ar: 'فلتر القيادة الليلية', en: 'Night driving filter', descAr: 'رؤية أوضح وتقليل الوهج أثناء القيادة ليلاً', descEn: 'Clearer vision and less glare when driving at night' },
 ];
 
-/** Basic prescription lenses are included in every frame price: selected by default, no extra cart line. */
-export const BASIC_HANDLE = 'basic';
-export const BASIC_LENS: Lens = { handle: BASIC_HANDLE, price: 0, ar: 'عدسات أساسية', en: 'Basic lenses', descAr: 'مشمولة في سعر الإطار، مع تفصيل الوصفة الطبية', descEn: 'Included in the frame price, cut to your prescription' };
-export const isBasic = (l: Lens | null) => !l || l.handle === BASIC_HANDLE;
+/** Owner decision 22 Dec: no "basic lens included" option. The lens packages and their online-exclusive prices are the
+ *  website's lens selector items (Shopify products tagged app-lens-addon), the same for the app and the site. */
+export const LENS_TAG = 'app-lens-addon';
+export const isBasic = (l: Lens | null) => !l;
 
-export type LensState = { lens: Lens | null; rx: 'yes' | 'no' | null; rxUri: string | null };
-export const EMPTY_LENS: LensState = { lens: BASIC_LENS, rx: null, rxUri: null };
+/** rx: 'yes' = photo now, 'later' = send later on WhatsApp (800 124 8882), 'no' = no prescription. */
+export type LensState = { lens: Lens | null; rx: 'yes' | 'later' | 'no' | null; rxUri: string | null };
+export const EMPTY_LENS: LensState = { lens: null, rx: null, rxUri: null };
 export type Addon = { product: Product; variantId: string; price: number };
 export type Addons = Record<string, Addon | null>;
 
@@ -54,14 +56,35 @@ const loadAddon = (handle: string): Promise<Addon | null> => {
   return pr;
 };
 
-/** null while loading; afterwards a map where a failed add-on is null. */
+/** Lens packages found on the store (tag app-lens-addon) that the app has no labels for: shown with the product title. */
+const extra = new Map<string, Lens>();
+let tagList: Promise<void> | null = null;
+const loadTagged = (): Promise<void> => {
+  if (!tagList) {
+    const lang = getLang() === 'ar' ? 'AR' : 'EN';
+    tagList = fetchProducts({ query: `tag:${LENS_TAG}`, first: 20, lang }).then(({ products }) => {
+      for (const p of products) {
+        if (LENSES.some((l) => l.handle === p.handle) || extra.has(p.handle)) continue;
+        extra.set(p.handle, { handle: p.handle, price: 0, ar: p.title, en: p.title, descAr: '', descEn: '' });
+      }
+    }).catch(() => { tagList = null; });
+  }
+  return tagList;
+};
+/** All lens packages: known ones plus any extra tagged on the store. */
+export const allLenses = (): Lens[] => [...LENSES, ...extra.values()];
+
+/** null while loading; afterwards a map where a failed add-on is null. Prices always come from Shopify. */
 export function useLensAddons(enabled = true): Addons | null {
   const [addons, setAddons] = useState<Addons | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    Promise.all(LENSES.map((l) => loadAddon(l.handle))).then((r) => {
-      if (alive) setAddons(Object.fromEntries(LENSES.map((l, i) => [l.handle, r[i]])));
+    loadTagged().then(() => {
+      const list = allLenses();
+      return Promise.all(list.map((l) => loadAddon(l.handle))).then((r) => {
+        if (alive) setAddons(Object.fromEntries(list.map((l, i) => [l.handle, r[i]])));
+      });
     });
     return () => { alive = false; };
   }, [enabled]);
@@ -124,7 +147,8 @@ function LensPickerImpl({ addons, value, onChange, productHandle, error, errorTi
   const s = useS();
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const ar = lang === 'ar';
-  const failed = !!addons && LENSES.every((l) => !addons[l.handle]);
+  const list = allLenses().filter((l) => addons?.[l.handle] !== undefined).sort((a, b) => (addons?.[a.handle]?.price ?? 1e9) - (addons?.[b.handle]?.price ?? 1e9));
+  const failed = !!addons && list.every((l) => !addons[l.handle]);
 
   const pickRx = async () => {
     try {
@@ -136,16 +160,15 @@ function LensPickerImpl({ addons, value, onChange, productHandle, error, errorTi
     if (!productHandle) return;
     WebBrowser.openBrowserAsync(`${SITE.base}/products/${productHandle}`).catch(() => {});
   };
-  const ynLabel = (k: 'yes' | 'no') => (k === 'yes' ? s('rxYes') : s('rxNo'));
+  const ynLabel = (k: 'yes' | 'later' | 'no') => (k === 'yes' ? s('rxYes') : k === 'later' ? (ar ? 'أرسلها لاحقاً' : 'Send it later') : s('rxNo'));
   const radioIcon = (on: boolean, color = colors.black) => <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? color : colors.muted} />;
 
-  const basicOn = isBasic(value.lens);
   const pick = (l: Lens) => onChange({ ...value, lens: l });
 
   return (
     <View style={st.box}>
-      {/* Step 1: lens type (owner rule: lens before prescription). Basic lenses are included in the frame price and preselected. */}
-      <StepHead n={1} title={s('lensStep1')} done={!!value.lens} shake={errorTick} />
+      {/* Step 1: lens package (owner rule: lens before prescription). Same online-exclusive prices as the website. */}
+      <StepHead n={1} title={s('lensStep1')} sub={ar ? 'أسعار حصرية أونلاين، نفس أسعار الموقع' : 'Online-exclusive prices, same as the website'} done={!!value.lens} shake={errorTick} />
       {!addons && <View style={st.loading}><ActivityIndicator color={colors.red} /></View>}
       {failed && (
         <View style={{ gap: 8 }}>
@@ -155,25 +178,15 @@ function LensPickerImpl({ addons, value, onChange, productHandle, error, errorTi
       )}
       {addons && !failed && (
         <View accessibilityRole="radiogroup" accessibilityLabel={s('lensStep1')} style={{ gap: 8 }}>
-          <Pressable testID="lens-basic" accessibilityRole="radio" accessibilityState={{ checked: basicOn }} accessibilityLabel={`${lensName(BASIC_LENS, lang)}, ${ar ? 'مشمولة' : 'Included'}`}
-            onPress={() => pick(BASIC_LENS)} style={[st.lens, { flexDirection: row }, basicOn && st.lensOn]}>
-            {radioIcon(basicOn)}
-            <View style={{ flex: 1 }}>
-              <T style={{ fontFamily: font.bold, fontSize: 14 }}>{lensName(BASIC_LENS, lang)}</T>
-              <T style={{ color: colors.muted, fontSize: 12 }}>{ar ? BASIC_LENS.descAr : BASIC_LENS.descEn}</T>
-            </View>
-            <View style={st.incl}><Text style={{ fontFamily: font.black, color: colors.success, fontSize: 12 }}>{ar ? 'مشمولة' : 'Included'}</Text></View>
-          </Pressable>
-          <T style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{ar ? 'أو ارتقِ بعدساتك (إضافة على سعر الإطار)' : 'Or upgrade your lenses (added to the frame price)'}</T>
-          {LENSES.map((l) => {
+          {list.map((l) => {
             const a = addons[l.handle];
             const on = value.lens?.handle === l.handle;
-            const price = a?.price ?? l.price;
+            const price = a?.price;
             const cur = currencyLabel(a?.product.priceRange.minVariantPrice.currencyCode ?? activeStore().currency, ar ? 'ar' : 'en');
             return (
               <Pressable key={l.handle} testID="lens-option" disabled={!a} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: !a }}
-                accessibilityLabel={`${lensName(l, lang)}, +${price} ${cur}. ${ar ? l.descAr : l.descEn}`}
-                onPress={() => pick(on ? BASIC_LENS : l)}
+                accessibilityLabel={`${lensName(l, lang)}${a ? `, ${price} ${cur}` : ''}. ${ar ? l.descAr : l.descEn}`}
+                onPress={() => pick(l)}
                 style={[st.lens, { flexDirection: row, opacity: a ? 1 : 0.4 }, on && st.lensOn]}>
                 {radioIcon(on)}
                 <View style={{ flex: 1, gap: 2 }}>
@@ -181,9 +194,10 @@ function LensPickerImpl({ addons, value, onChange, productHandle, error, errorTi
                     <T style={{ fontFamily: font.bold, fontSize: 14 }}>{lensName(l, lang)}</T>
                     {RECOMMENDED_LENS === l.handle && <View style={st.tag}><Text style={st.tagTxt}>{s('lensPopular')}</Text></View>}
                   </View>
-                  <T style={{ color: colors.muted, fontSize: 12 }}>{ar ? l.descAr : l.descEn}</T>
+                  {!!(ar ? l.descAr : l.descEn) && <T style={{ color: colors.muted, fontSize: 12 }}>{ar ? l.descAr : l.descEn}</T>}
+                  <Text style={{ fontFamily: font.bold, fontSize: 11, color: colors.goldInk }}>{ar ? 'سعر حصري أونلاين' : 'Online exclusive'}</Text>
                 </View>
-                <Text style={{ fontFamily: font.black, color: colors.text, writingDirection: rtl ? 'rtl' : 'ltr' }}>+{price} {cur}</Text>
+                {a ? <Text style={{ fontFamily: font.black, color: colors.text, writingDirection: rtl ? 'rtl' : 'ltr' }}>{price} {cur}</Text> : null}
               </Pressable>
             );
           })}
@@ -197,12 +211,12 @@ function LensPickerImpl({ addons, value, onChange, productHandle, error, errorTi
       {!!value.lens && (<>
         <View style={st.sep} />
         <StepHead n={2} title={s('lensStep2')} done={value.rx != null} shake={errorTick} />
-        <View accessibilityRole="radiogroup" accessibilityLabel={s('lensStep2')} style={{ flexDirection: row, gap: 12 }}>
-          {(['yes', 'no'] as const).map((k) => {
+        <View accessibilityRole="radiogroup" accessibilityLabel={s('lensStep2')} style={{ flexDirection: row, gap: 8, flexWrap: 'wrap' }}>
+          {(['yes', 'later', 'no'] as const).map((k) => {
             const on = value.rx === k;
             return (
               <Pressable key={k} testID={`rx-${k}`} accessibilityLabel={ynLabel(k)} accessibilityRole="radio" accessibilityState={{ checked: on }}
-                onPress={() => onChange(k === 'no' ? { ...value, rx: 'no', rxUri: null } : { ...value, rx: 'yes' })}
+                onPress={() => onChange(k === 'yes' ? { ...value, rx: 'yes' } : { ...value, rx: k, rxUri: null })}
                 style={[st.yn, { flexDirection: row }, on && { backgroundColor: colors.black, borderColor: colors.black }]}>
                 <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={18} color={on ? colors.card : colors.muted} />
                 <Text style={{ fontFamily: font.bold, color: on ? colors.card : colors.text }}>{ynLabel(k)}</Text>
@@ -210,7 +224,7 @@ function LensPickerImpl({ addons, value, onChange, productHandle, error, errorTi
             );
           })}
         </View>
-        {value.rx !== 'yes' && (
+        {value.rx === 'no' && (
           <Pressable accessibilityRole="link" accessibilityLabel={s('noRxHelp')} onPress={() => nav.navigate('Booking')} style={{ minHeight: 44, justifyContent: 'center' }}>
             <T style={{ fontSize: 14, color: colors.muted }}>{s('noRxHelp')} <Text style={{ fontFamily: font.bold, color: colors.black, textDecorationLine: 'underline' }}>{s('bookTest')}</Text></T>
           </Pressable>
@@ -228,6 +242,14 @@ function LensPickerImpl({ addons, value, onChange, productHandle, error, errorTi
             <T style={{ flex: 1, fontSize: 14 }}>{s('rxViaWa')}</T>
           </View>
         </View>
+      )}
+      {value.rx === 'later' && (
+        <Pressable accessibilityRole="button" onPress={() => { whatsapp(ar ? 'مرحباً، أرسل لكم وصفتي الطبية لطلب النظارة' : 'Hello, here is my prescription for my glasses order').catch(() => {}); }}
+          accessibilityLabel={ar ? `أرسل الوصفة لاحقاً على واتساب ${CONTACT.hotlineDisplay}` : `Send the prescription later on WhatsApp ${CONTACT.hotlineDisplay}`}
+          style={[st.note, { flexDirection: row }]}>
+          <Ionicons name="logo-whatsapp" size={18} color={colors.success} />
+          <T style={{ flex: 1, fontSize: 14 }}>{ar ? `أكمل الطلب الآن وأرسل الوصفة لاحقاً على واتساب \u2068${CONTACT.hotlineDisplay}\u2069 قبل تجهيز العدسات` : `Order now and send your prescription later on WhatsApp \u2068${CONTACT.hotlineDisplay}\u2069 before we make the lenses`}</T>
+        </Pressable>
       )}
       {value.rx === 'no' && <T style={{ color: colors.muted, fontSize: 14 }}>{s('rxPlain')}</T>}
 
@@ -255,7 +277,6 @@ const st = StyleSheet.create({
   yn: { flex: 1, minHeight: 48, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.card },
   rxBtn: { minHeight: 56, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.black, borderRadius: radius.sm, padding: 12, alignItems: 'center', gap: 12 },
   rxImg: { width: 44, height: 44, borderRadius: 8 },
-  incl: { backgroundColor: '#E6F5EC', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   lens: { minHeight: 56, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.sm, padding: 12, alignItems: 'center', gap: 12 },
   lensOn: { borderColor: colors.black, backgroundColor: colors.surfaceAlt },
   tag: { paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },

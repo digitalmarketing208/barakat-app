@@ -18,7 +18,7 @@ import { useDir } from '../discovery/dir';
 import { NetworkError, NewLine, Product, ShopifyConfigError, Variant, fetchProduct, money, sized } from '../shopify';
 import { saveRx } from '../account/rxStore';
 import { onReconnect } from '../net/status';
-import { EMPTY_LENS, LENSES, LensPicker, LensState, isBasic, lensError, lensName, useLensAddons } from '../LensPicker';
+import { EMPTY_LENS, allLenses, LensPicker, LensState, isBasic, lensError, lensName, useLensAddons } from '../LensPicker';
 import { whatsapp } from '../links';
 import { SITE, sitePage } from '../config';
 import type { RootParams } from '../types';
@@ -115,7 +115,7 @@ export default function ProductScreen() {
   };
   useEffect(() => {
     // One aliased request for the product, its extras, the lens add-ons and the recently viewed cards (product/api.ts).
-    primeProductPage(handle, lang === 'ar' ? 'AR' : 'EN', { addons: LENSES.map((l) => l.handle), recent: recent.filter((h) => h !== handle).slice(0, 6) });
+    primeProductPage(handle, lang === 'ar' ? 'AR' : 'EN', { addons: allLenses().map((l) => l.handle), recent: recent.filter((h) => h !== handle).slice(0, 6) });
     queueMicrotask(load);
   }, [handle, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   // A load that failed offline retries by itself when the connection comes back.
@@ -270,10 +270,10 @@ export default function ProductScreen() {
   const canBuy = !!variant?.availableForSale;
   // Single-variant products carry a "Title: Default Title" option (in Arabic "عنوان"): no chip, no label.
   const realOptions = p.options.filter((o) => !(o.values.length === 1 && (isDefaultTitle(o.values[0]) || /^(title|عنوان|العنوان)$/i.test(o.name.trim()))));
-  // Basic lenses are included in the frame price: only a paid upgrade adds a lens line and a price.
+  // Every frame order carries a lens package (website lens selector item, online-exclusive price from Shopify).
   const paidLens = !isBasic(lensState.lens);
   const addon = paidLens && lensState.lens ? addons?.[lensState.lens.handle] ?? null : null;
-  const lensPrice = isFrame && paidLens && lensState.lens ? addon?.price ?? lensState.lens.price : 0;
+  const lensPrice = isFrame && paidLens && lensState.lens ? addon?.price ?? 0 : 0;
   const recentOthers = recent.filter((h) => h !== handle);
   const wished = isWished(p.handle);
   const cartCount = cart?.totalQuantity ?? 0;
@@ -330,7 +330,7 @@ export default function ProductScreen() {
           { variantId: variant.id, quantity: 1, attributes: [
             { key: 'Lens', value: lensName(lens, lang) },
             // The photo is not uploaded with the order: it is kept on the phone and sent on WhatsApp (prompt below).
-            { key: 'Prescription', value: lensState.rx === 'yes' ? 'Yes (photo via WhatsApp)' : 'No' },
+            { key: 'Prescription', value: lensState.rx === 'yes' ? 'Yes (photo via WhatsApp)' : lensState.rx === 'later' ? 'Yes (send later via WhatsApp 800 124 8882)' : 'No' },
             { key: '_group', value: group }] },
           { variantId: addon.variantId, quantity: 1, attributes: [
             { key: 'For frame', value: variant.title && !isDefaultTitle(variant.title) ? `${p.title} - ${variant.title}` : p.title },
@@ -340,8 +340,8 @@ export default function ProductScreen() {
       } else if (isFrame) {
         // Basic lenses are included in the frame price: no extra line, just the choice recorded on the frame.
         await addLines([{ variantId: variant.id, quantity: 1, attributes: [
-          { key: 'Lens', value: lensName(lensState.lens ?? EMPTY_LENS.lens!, lang) },
-          { key: 'Prescription', value: lensState.rx === 'yes' ? 'Yes' : 'No' }] }]);
+          { key: 'Lens', value: lensState.lens ? lensName(lensState.lens, lang) : '-' },
+          { key: 'Prescription', value: lensState.rx === 'yes' ? 'Yes' : lensState.rx === 'later' ? 'Yes (send later via WhatsApp 800 124 8882)' : 'No' }] }]);
       } else {
         await addToCart(variant.id);
       }
