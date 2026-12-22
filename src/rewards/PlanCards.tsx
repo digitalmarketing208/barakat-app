@@ -2,9 +2,9 @@
 // carousel when both do not fit side by side. The price comes from the live Shopify product (barakat-plus,
 // barakat-max); until it loads, an indicative price is shown and labelled so. Subscribe / upgrade puts the plan
 // product in the cart for the signed-in member; the Rewards server activates the plan when the paid order has the SKU.
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, font, radius } from '../theme';
@@ -49,7 +49,7 @@ function usePlanProduct(code: PlanCode, lang: 'ar' | 'en') {
 }
 
 function PlanCard({ code, def, cfg, member, width }: { code: PlanCode; def: PlanDef; cfg: PublicConfig; member: Member | null; width?: number }) {
-  const { lang, row } = useI18n();
+  const { lang, row, rtl } = useI18n();
   const t = strings[lang];
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const { live, failed } = usePlanProduct(code, lang);
@@ -89,18 +89,20 @@ function PlanCard({ code, def, cfg, member, width }: { code: PlanCode; def: Plan
   const priceTxt = live ? fmt(t.planPrice, { v: nf(Number(live.price)) }) : fmt(t.planPrice, { v: nf(INDICATIVE_PRICE_SAR[code]) });
   const showIndicative = !live; // dropped once the live price is known
   const ctaBg = code === 'max' ? colors.amber : colors.card;
+  // Narrow cards (320pt phones) stack the price under the name so the name keeps to two lines at most.
+  const narrow = !!width && width < 300;
 
   return (
     <MetalCard kind={code} style={width ? { width } : undefined}>
-      <View style={{ flexDirection: row, alignItems: 'flex-start', gap: 12 }}>
-        <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flexDirection: narrow ? 'column' : row, alignItems: narrow ? 'stretch' : 'flex-start', gap: narrow ? 6 : 12 }}>
+        <View style={{ flex: narrow ? undefined : 1, gap: 2 }}>
           <View style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
             <Ionicons name={code === 'max' ? 'diamond' : 'star'} size={18} color={m.accent} />
-            <Text style={[{ fontFamily: font.black, fontSize: 22, color: m.text }, emboss(m)]}>{pick(t, 'planName_' + code)}</Text>
+            <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85} style={[{ flexShrink: 1, fontFamily: font.black, fontSize: narrow ? 20 : 22, color: m.text }, emboss(m)]}>{pick(t, 'planName_' + code)}</Text>
           </View>
           <T style={{ color: m.textSoft, fontSize: 13 }}>{pick(t, 'planPromise_' + code)}</T>
         </View>
-        <View style={{ alignItems: 'center' }}>
+        <View style={{ alignItems: narrow ? (rtl ? 'flex-end' : 'flex-start') : 'center' }}>
           <Text style={[{ fontFamily: font.black, fontSize: 18, color: m.accent }, emboss(m)]}>{priceTxt}</Text>
           {showIndicative ? (
             <View style={[s.pill, { backgroundColor: alpha(colors.card, 0.14) }]}>
@@ -177,20 +179,17 @@ export function PlanCards({ member, cfg }: { member: Member | null; cfg: PublicC
   const codes = ORDER.filter((c) => defs[c]);
   const [w, setW] = useState(0);
   const [idx, setIdx] = useState(0);
-  const ref = useRef<ScrollView>(null);
   const fits = w >= codes.length * MIN_CARD + (codes.length - 1) * GAP;
-  const cardW = codes.length > 1 ? Math.round(w * 0.88) : w;
+  // On narrow phones the card takes nearly the full width (a 24pt peek of the next card remains) so titles fit.
+  const cardW = codes.length > 1 ? (w < 340 ? w - 24 : Math.round(w * 0.88)) : w;
   const step = cardW + GAP;
-  // The app lays RTL out with row-reverse (not native RTL), so the carousel runs in reverse order and starts at the right.
-  const list = rtl ? [...codes].reverse() : codes;
+  // The app lays RTL out with row-reverse (not native RTL). In Arabic the scroller is mirrored (scaleX -1, and each
+  // card mirrored back) so the first plan starts at the right and the next one peeks in from the left.
+  const flip = rtl ? { transform: [{ scaleX: -1 as const }] } : undefined;
   const onLayout = (e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width));
   const onEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const i = Math.max(0, Math.min(list.length - 1, Math.round(e.nativeEvent.contentOffset.x / step)));
-    setIdx(rtl ? list.length - 1 - i : i);
+    setIdx(Math.max(0, Math.min(codes.length - 1, Math.round(e.nativeEvent.contentOffset.x / step))));
   };
-  useEffect(() => {
-    if (rtl && !fits && w) setTimeout(() => ref.current?.scrollToEnd({ animated: false }), 0);
-  }, [rtl, fits, w]);
 
   return (
     <View onLayout={onLayout} style={{ gap: 10 }}>
@@ -200,9 +199,9 @@ export function PlanCards({ member, cfg }: { member: Member | null; cfg: PublicC
         </View>
       ) : (
         <>
-          <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={step} snapToAlignment="start"
-            onMomentumScrollEnd={onEnd} contentContainerStyle={{ gap: GAP, paddingEnd: codes.length > 1 ? w - cardW : 0 }}>
-            {list.map((c) => <PlanCard key={c} code={c} def={defs[c]} cfg={cfg} member={member} width={cardW} />)}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={step} snapToAlignment="start"
+            onMomentumScrollEnd={onEnd} onScrollEndDrag={onEnd} style={flip} contentContainerStyle={{ gap: GAP, paddingRight: codes.length > 1 ? w - cardW : 0 }}>
+            {codes.map((c) => <View key={c} style={flip}><PlanCard code={c} def={defs[c]} cfg={cfg} member={member} width={cardW} /></View>)}
           </ScrollView>
           {codes.length > 1 ? (
             <View style={{ flexDirection: row, justifyContent: 'center', gap: 6 }} accessible={false}>

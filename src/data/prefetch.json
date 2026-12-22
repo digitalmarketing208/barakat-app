@@ -1,10 +1,11 @@
 {
   "homeRails": [
-    "new-arrivals-all-collections",
-    "gamer-vision-blue-light-gaming-glasses",
-    "eyeglasses-all-brands",
+    "eoy-sale-featured",
     "sunglasses-all-brands",
+    "eyeglasses-all-brands",
+    "new-arrivals-all-collections",
     "kids-collections-all-eyeglasses-and-sunglasses",
+    "gamer-vision-blue-light-gaming-glasses",
     "accessories-1"
   ],
   "shopCollections": ["eyeglasses-all-brands", "sunglasses-all-brands", "contact-lenses", "kids-collections-all-eyeglasses-and-sunglasses"],

@@ -1,6 +1,7 @@
 // Biometric confirmation and the optional brightness boost. Both degrade silently when unavailable.
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Platform } from 'react-native';
+import * as Brightness from 'expo-brightness';
 
 export type BioResult = 'ok' | 'cancelled' | 'unavailable';
 
@@ -18,24 +19,14 @@ export async function confirmWithBiometrics(promptMessage: string, cancelLabel: 
   } catch { return 'unavailable'; }
 }
 
-type BrightnessModule = {
-  getBrightnessAsync: () => Promise<number>;
-  setBrightnessAsync: (v: number) => Promise<void>;
-  restoreSystemBrightnessAsync?: () => Promise<void>;
-};
-// expo-brightness is optional and not installed yet: the require sits in try/catch so Metro treats it as optional.
-function brightnessModule(): BrightnessModule | null {
-  try { return require('expo-brightness') as BrightnessModule; } catch { return null; }
-}
-
+// expo-brightness is installed (package.json); native calls still sit in try/catch (web, old dev clients).
 /** Raises the screen to full brightness while the QR shows; call the returned function to restore. No-op without the module. */
 export async function boostBrightness(): Promise<() => void> {
-  const B = brightnessModule();
-  if (!B) return () => {};
+  const B = Brightness;
   let before: number | null = null;
   try { before = await B.getBrightnessAsync(); await B.setBrightnessAsync(1); } catch { return () => {}; }
   return () => {
-    if (Platform.OS === 'android' && B.restoreSystemBrightnessAsync) B.restoreSystemBrightnessAsync().catch(() => {});
+    if (Platform.OS === 'android') B.restoreSystemBrightnessAsync().catch(() => {});
     else if (before !== null) B.setBrightnessAsync(before).catch(() => {});
   };
 }

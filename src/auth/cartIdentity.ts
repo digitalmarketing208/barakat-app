@@ -2,6 +2,7 @@
 // With a customer access token the checkout opens already authenticated (saved addresses, order lands in the account);
 // without one only email / phone are sent, exactly like a guest who typed them. Guest checkout is untouched.
 import { gql } from '../shopify';
+import { activeCountry } from '../config';
 
 export type BuyerIdentity = { email?: string | null; phone?: string | null; customerAccessToken?: string | null; countryCode?: string };
 
@@ -24,7 +25,7 @@ export async function updateCartBuyerIdentity(cartId: string, id: BuyerIdentity)
   if (!cartId) return false;
   const email = id.email?.trim() || undefined;
   const phone = e164(id.phone);
-  const countryCode = id.countryCode ?? 'SA'; // Barakat sells inside Saudi Arabia only
+  const countryCode = id.countryCode ?? activeCountry(); // each country is its own store (SA / AE)
   const attempts: Record<string, unknown>[] = [];
   if (id.customerAccessToken) attempts.push({ customerAccessToken: id.customerAccessToken, email, phone, countryCode });
   if (email || phone) attempts.push({ email, phone, countryCode });

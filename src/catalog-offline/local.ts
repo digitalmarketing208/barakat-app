@@ -1,8 +1,10 @@
 // Offline serving of the catalog snapshot (used by shopify.ts when the network is down or the disk cache misses).
 // Loads lazily; no React Native import at module load (plain-Node tests import shopify.ts).
 import type { Collection, Product, SortKey } from '../shopify';
-import { Loaded, Page, Snapshot, collectionProducts, decode, encode, listCollections, load, queryProducts, toProduct, fullImg } from './snapshot';
+import { Loaded, Page, Snapshot, Yield, collectionProducts, decodeAsync, encode, listCollections, load, loadAsync, queryProducts, toProduct, fullImg } from './snapshot';
 import { fileSize, readBytes, removeFile, writeBytes } from './fs';
+import { feature } from '../config';
+import { visible } from '../catalog/visibility';
 
 const DIR = 'catalog';
 type L = 'AR' | 'EN';
@@ -13,17 +15,32 @@ const pending: { AR?: Promise<Loaded | null>; EN?: Promise<Loaded | null> } = {}
 const subs = new Set<() => void>();
 export const subscribeSnapshots = (fn: () => void) => { subs.add(fn); return () => { subs.delete(fn); }; };
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy/optional module, keeps web and cold start light
 const thumbs = (): typeof import('./images') | null => { try { return require('./images') as typeof import('./images'); } catch { return null; } };
 const resolve = (u: string) => thumbs()?.localThumb(u) ?? u;
+// Yield until running interactions finish (React Native), or one macrotask elsewhere (Node tests).
+type IM = { runAfterInteractions: (fn: () => void) => unknown };
+let im: IM | null | undefined;
+const idle: Yield = () => new Promise<void>((r) => {
+  if (im === undefined) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy: plain-Node tests import this module
+    try { im = (require('react-native') as { InteractionManager: IM }).InteractionManager ?? null; } catch { im = null; }
+  }
+  // capped wait: a never-ending animation must not stall loading the catalog
+  if (im) { const t = setTimeout(r, 300); im.runAfterInteractions(() => { clearTimeout(t); r(); }); } else setTimeout(r, 0);
+});
 
 /** Load (once) the snapshot of a language from disk. */
 export function loadSnapshot(lang: L): Promise<Loaded | null> {
+  // The snapshot holds the Saudi store's catalog: never serve it while another country's store is active.
+  if (!feature('offlineCatalog')) return Promise.resolve(null);
   if (cache[lang] !== undefined) return Promise.resolve(cache[lang]!);
   return (pending[lang] ??= (async () => {
     try { await thumbs()?.initThumbs(); } catch { /* thumbnails are optional */ }
     const bytes = await readBytes(DIR, fileOf(lang));
-    const snap = bytes ? decode(bytes) : null;
-    return (cache[lang] = snap ? load(snap) : null);
+    // Unzip, parse and index in slices that wait for running animations/taps, so low-end phones do not freeze.
+    const snap = bytes ? await decodeAsync(bytes, idle) : null;
+    return (cache[lang] = snap ? await loadAsync(snap, undefined, idle) : null);
   })().finally(() => { delete pending[lang]; }));
 }
 
@@ -51,11 +68,13 @@ export const DIR_NAME = DIR;
 export { isLocalCursor } from './snapshot';
 
 // ---- fallbacks used by shopify.ts ----
+// Internal (lens add-on) products never appear in offline lists either; localProduct stays unfiltered.
+const hide = (pg: Page | null): Page | null => (pg ? { ...pg, products: visible(pg.products) } : pg);
 export async function localProducts(lang: L, o: { query?: string; first?: number; after?: string | null; sort?: SortKey; reverse?: boolean; offset?: number }): Promise<Page | null> {
-  const s = await bestSnapshot(lang); return s ? queryProducts(s, o, resolve) : null;
+  const s = await bestSnapshot(lang); return s ? hide(queryProducts(s, o, resolve)) : null;
 }
 export async function localCollectionProducts(lang: L, handle: string, o: { first?: number; after?: string | null; offset?: number }): Promise<Page | null> {
-  const s = await bestSnapshot(lang); return s ? collectionProducts(s, handle, o, resolve) : null;
+  const s = await bestSnapshot(lang); return s ? hide(collectionProducts(s, handle, o, resolve)) : null;
 }
 export async function localCollections(lang: L): Promise<Collection[] | null> {
   const s = await bestSnapshot(lang); return s ? listCollections(s, resolve) : null;

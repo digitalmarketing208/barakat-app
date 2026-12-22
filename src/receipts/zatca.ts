@@ -145,4 +145,13 @@ export const pointsFor = (totalSar: number, rate: number): number => Math.floor(
 export const receiptAgeDays = (utc: string, now: number = Date.now()): number => (now - Date.parse(utc)) / 864e5;
 
 /** Receipts older than this are refused by the API (setting receipt_max_age_days). */
-export const MAX_AGE_DAYS = 14;
+export const MAX_AGE_DAYS = 30; // matches the Rewards API receipt_max_age_days default
+
+/**
+ * Seller name on a Barakat receipt. Accepts the official "البركات للنظارات", the older registered spelling
+ * "البركات للبصريات" (still printed on some tills), and the English name. Advisory only: the server decides.
+ */
+export const isBarakatSeller = (seller: string): boolean => {
+  const s = String(seller || '').replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/\s+/g, ' ').trim();
+  return /البركات\s*لل(نظارات|بصريات)/.test(s) || /barakat\s*optic/i.test(s);
+};

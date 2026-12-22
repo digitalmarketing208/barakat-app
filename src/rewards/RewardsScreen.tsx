@@ -2,8 +2,9 @@
 // redeem to a discount code, points history and the Plus / Max plans. Follows the app language (AR default, RTL).
 // A failed first load never signs the member out: the saved card is shown offline, with a retry.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator, Keyboard, Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootParams } from '../types';
@@ -22,6 +23,11 @@ import { RedeemWallet } from './RedeemWallet';
 import { tierLabel } from './tierLabels';
 import { PlansPanel } from './Plans';
 import { fmt, fmtDate, nf, pick, strings } from './strings';
+import { FamilyCard, PointsSummary, ReferralCard, SettingsCard } from './MemberExtras';
+import { useStore } from '../store';
+import { SpinEntryCard } from '../spin'; // WP2 module; the card hides itself when the spin is off
+import { registerPush, unregisterPush } from '../push';
+import { readConsent } from '../legal';
 
 type Phase = 'loading' | 'offline' | 'mobile' | 'code' | 'join' | 'member';
 type RedeemStep = 'pick' | 'code' | 'done';
@@ -40,10 +46,26 @@ const HIST_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
   earn: 'bag-check-outline', bonus: 'gift-outline', redeem: 'pricetag-outline', reverse: 'return-up-back-outline', expire: 'time-outline', adjust: 'construct-outline',
 };
 
+// Android: keep the focused field (mobile, code) above the keyboard. iOS uses automaticallyAdjustKeyboardInsets.
+function useKbHeight() {
+  const [kb, setKb] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const a = Keyboard.addListener('keyboardDidShow', (e) => setKb(e.endCoordinates.height));
+    const b = Keyboard.addListener('keyboardDidHide', () => setKb(0));
+    return () => { a.remove(); b.remove(); };
+  }, []);
+  return kb;
+}
+
 export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_URL }: RewardsScreenProps) {
   const { lang, row, rtl } = useI18n();
+  const insets = useSafeAreaInsets();
+  const kb = useKbHeight();
   const t = strings[lang];
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
+  const { applyDiscountCode } = useStore();
+  const [applyMsg, setApplyMsg] = useState('');
   const [cachedAt, setCachedAt] = useState<number | null>(null);
 
   const tokenRef = useRef<string | null>(null);
@@ -68,6 +90,12 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
   const [referrer, setReferrer] = useState('');
   const [cProgram, setCProgram] = useState(false);
   const [cMarketing, setCMarketing] = useState(false);
+  // The marketing choice from the first-run consent step is the default here (the member can still change it).
+  useEffect(() => {
+    let alive = true;
+    readConsent().then((c) => { if (alive && c) setCMarketing(c.marketing); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   const [me, setMe] = useState<MeResponse | null>(null);
   const [rPoints, setRPoints] = useState(0);
@@ -93,7 +121,9 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
 
   const signOut = useCallback((msg?: string) => {
     tokenRef.current = null;
-    void writeToken(null);
+    // Unregister this device's push token while the old session token is still stored (DELETE /me/push needs it),
+    // then clear it. Skip the clear if the member signed in again meanwhile.
+    void unregisterPush().catch(() => {}).then(() => (tokenRef.current ? undefined : writeToken(null)));
     void writeCachedMe(null);
     setMe(null); setChallenge(''); setCode(''); setResult(null); setRStep('pick'); setErr(''); setLoadErr(null); setTab('card');
     setNotice(msg || '');
@@ -184,6 +214,7 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
       tokenRef.current = o.token;
       await writeToken(o.token);
       if (!o.member) { setPhase('join'); return; }
+      void registerPush(lang); // signed in as a member: first value moment, ask for push here
       try { await loadMe(); } catch (e) {
         // signed in, but the profile did not load: keep the session and offer a retry
         if (isUnauthorized(e)) throw e;
@@ -200,12 +231,13 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
     void run(async () => {
       try {
         const o = await api.join({
-          name: name.trim(), lang, consent_program: true, consent_marketing: cMarketing,
+          name: name.trim(), lang, channel: 'app', consent_program: true, consent_marketing: cMarketing,
           ...(birth ? { birth_month: birth } : {}), ...(rm ? { referrer_mobile: rm } : {}),
         });
         setMe((prev) => ({ member: o.member, invite: null, family: prev?.family ?? [], history: prev?.history ?? [] }));
         setPhase('member');
         setNotice(fmt(t.welcome, { n: nf(o.bonus_points) }));
+        void registerPush(lang);
         loadMe().catch(() => { /* the member from /me/join is already shown */ });
       } catch (e) {
         if (e instanceof RewardsError && e.code === 'already_member') { await loadMe(); return; }
@@ -230,6 +262,13 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
         throw e;
       }
     }, setRErr);
+  };
+  // Points / spin codes go on the app's Shopify cart (store.tsx), so they show in the cart totals and reach checkout.
+  const applyToCart = async (codeText: string, minOrderSar?: number) => {
+    setApplyMsg('');
+    const r = await applyDiscountCode(codeText, { minOrderSar });
+    if (r.status === 'invalid' || r.status === 'inapplicable') { setApplyMsg(t.codeNotApplied); return; }
+    nav.navigate('Cart');
   };
   const onRefresh = async () => {
     setRefreshing(true);
@@ -264,7 +303,7 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
   // ---------- render ----------
   return (
     <ScrollView
-      style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+      style={styles.screen} contentContainerStyle={[styles.content, { paddingBottom: kb > 0 ? kb + 24 : insets.bottom + 24 }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
       refreshControl={phase === 'member' ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.maroon} colors={[colors.red]} /> : undefined}
     >
       {notice ? (
@@ -345,6 +384,10 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
       {phase === 'member' && member && (
         <>
           <MemberCard member={member} t={t} />
+          <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+            <Ionicons name="qr-code-outline" size={14} color={colors.muted} />
+            <Small>{t.earnQr}</Small>
+          </View>
           <Btn kind="line" icon="scan-outline" label={t.scanReceipt} onPress={() => nav.navigate('ReceiptScan')} />
 
           {loadErr ? (
@@ -369,6 +412,8 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
                 <TierProgress member={member} cfg={cfg} t={t} />
               </Card>
 
+              <PointsSummary member={member} t={t} cfg={cfg} />
+              <SpinEntryCard apiBase={apiBase} />
               <PerksCard member={member} t={t} />
               <PendingReceipts t={t} refreshKey={me} />
               <RedeemWallet client={api} member={member} cfg={cfg} offline={loadErr === 'network'} cachedAt={cachedAt}
@@ -416,7 +461,8 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
                     <T>{t.validUntil}: <Text style={styles.bold}>{fmtDate(result.expires_at, lang, true)}</Text></T>
                     <Small>{t.codeNote}</Small>
                     <Btn kind="maroon" icon="share-social-outline" label={t.shareCode} onPress={() => { void Share.share({ message: result.discount_code }); }} />
-                    <Btn label={t.applyCheckout} onPress={() => { void Linking.openURL(`${storeUrl.replace(/\/+$/, '')}/discount/${encodeURIComponent(result.discount_code)}?redirect=${lang === 'ar' ? '/cart' : '/en/cart'}`); }} />
+                    <Btn icon="bag-check-outline" label={t.applyInCart} onPress={() => { void applyToCart(result.discount_code, result.min_order_sar); }} />
+                    <ErrLine msg={applyMsg} />
                     <Btn kind="link" label={t.anotherRedeem} onPress={() => { setResult(null); setRStep('pick'); void onRefresh(); }} />
                   </>
                 )}
@@ -446,11 +492,19 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
             </FadeIn>
           )}
 
+          {tab === 'card' && me ? (
+            <FadeIn k="extras" style={{ gap: 14 }}>
+              <FamilyCard member={member} t={t} me={me} api={api} onChanged={() => { void onRefresh(); }} />
+              <ReferralCard member={member} t={t} cfg={cfg} storeUrl={storeUrl} />
+              <SettingsCard key={member.id} member={member} t={t} api={api} onLeft={(m) => signOut(m)} />
+            </FadeIn>
+          ) : null}
+
           <Btn kind="link" label={t.signOut} onPress={() => signOut()} disabled={busy} />
         </>
       )}
 
-      <Pressable accessibilityRole="link" onPress={() => { void whatsapp(lang === 'ar' ? 'مرحباً، لدي استفسار عن مكافآت البركات' : 'Hello, I have a question about Barakat Rewards'); }}
+      <Pressable accessibilityLabel={t.help} accessibilityRole="link" onPress={() => { void whatsapp(lang === 'ar' ? 'مرحباً، لدي استفسار عن مكافآت البركات' : 'Hello, I have a question about Barakat Rewards'); }}
         style={[styles.help, { flexDirection: row }]}>
         <Ionicons name="logo-whatsapp" size={18} color={colors.success} />
         <Text style={{ color: colors.maroon, fontFamily: font.bold, fontSize: 14 }}>{t.help}</Text>
@@ -461,7 +515,7 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, paddingBottom: 48, gap: 14 },
+  content: { padding: 16, gap: 14 }, // paddingBottom follows the system inset / keyboard (see render)
   pill: { backgroundColor: colors.red, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 4 },
   notice: { backgroundColor: colors.beige, borderRadius: radius.md, padding: 12, gap: 8, alignItems: 'center' },
   stale: { backgroundColor: alpha(colors.amber, 0.22), borderRadius: radius.md, padding: 12, gap: 10, alignItems: 'center' },

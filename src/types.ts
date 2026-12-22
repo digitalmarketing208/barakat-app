@@ -20,6 +20,14 @@ export type RootParams = {
   ReceiptScan: undefined;
   SignIn: undefined;
   Account: undefined;
+  DeleteAccount: undefined;
   Booking: { branch?: string } | undefined;
   LensGuide: undefined;
+  Spin: undefined;
+  Support: { order?: string; product?: string } | undefined;
+  OrderTrack: { order?: string } | undefined;
+  Insurance: { branch?: string } | undefined;
+  RateUs: { branch?: string } | undefined;
+  Qitaf: undefined;
+  Legal: { doc: 'privacy' | 'terms' | 'spin-terms' | 'rewards-terms' } | undefined;
 };

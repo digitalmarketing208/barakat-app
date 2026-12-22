@@ -8,7 +8,7 @@ import { alpha } from '../account/kit';
 import { Metal, MetalKind, metalFor } from './cardTheme';
 
 /** Embossed lettering: dark shadow pressed under light text. */
-export const emboss = (m: Metal): TextStyle => ({ textShadowColor: m.emboss, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1.5, letterSpacing: 0.3 });
+export const emboss = (m: Metal): TextStyle => ({ textShadowColor: m.emboss, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1.5 });
 
 export function MetalCard({ kind, style, children }: { kind: MetalKind; style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
   const m = metalFor(kind);

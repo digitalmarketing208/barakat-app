@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Svg, { Ellipse, Path, Rect } from 'react-native-svg';
@@ -80,6 +81,7 @@ function ResultPill({ label, index }: { label: string; index: number }) {
 export default function FinderScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const { t, row, rtl } = useI18n();
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
   const [face, setFace] = useState<string | null>(null);
   const [style, setStyle] = useState<string | null>(null);
@@ -124,10 +126,10 @@ export default function FinderScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader title={t('quizTitle')} onBack={back} right={<StepBar step={step} />} />
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }}>
         <Animated.View style={{ gap: 16, opacity: page, transform: [{ translateX: shift }] }}>
           {step === 0 && (<>
-            <T style={s.q}>{t('quizQ1')}</T>
+            <T style={s.q} accessibilityRole="header">{t('quizQ1')}</T>
             <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 12 }}>
               {FACES.map((f, i) => {
                 const on = face === f.id;
@@ -143,7 +145,7 @@ export default function FinderScreen() {
             </View>
           </>)}
           {step === 1 && (<>
-            <T style={s.q}>{t('quizQ2')}</T>
+            <T style={s.q} accessibilityRole="header">{t('quizQ2')}</T>
             {STYLES.map((x, i) => {
               const on = style === x.id;
               return (
@@ -158,7 +160,7 @@ export default function FinderScreen() {
             })}
           </>)}
           {step === 2 && (<>
-            <T style={s.q}>{t('quizQ3')}</T>
+            <T style={s.q} accessibilityRole="header">{t('quizQ3')}</T>
             {WHO.map((x, i) => {
               const on = kid === x.kid;
               return (

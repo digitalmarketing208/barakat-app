@@ -1,6 +1,10 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Barakat Optical"
+    "CFBundleDisplayName": "Barakat Optical",
+    "NSCameraUsageDescription": "Virtual try-on uses the front camera, and you can photograph your prescription or a receipt.",
+    "NSPhotoLibraryUsageDescription": "Choose a photo of your prescription to send to us.",
+    "NSLocationWhenInUseUsageDescription": "Your location is used to show your nearest branch.",
+    "NSFaceIDUsageDescription": "Unlock your Barakat account and confirm rewards with Face ID."
   },
   "android": {
     "app_name": "Barakat Optical"

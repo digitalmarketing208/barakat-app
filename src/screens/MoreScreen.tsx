@@ -1,29 +1,35 @@
-import React from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useState } from 'react';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
+import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { colors, font, radius, shadow } from '../theme';
-import { AccountRow } from '../auth';
+import { border, colors, font, radius, shadow } from '../theme';
+import { AccountRow, useAuth } from '../auth';
+import { loadLastOrder } from '../central/lastOrder';
 import { OfflineCatalogCard } from '../catalog-offline/OfflineCatalogCard';
 import { useI18n } from '../i18n';
 import { TopBar } from '../TopBar';
 import { T } from '../ui';
 import { whatsapp } from '../links';
-import { CONTACT } from '../config';
+import { CONTACT, SITE, feature, multiCountry } from '../config';
+import { hasBranches } from '../branches';
+import { activeCountry, countryFlag, countryName } from '../country';
+import { askCountry } from '../country/CountryPicker';
 import type { RootParams } from '../types';
 import { EyeHealthHub } from '../account/EyeHealthHub';
-import { alpha, onBrand, onBrandSoft, tintRed, useL } from '../account/kit';
+import { onBrand, onBrandSoft, useL } from '../account/kit';
 
 type Icon = keyof typeof Ionicons.glyphMap;
 
-function Row({ icon, title, sub, onPress, right }: { icon: Icon; title: string; sub?: string; onPress?: () => void; right?: React.ReactNode }) {
+function Row({ icon, title, sub, onPress, right, alone, testID }: { icon: Icon; title: string; sub?: string; onPress?: () => void; right?: React.ReactNode; alone?: boolean; testID?: string }) {
   const { row, rtl } = useI18n();
   return (
-    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={title}
-      style={({ pressed }) => [s.row, shadow, { flexDirection: row, opacity: pressed ? 0.85 : 1 }]}>
-      <View style={s.ic}><Ionicons name={icon} size={20} color={colors.red} /></View>
+    <Pressable testID={testID} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={sub ? `${title}, ${sub}` : title}
+      style={({ pressed }) => [s.row, alone && [s.alone, border], { flexDirection: row }, pressed && { backgroundColor: colors.surfaceAlt }]}>
+      <View style={s.ic}><Ionicons name={icon} size={20} color={colors.text} /></View>
       <View style={{ flex: 1 }}>
         <T style={{ fontFamily: font.bold }}>{title}</T>
         {sub ? <T style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{sub}</T> : null}
@@ -34,7 +40,49 @@ function Row({ icon, title, sub, onPress, right }: { icon: Icon; title: string; 
 }
 
 function Group({ title }: { title: string }) {
-  return <T style={{ fontFamily: font.black, fontSize: 15, color: colors.maroon, marginTop: 10, marginHorizontal: 4 }}>{title}</T>;
+  return <T style={{ fontFamily: font.black, fontSize: 16, color: colors.text, marginTop: 10, marginHorizontal: 4 }} accessibilityRole="header">{title}</T>;
+}
+
+/** One card per section: rows share a card and are split by hairlines (rows hidden by a feature flag leave no gap). */
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const items = React.Children.toArray(children).filter(Boolean);
+  if (!items.length) return null;
+  return (
+    <View style={{ gap: 8 }}>
+      <Group title={title} />
+      <View style={[s.card, border]}>
+        {items.map((c, i) => (
+          <React.Fragment key={i}>
+            {i > 0 ? <View style={s.sep} /> : null}
+            {c}
+          </React.Fragment>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Latest order shortcut: a signed-in customer's newest order, else the last order tracked on this device. */
+function LatestOrder({ onOpen }: { onOpen: (order: string) => void }) {
+  const { row, rtl } = useI18n();
+  const L = useL();
+  const auth = useAuth();
+  const [last, setLast] = useState<string | null>(null);
+  useEffect(() => { let alive = true; void loadLastOrder().then((x) => { if (alive && x) setLast(x.order); }); return () => { alive = false; }; }, []);
+  const own = auth.status === 'signedIn' ? auth.profile?.orders[0]?.name : undefined;
+  const name = own ?? (last ? `#${last.replace('#', '')}` : null);
+  if (!name) return null;
+  return (
+    <Pressable testID="latest-order" onPress={() => onOpen(name.replace('#', ''))} accessibilityRole="button" accessibilityLabel={`${L('آخر طلب', 'Latest order')} ${name}`}
+      style={[s.latest, border, { flexDirection: row }]}>
+      <View style={s.ic}><Ionicons name="cube-outline" size={20} color={colors.text} /></View>
+      <View style={{ flex: 1 }}>
+        <T style={{ fontFamily: font.bold }}>{L('آخر طلب', 'Latest order')} {'\u200E' + name}</T>
+        <T style={{ color: colors.muted, fontSize: 12 }}>{L('تتبّع حالة طلبك', 'Track your order status')}</T>
+      </View>
+      <Ionicons name={rtl ? 'chevron-back' : 'chevron-forward'} size={18} color={colors.muted} />
+    </Pressable>
+  );
 }
 
 export default function MoreScreen() {
@@ -44,45 +92,74 @@ export default function MoreScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <TopBar />
+      {/* Pinned above the scroll so content never runs under the status bar with light icons. */}
+      <TopBar compact />
+      {/* Tab screen: the tab bar already clears the system navigation bar, so no bottom inset here. */}
+      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
         <View style={{ padding: 16, gap: 12 }}>
           <AccountRow />
-          <OfflineCatalogCard />
-          <Pressable onPress={() => nav.navigate('Rewards')} accessibilityRole="button" accessibilityLabel={L('مكافآت البركات', 'Barakat Rewards')}
-            style={[{ borderRadius: radius.lg, overflow: 'hidden' }, shadow]}>
-            <LinearGradient colors={[colors.red, colors.maroon]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { flexDirection: row }]}>
-              <View style={s.heroIc}><Ionicons name="gift" size={26} color={colors.amber} /></View>
-              <View style={{ flex: 1 }}>
-                <T style={{ color: onBrand, fontFamily: font.black, fontSize: 18 }}>{L('مكافآت البركات', 'Barakat Rewards')}</T>
-                <T style={{ color: onBrandSoft, fontSize: 12, marginTop: 2 }}>{L('نقاطك، بطاقة العضوية وباقات Plus و Max', 'Your points, member card and Plus / Max plans')}</T>
-              </View>
-              <Ionicons name={rtl ? 'chevron-back' : 'chevron-forward'} size={20} color={onBrand} />
-            </LinearGradient>
-          </Pressable>
+          {feature('offlineCatalog') ? <OfflineCatalogCard /> : null}
+          <LatestOrder onOpen={(order) => nav.navigate('OrderTrack', { order })} />
 
-          <Row icon="diamond-outline" title="Barakat Plus / Max" sub={L('اشتراكات سنوية بمزايا حصرية', 'Annual plans with exclusive perks')} onPress={() => nav.navigate('Plans')} />
+          <Section title={L('طلباتي', 'My orders')}>
+          <Row testID="more-orders" icon="cube-outline" title={t('orderTrack')} sub={t('orderTrackSub')} onPress={() => nav.navigate('OrderTrack')} />
+          <Row icon="heart-outline" title={t('wishlist')} onPress={() => nav.navigate('Wishlist')} />
+          {feature('qitaf') ? <Row icon="pricetags-outline" title={L('طلب قطاف', 'Qitaf request')} sub={L('استخدم نقاط قطاف في طلبك', 'Use your Qitaf points on an order')} onPress={() => nav.navigate('Qitaf')} /> : null}
+          </Section>
 
-          <Group title={L('خدماتنا', 'Services')} />
-          <Row icon="calendar-outline" title={t('bookExam')} sub={t('bookExamSub')} onPress={() => nav.navigate('Booking')} />
+          <Section title={L('عدساتي ووصفاتي', 'My lenses and prescriptions')}>
           <Row icon="document-text-outline" title={t('uploadRx')} sub={t('uploadRxSub')} onPress={() => nav.navigate('Prescription')} />
           <Row icon="sparkles-outline" title={t('smartFinder')} sub={t('smartFinderSub')} onPress={() => nav.navigate('Finder')} />
           <Row icon="book-outline" title={t('lensGuide')} sub={t('lensGuideSub')} onPress={() => nav.navigate('LensGuide')} />
-          <Row icon="heart-outline" title={t('wishlist')} onPress={() => nav.navigate('Wishlist')} />
-          <Row icon="cube-outline" title={t('orderTrack')} sub={t('orderTrackSub')}
-            onPress={() => whatsapp(L('مرحباً، أرغب بمعرفة حالة طلبي رقم: ', 'Hello, I would like to check my order number: '))} />
+          </Section>
+
+          {feature('rewards') ? <>
+          <Group title={L('المكافآت', 'Rewards')} />
+          <Pressable testID="more-rewards" onPress={() => nav.navigate('Rewards')} accessibilityRole="button" accessibilityLabel={L('مكافآت البركات', 'Barakat Rewards')}
+            style={[{ borderRadius: radius.lg, overflow: 'hidden' }, shadow]}>
+            <LinearGradient colors={[colors.black, colors.text]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { flexDirection: row }]}>
+              <View style={s.heroIc}><Ionicons name="gift" size={26} color={colors.black} /></View>
+              <View style={{ flex: 1 }}>
+                <T style={{ color: onBrand, fontFamily: font.black, fontSize: 18 }}>{L('مكافآت البركات', 'Barakat Rewards')}</T>
+                <T style={{ color: onBrandSoft, fontSize: 12, marginTop: 2 }}>{L('نقاطك، بطاقة العضوية وباقات بلس وماكس', 'Your points, member card and Plus / Max plans')}</T>
+              </View>
+              <Ionicons name={rtl ? 'chevron-back' : 'chevron-forward'} size={20} color={colors.gold} />
+            </LinearGradient>
+            <View style={{ height: 3, backgroundColor: colors.gold }} />
+          </Pressable>
+          <Row icon="diamond-outline" title={L('باقات بركات بلس وماكس', 'Barakat Plus / Max')} sub={L('اشتراكات سنوية بمزايا حصرية', 'Annual plans with exclusive perks')} onPress={() => nav.navigate('Plans')} alone /></> : null}
+
+          <Section title={L('الفروع والحجز', 'Branches and booking')}>
+          {hasBranches() ? <Row icon="calendar-outline" title={t('bookExam')} sub={t('bookExamSub')} onPress={() => nav.navigate('Booking')} /> : null}
+          {hasBranches() ? <Row icon="location-outline" title={L('فروعنا', 'Our branches')} onPress={() => nav.navigate('Tabs', { screen: 'Branches' })} /> : null}
+          {feature('insurance') ? <Row icon="shield-checkmark-outline" title={L('التحقق من التأمين', 'Insurance check')} sub={L('اعرف تغطية تأمينك للنظارات', 'Check your eyewear insurance cover')} onPress={() => nav.navigate('Insurance')} /> : null}
+          </Section>
 
           <Group title={L('صحة العين', 'Eye health')} />
-          <EyeHealthHub onBook={() => nav.navigate('Booking')} />
+          <EyeHealthHub onBook={() => (hasBranches() ? nav.navigate('Booking') : whatsapp(L('أرغب بحجز فحص نظر', 'I would like to book an eye test')))} />
 
-          <Group title={L('الإعدادات والتواصل', 'Settings and contact')} />
-          <Row icon="language-outline" title={t('language')} onPress={() => setLang(lang === 'ar' ? 'en' : 'ar')}
-            right={<T style={{ fontFamily: font.bold, color: colors.red }}>{lang === 'ar' ? 'English' : 'العربية'}</T>} />
+          <Section title={L('المساعدة', 'Help')}>
+          <Row icon="headset-outline" title={L('خدمة العملاء', 'Customer care')} sub={L('الخط الساخن والمساعد الذكي على واتساب', 'Hotline and WhatsApp AI assistant')} onPress={() => nav.navigate('Support')} />
+          {CONTACT.hotline ? <Row icon="call-outline" title={L('الخط الساخن', 'Hotline')} sub={`\u2068${CONTACT.hotlineDisplay}\u2069`} onPress={() => Linking.openURL(`tel:${CONTACT.tollFree}`)} /> : null}
+          <Row icon="logo-whatsapp" title={t('whatsapp')} sub={L('المساعد الذكي على الخط الساخن', 'AI assistant on the hotline')} onPress={() => whatsapp(L('مرحباً', 'Hello'))} />
+          </Section>
+
+          <Section title={L('الإعدادات', 'Settings')}>
+          <Row testID="account-language" icon="language-outline" title={t('language')} onPress={() => setLang(lang === 'ar' ? 'en' : 'ar')}
+            right={<T style={{ fontFamily: font.bold, color: colors.text }}>{lang === 'ar' ? 'English' : 'العربية'}</T>} />
+          {multiCountry() ? <Row icon="flag-outline" title={L('الدولة', 'Country')} onPress={() => askCountry(lang)}
+            right={<T style={{ fontFamily: font.bold, color: colors.text }}>{`${countryFlag(activeCountry())} ${countryName(activeCountry(), lang)}`}</T>} /> : null}
           <Row icon="ear-outline" title={t('hearing')} sub={t('hearingSub')} onPress={() => Linking.openURL('https://linktr.ee/barakatha')} />
-          <Row icon="call-outline" title={t('tollFree')} sub={'‎800 124 8882'} onPress={() => Linking.openURL(`tel:${CONTACT.tollFree}`)} />
-          <Row icon="logo-whatsapp" title={t('whatsapp')} sub={'‎+966 55 907 1446'} onPress={() => whatsapp(L('مرحباً', 'Hello'))} />
-          <Row icon="globe-outline" title="barakatoptical.com.sa" onPress={() => Linking.openURL('https://barakatoptical.com.sa')} />
-          <T style={{ textAlign: 'center', color: colors.muted, fontSize: 12, marginTop: 8 }}>{t('about')} · {t('version')} 1.0.0</T>
+          <Row icon="globe-outline" title={SITE.base.replace(/^https?:\/\//, '')} onPress={() => Linking.openURL(SITE.base)} />
+          <Row icon="lock-closed-outline" title={L('سياسة الخصوصية', 'Privacy policy')} onPress={() => nav.navigate('Legal', { doc: 'privacy' })} />
+          <Row icon="document-outline" title={L('الشروط والأحكام', 'Terms and conditions')} onPress={() => nav.navigate('Legal', { doc: 'terms' })} />
+          <Row icon="trash-outline" title={L('حذف حسابي وبياناتي', 'Delete my account and data')} sub={L('نحذف بياناتك خلال 30 يوما', 'We delete your data within 30 days')}
+            onPress={() => Alert.alert(L('حذف الحساب', 'Delete account'), L('سنفتح محادثة مع خدمة العملاء لتأكيد الحذف. للخروج من مكافآت البركات افتح صفحة المكافآت ثم مغادرة البرنامج', 'We will open a chat with customer care to confirm deletion. To leave Barakat Rewards, open Rewards and choose Leave program'), [
+              { text: L('إلغاء', 'Cancel'), style: 'cancel' },
+              { text: L('متابعة', 'Continue'), style: 'destructive', onPress: () => whatsapp(L('أرغب بحذف حسابي وبياناتي من تطبيق البركات للنظارات', 'I would like to delete my Barakat Optical app account and data')) },
+            ])} />
+          </Section>
+          <T style={{ textAlign: 'center', color: colors.muted, fontSize: 12, marginTop: 8 }}>{t('about')} · {t('version')} {Constants.expoConfig?.version ?? ''}{Updates.updateId ? ' · ' + Updates.updateId.slice(0, 8) : ''}</T>
         </View>
       </ScrollView>
     </View>
@@ -90,8 +167,12 @@ export default function MoreScreen() {
 }
 
 const s = StyleSheet.create({
-  row: { backgroundColor: colors.card, borderRadius: radius.md, padding: 14, alignItems: 'center', gap: 12 },
-  ic: { width: 40, height: 40, borderRadius: 20, backgroundColor: tintRed, alignItems: 'center', justifyContent: 'center' },
+  card: { backgroundColor: colors.card, borderRadius: radius.md, overflow: 'hidden' },
+  row: { backgroundColor: colors.card, minHeight: 60, paddingHorizontal: 14, paddingVertical: 12, alignItems: 'center', gap: 12 },
+  alone: { borderRadius: radius.md },
+  sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line, marginHorizontal: 14 },
+  ic: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+  latest: { backgroundColor: colors.card, minHeight: 60, borderRadius: radius.md, padding: 14, alignItems: 'center', gap: 12 },
   hero: { padding: 18, alignItems: 'center', gap: 14 },
-  heroIc: { width: 52, height: 52, borderRadius: 26, backgroundColor: alpha(colors.card, 0.14), alignItems: 'center', justifyContent: 'center' },
+  heroIc: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
 });

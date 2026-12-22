@@ -3,7 +3,7 @@ import { BackHandler, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextSt
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, FadeIn, FadeOut, SlideInDown, SlideOutDown, runOnJS, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
 import { T } from '../ui';
@@ -68,7 +68,7 @@ export function Snackbar({ snack, onHide, bottom }: { snack: Snack | null; onHid
       <Ionicons name={snack.icon ?? 'checkmark-circle'} size={20} color={colors.amber} />
       <T numberOfLines={2} style={{ flex: 1, color: colors.card, fontFamily: font.medium, fontSize: 13 }}>{snack.text}</T>
       {snack.action && (
-        <Pressable hitSlop={10} accessibilityRole="button" onPress={() => { snack.onAction?.(); onHide(); }}>
+        <Pressable accessibilityLabel={snack.action} hitSlop={10} accessibilityRole="button" onPress={() => { snack.onAction?.(); onHide(); }}>
           <Text style={{ color: colors.amber, fontFamily: font.black, fontSize: 14 }}>{snack.action}</Text>
         </Pressable>
       )}
@@ -80,7 +80,7 @@ export function Snackbar({ snack, onHide, bottom }: { snack: Snack | null; onHid
 export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const { row } = useI18n();
+  const { row, t } = useI18n();
   const y = useSharedValue(0);
   useEffect(() => {
     if (!visible) return;
@@ -97,24 +97,25 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
   const st = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   if (!visible) return null;
   return (
-    <View style={[StyleSheet.absoluteFill, { zIndex: 60, elevation: 24 }]} accessibilityViewIsModal>
+    <View style={[StyleSheet.absoluteFill, { zIndex: 60, elevation: 24 }]} accessibilityViewIsModal onAccessibilityEscape={onClose}>
       <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(160)} style={[StyleSheet.absoluteFill, { backgroundColor: tint.scrim }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="close" />
+        {/* Backdrop tap is a sighted-user shortcut; screen readers use the close button or the escape gesture. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} importantForAccessibility="no" />
       </Animated.View>
       <Animated.View entering={SlideInDown.duration(280).easing(Easing.out(Easing.cubic))} exiting={SlideOutDown.duration(200)}
         style={[m.sheet, { maxHeight: height * 0.86, paddingBottom: insets.bottom + 16 }, st]}>
         <GestureDetector gesture={drag}>
           <View>
             <View style={m.grab} />
-            <View style={{ flexDirection: row, alignItems: 'center', paddingHorizontal: 20, paddingBottom: 10, gap: 12 }}>
-              <T style={{ flex: 1, fontFamily: font.black, fontSize: 19 }}>{title}</T>
-              <Pressable onPress={onClose} hitSlop={10} style={m.x} accessibilityRole="button" accessibilityLabel="close">
+            <View style={{ flexDirection: row, alignItems: 'center', paddingHorizontal: 16, paddingBottom: 10, gap: 12 }}>
+              <T style={{ flex: 1, fontFamily: font.black, fontSize: 18 }}>{title}</T>
+              <Pressable testID="sheet-close" onPress={onClose} hitSlop={4} style={m.x} accessibilityRole="button" accessibilityLabel={t('a11yClose')}>
                 <Ionicons name="close" size={18} color={colors.text} />
               </Pressable>
             </View>
           </View>
         </GestureDetector>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 8, gap: 12 }}>{children}</ScrollView>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 8, gap: 12 }}>{children}</ScrollView>
       </Animated.View>
     </View>
   );
@@ -124,5 +125,5 @@ const m = StyleSheet.create({
   snack: { position: 'absolute', left: 16, right: 16, zIndex: 50, backgroundColor: colors.dark, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center', gap: 10 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.card, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
   grab: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.line, marginTop: 10, marginBottom: 10 },
-  x: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+  x: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
 });

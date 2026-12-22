@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Pressable, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, FlatList, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
@@ -13,32 +13,58 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
 import { useStore } from '../store';
-import { Button, ErrorState, ProductCard, SectionHeader, Skeleton, T } from '../ui';
-import { NewLine, Product, ShopifyConfigError, Variant, fetchProduct, fetchProducts, money, sized } from '../shopify';
-import { EMPTY_LENS, LensPicker, LensState, lensAlert, lensName, useLensAddons } from '../LensPicker';
+import { Button, ErrorState, FocusedStatusBar, ProductCard, SectionHeader, Skeleton, T } from '../ui';
+import { useDir } from '../discovery/dir';
+import { NetworkError, NewLine, Product, ShopifyConfigError, Variant, fetchProduct, money, sized } from '../shopify';
+import { saveRx } from '../account/rxStore';
+import { onReconnect } from '../net/status';
+import { EMPTY_LENS, LENSES, LensPicker, LensState, lensError, lensName, useLensAddons } from '../LensPicker';
 import { whatsapp } from '../links';
+import { SITE, sitePage } from '../config';
 import type { RootParams } from '../types';
 import { Gallery, GalleryViewer, Rect } from '../product/Gallery';
 import { StickyBar } from '../product/StickyBar';
-import { ActionTile, DeliveryCard, FrameFit, LinkRow, ProductNotes, PickupCard, Reviews, SizeGuide } from '../product/Sections';
+import { DeliveryCard, Fold, FrameFit, LinkRow, ProductNotes, PickupCard, RatingLine, Reviews, SizeGuide } from '../product/Sections';
 import { Sheet } from '../product/motion';
-import { Extras, fetchCards, fetchExtras } from '../product/api';
+import { Extras, fetchCards, fetchExtras, fetchSimilar, primeProductPage } from '../product/api';
+import { CompleteLook } from '../product/CompleteLook';
+import { isInternalProduct, visible } from '../catalog/visibility';
+import { isContactKind, isFrameKind, optionLabel, productKind, typeLabel } from '../catalog';
+import { PayLater } from '../kit/PayLater';
+import { TrustRow } from '../kit/TrustRow';
+import { GapLine } from '../cart/GapRail';
+import { NotifyButton } from '../features/watch/NotifyButton';
+import { FitAnswer } from '../features/fit/FitAnswer';
+import { ReserveRow, ReserveSheet } from '../features/reserve/ReserveSheet';
+import { PowerEntry, PowerPicker } from '../features/contactLens/PowerPicker';
+import { MyLensesCard } from '../features/contactLens/MyLensesCard';
+import { saveLenses } from '../features/contactLens/store';
+import { Config, buildLines, powerOption, supplyDays } from '../features/contactLens/logic';
+import { useCLS } from '../features/contactLens/strings';
 import { parseFit } from '../product/fit';
 import { useS } from '../product/strings';
 import { tint } from '../product/tint';
+import { CompareAdd } from '../features/compare/CompareAdd';
+import { isGamerEdition, offerAllowed } from '../product/rules';
+import { earnFor, useEarnRate } from '../rewards/earn';
+import { nf } from '../rewards/strings';
 import { countdown, displayVariantPrice, offerForProduct, useOfferNow } from '../offers';
 
 const stripHtml = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const imgKey = (u?: string | null) => (u ? u.split('?')[0] : '');
 const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-const SITE = 'https://barakatoptical.com.sa';
 const GALLERY_H = 330;
+const DESC_LONG = 180;
+
+const isDefaultTitle = (v?: string) => /^(default title|العنوان الافتراضي|عنوان افتراضي)$/i.test((v ?? '').trim());
 
 export default function ProductScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const { handle } = useRoute<RouteProp<RootParams, 'Product'>>().params;
-  const { t, row, lang, rtl } = useI18n();
+  const { t, lang, rtl } = useI18n();
+  const { row, flip } = useDir();
   const s = useS();
+  const cl = useCLS();
   const { cart, addToCart, addLines, cartBusy, isWished, toggleWish, pushRecent, recent } = useStore();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -56,26 +82,42 @@ export default function ProductScreen() {
   const [viewer, setViewer] = useState<Rect | null>(null);
   const [guide, setGuide] = useState(false);
   const [barH, setBarH] = useState(96);
+  const [lensErr, setLensErr] = useState<string | null>(null);
+  const [errTick, setErrTick] = useState(0);
+  const [descOpen, setDescOpen] = useState(false);
+  const [reserve, setReserve] = useState(false);
+  const [clOpen, setClOpen] = useState(false);
+  const [clCfg, setClCfg] = useState<Config | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const innerY = useRef(0);
+  const lensY = useRef(0);
+  const reviewsY = useRef(0);
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isFrame = p ? /eyeglass|sunglass|optical frame/i.test(p.productType) && !/contact lens/i.test(p.productType) : false;
-  const isContact = p ? /contact lens/i.test(p.productType) : false;
+  // productType is translated per language (and the English translation is unreliable), so the tags count too (catalog.ts).
+  const kind = p ? productKind(p) : 'other';
+  const isFrame = isFrameKind(kind);
+  const isContact = isContactKind(kind);
   const addons = useLensAddons(isFrame);
+  const earn = useEarnRate();
 
   const load = () => {
     setState('loading');
     fetchProduct(handle, lang === 'ar' ? 'AR' : 'EN').then((prod) => {
-      if (!prod) { setState('missing'); return; }
+      if (!prod || isInternalProduct(prod)) { setState('missing'); return; }
       setP(prod);
       const first = prod.variants.find((v) => v.availableForSale) ?? prod.variants[0];
       setSel(Object.fromEntries((first?.selectedOptions ?? []).map((o) => [o.name, o.value])));
       setState('ok'); pushRecent(handle);
-      if (prod.productType) {
-        fetchProducts({ query: `product_type:"${prod.productType}" AND available_for_sale:true`, first: 8, lang: lang === 'ar' ? 'AR' : 'EN' })
-          .then((r) => setSimilar(r.products.filter((x) => x.handle !== handle))).catch(() => {});
-      }
+      fetchSimilar(prod, lang === 'ar' ? 'AR' : 'EN', 8).then((r) => setSimilar(visible(r).filter((x) => x.handle !== handle))).catch(() => {});
     }).catch((e) => setState(e instanceof ShopifyConfigError ? 'config' : 'error'));
   };
-  useEffect(() => { queueMicrotask(load); }, [handle, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    // One aliased request for the product, its extras, the lens add-ons and the recently viewed cards (product/api.ts).
+    primeProductPage(handle, lang === 'ar' ? 'AR' : 'EN', { addons: LENSES.map((l) => l.handle), recent: recent.filter((h) => h !== handle).slice(0, 6) });
+    queueMicrotask(load);
+  }, [handle, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A load that failed offline retries by itself when the connection comes back.
+  useEffect(() => (state === 'error' ? onReconnect(load) : undefined), [state]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let alive = true;
     fetchExtras(handle).then((x) => { if (alive) setExtras(x); });
@@ -137,6 +179,10 @@ export default function ProductScreen() {
     ? parseFit({ metafields: extras?.metafields, tags: p.tags, texts: [variant?.title ?? '', p.title, p.description], sizeOption })
     : null), [p, isContact, extras, variant?.title, sizeOption]);
 
+  const powerOpt = useMemo(() => (isContact && p ? powerOption(p.options) : null), [isContact, p]);
+  // The selected variant may be sold out while the product is not: the notify button watches this product either way.
+  const notifyProduct = useMemo(() => (p && (!variant || !variant.availableForSale) ? { ...p, availableForSale: false } : p), [p, variant]);
+
   // Header fades to a solid bar as the gallery scrolls away.
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => { scrollY.set(e.contentOffset.y); });
@@ -169,12 +215,17 @@ export default function ProductScreen() {
 
   const closeViewer = useCallback(() => setViewer(null), []);
   const closeGuide = useCallback(() => setGuide(false), []);
+  const openBranches = useCallback(() => nav.navigate('Tabs', { screen: 'Branches' }), [nav]);
+
+  // White header and gallery: dark status-bar icons while this screen is in front.
+  const statusBar = <FocusedStatusBar style="dark" />;
 
   if (state === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        {statusBar}
         <View style={{ backgroundColor: colors.card, paddingTop: insets.top }}><Skeleton style={{ height: GALLERY_H, borderRadius: 0 }} /></View>
-        <View style={{ padding: 20, gap: 12 }}>
+        <View style={{ padding: 16, gap: 12 }}>
           <Skeleton style={{ height: 14, width: '30%' }} /><Skeleton style={{ height: 26, width: '85%' }} />
           <Skeleton style={{ height: 30, width: '40%' }} /><Skeleton style={{ height: 120 }} /><Skeleton style={{ height: 80 }} />
         </View>
@@ -184,39 +235,88 @@ export default function ProductScreen() {
       </View>
     );
   }
+  if (state === 'missing') {
+    return (
+      <View testID="pdp-missing" style={[st.center, { paddingTop: insets.top, paddingBottom: insets.bottom + 24, paddingHorizontal: 16, gap: 12 }]}>
+        {statusBar}
+        <Ionicons name="eye-off-outline" size={40} color={colors.muted} />
+        <T style={{ fontFamily: font.bold, fontSize: 16, textAlign: 'center' }}>{s('notAvailable')}</T>
+        <Button title={s('toShop')} onPress={() => nav.navigate('Tabs', { screen: 'Shop' })} />
+        <Button title={s('back')} icon={rtl ? 'chevron-forward' : 'chevron-back'} variant="ghost" onPress={() => nav.goBack()} />
+      </View>
+    );
+  }
   if (state !== 'ok' || !p) {
     return (
-      <View style={[st.center, { paddingTop: insets.top }]}>
-        <ErrorState message={state === 'config' ? t('tokenMissing') : state === 'missing' ? t('noResults') : t('loadError')} onRetry={state === 'missing' ? undefined : load} />
+      <View style={[st.center, { paddingTop: insets.top, paddingBottom: insets.bottom + 24 }]}>
+        {statusBar}
+        <ErrorState message={t('loadError')} config={state === 'config'} where="product" onRetry={load} />
         <Button title={s('back')} icon={rtl ? 'chevron-forward' : 'chevron-back'} variant="ghost" onPress={() => nav.goBack()} />
       </View>
     );
   }
 
   const octx = { collections: extras?.collections };
+  const typeText = p.productType ? typeLabel(p.productType, lang, p.tags) : '';
   const dp = variant ? displayVariantPrice(p, variant, offerNow, octx) : null;
   const price = dp?.price ?? p.priceRange.minVariantPrice;
   const was = dp?.compareAt ?? null;
   const pct = dp?.pct ?? 0;
-  const live = offerForProduct(p, offerNow, octx, ['price', 'bogo']);
+  const anyLive = offerForProduct(p, offerNow, octx, ['price', 'bogo']);
+  const live = anyLive && offerAllowed(anyLive.kind, p) ? anyLive : null; // Buy 1 Get 1 wording: sunglasses only
   const qty = variant?.quantityAvailable;
   const canBuy = !!variant?.availableForSale;
-  const realOptions = p.options.filter((o) => !(o.name === 'Title' && o.values.length === 1));
+  // Single-variant products carry a "Title: Default Title" option (in Arabic "عنوان"): no chip, no label.
+  const realOptions = p.options.filter((o) => !(o.values.length === 1 && (isDefaultTitle(o.values[0]) || /^(title|عنوان|العنوان)$/i.test(o.name.trim()))));
   const addon = lensState.lens ? addons?.[lensState.lens.handle] ?? null : null;
   const lensPrice = isFrame && lensState.lens ? addon?.price ?? lensState.lens.price : 0;
   const recentOthers = recent.filter((h) => h !== handle);
   const wished = isWished(p.handle);
   const cartCount = cart?.totalQuantity ?? 0;
+  const earnPts = earn && canBuy ? earnFor(Number(price.amount) + lensPrice, earn.rate) : 0;
+  const gamer = isGamerEdition(p);
 
+  const incompleteNow = isFrame ? lensError(lensState, lang) : null;
+  const stickyLabel = powerOpt && !clCfg ? cl('pickPower') : incompleteNow ? (lensState.lens ? s('needRxBtn') : s('needLensBtn')) : undefined;
+  const showLensErr = (m: string) => {
+    setLensErr(m); setErrTick((n) => n + 1);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    scrollRef.current?.scrollTo({ y: Math.max(0, innerY.current + lensY.current - 90), animated: true });
+  };
+  const flashAdded = () => {
+    celebrate();
+    setJustAdded(true);
+    if (addedTimer.current) clearTimeout(addedTimer.current);
+    addedTimer.current = setTimeout(() => setJustAdded(false), 3200);
+  };
+  const addContact = async (cfg: Config) => {
+    if (!p) return;
+    setAdding(true); setAddErr(false);
+    try {
+      const days = supplyDays(p.title, p.productType);
+      await addLines(buildLines(cfg, days));
+      saveLenses({ handle: p.handle, title: p.title, image: p.featuredImage?.url, productType: p.productType, supplyDays: days, cfg, savedAt: Date.now() }).catch(() => {});
+      setClCfg(cfg); setClOpen(false);
+      flashAdded();
+    } catch (e) {
+      setAddErr(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      if (e instanceof Error && !(e instanceof NetworkError) && !/^Shopify \d/.test(e.message) && e.message) Alert.alert(s('addFailTitle'), e.message);
+    } finally { setAdding(false); }
+  };
   const add = async () => {
     if (!variant || adding) return;
     setAddErr(false);
-    if (isFrame && lensAlert(lensState, lang)) return;
-    const lens = isFrame ? lensState.lens : null;
-    if (lens && !addon) {
-      Alert.alert(lang === 'ar' ? 'العدسات' : 'Lenses', lang === 'ar' ? 'تعذّر تحميل العدسة، حاول مرة أخرى' : 'This lens could not be loaded, please try again');
+    if (powerOpt) {
+      // Contact lenses with many powers: the picker holds the right and left eye; the first tap opens it.
+      if (!clCfg) { setClOpen(true); return; }
+      await addContact(clCfg);
       return;
     }
+    const incomplete = isFrame ? lensError(lensState, lang) : null;
+    if (incomplete) { showLensErr(incomplete); return; }
+    const lens = isFrame ? lensState.lens : null;
+    if (lens && !addon) { showLensErr(s('lensAddonFail')); return; }
     setAdding(true);
     try {
       if (lens && addon) {
@@ -225,79 +325,99 @@ export default function ProductScreen() {
         const lines: NewLine[] = [
           { variantId: variant.id, quantity: 1, attributes: [
             { key: 'Lens', value: lensName(lens, lang) },
-            { key: 'Prescription', value: lensState.rx === 'yes' ? 'Yes' : 'No' },
+            // The photo is not uploaded with the order: it is kept on the phone and sent on WhatsApp (prompt below).
+            { key: 'Prescription', value: lensState.rx === 'yes' ? 'Yes (photo via WhatsApp)' : 'No' },
             { key: '_group', value: group }] },
           { variantId: addon.variantId, quantity: 1, attributes: [
-            { key: 'For frame', value: p.title },
+            { key: 'For frame', value: variant.title && !isDefaultTitle(variant.title) ? `${p.title} - ${variant.title}` : p.title },
             { key: '_group', value: group }] },
         ];
         await addLines(lines);
       } else {
         await addToCart(variant.id);
       }
-      celebrate();
-      setJustAdded(true);
-      if (addedTimer.current) clearTimeout(addedTimer.current);
-      addedTimer.current = setTimeout(() => setJustAdded(false), 3200);
-      if (lens && lensState.rx === 'yes') {
-        Alert.alert(
-          lang === 'ar' ? 'أرسل وصفتك الطبية' : 'Send your prescription',
-          lang === 'ar' ? 'أرسل صورة الوصفة لفريقنا عبر واتساب لتجهيز عدساتك' : 'Send the prescription photo to our team via WhatsApp so we can prepare your lenses',
-          [{ text: lang === 'ar' ? 'لاحقاً' : 'Later', style: 'cancel' },
-           { text: lang === 'ar' ? 'إرسال الآن' : 'Send now', onPress: () => nav.navigate('Prescription') }]);
-      }
-    } catch {
+      // Keep the picked prescription photo in "My prescriptions" so it is ready to send.
+      if (lens && lensState.rx === 'yes' && lensState.rxUri) saveRx(lensState.rxUri).catch(() => {});
+      flashAdded();
+    } catch (e) {
       setAddErr(true);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      // Shopify's own reason (e.g. sold out, quantity limit); network errors keep the generic bar message.
+      if (e instanceof Error && !(e instanceof NetworkError) && !/^Shopify \d/.test(e.message) && e.message) {
+        Alert.alert(s('addFailTitle'), e.message);
+      }
     } finally { setAdding(false); }
   };
   const openUrl = (u: string) => { WebBrowser.openBrowserAsync(u).catch(() => {}); };
-  const productUrl = `${SITE}/products/${p.handle}`;
-  const variantLabel = variant && variant.title !== 'Default Title' ? ` (${variant.title})` : '';
+  const productUrl = `${SITE.base}/products/${p.handle}`;
+  const variantLabel = variant && !isDefaultTitle(variant.title) ? ` (${variant.title})` : '';
+  const tryOn = () => nav.navigate('Tabs', { screen: 'TryOn', params: { handle: p.handle } });
   const ask = (intro: string) => whatsapp(`${intro}\n${p.title}${variantLabel}\n${productUrl}`).catch(() => {});
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: barH + 28 }} showsVerticalScrollIndicator={false}>
+      {statusBar}
+      <Animated.ScrollView ref={scrollRef as never} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: barH + 28 }} showsVerticalScrollIndicator={false}>
         <View style={{ backgroundColor: colors.card, paddingTop: insets.top }}>
-          <Gallery images={images} index={Math.min(idx, Math.max(0, images.length - 1))} onIndex={setIdx} height={GALLERY_H} quiet={!!viewer} onOpen={setViewer} />
+          <Gallery images={images} index={Math.min(idx, Math.max(0, images.length - 1))} onIndex={setIdx} height={GALLERY_H} quiet={!!viewer} onOpen={setViewer}
+            onTryOn={isFrame ? tryOn : undefined} tryOnLabel={t('tryOn')} />
         </View>
 
-        <View style={{ padding: 20, gap: 10 }}>
-          {p.productType ? <T style={{ color: colors.muted, fontSize: 12, letterSpacing: 0.5 }}>{p.productType}</T> : null}
-          <T style={{ fontFamily: font.black, fontSize: 22, lineHeight: 32 }}>{p.title}</T>
-          <View style={{ flexDirection: row, alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <Text style={{ fontFamily: font.black, fontSize: 26, lineHeight: 36, color: colors.red }}>{money(price)} {t('sar')}</Text>
-            {was && <Text style={{ fontFamily: font.regular, fontSize: 15, color: colors.muted, textDecorationLine: 'line-through' }}>{money(was)}</Text>}
+        <View style={{ padding: 16, gap: 12 }} onLayout={(e) => { innerY.current = e.nativeEvent.layout.y; }}>
+          {typeText ? <T style={{ color: colors.muted, fontSize: 12 }}>{typeText}</T> : null}
+          <T testID="pdp-title" accessibilityRole="header" style={{ fontFamily: font.black, fontSize: 22, lineHeight: 34 }}>{p.title}</T>
+          <RatingLine rating={extras?.rating} onPress={() => scrollRef.current?.scrollTo({ y: Math.max(0, reviewsY.current - 80), animated: true })} />
+          <View style={{ flexDirection: row, alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <Text testID="pdp-price" style={{ fontFamily: font.black, fontSize: 26, lineHeight: 38, color: was ? colors.red : colors.text }}>{money(price)} {t('sar')}</Text>
+            {was && <Text style={{ fontFamily: font.regular, fontSize: 14, color: colors.muted, textDecorationLine: 'line-through' }}>{money(was)}</Text>}
             {was && pct > 0 && <View style={st.off}><Text style={{ fontFamily: font.black, fontSize: 12, color: colors.card }}>{rtl ? `‏${pct}%-` : `-${pct}%`}</Text></View>}
           </View>
+          {canBuy && <PayLater amount={Number(price.amount) + lensPrice} />}
+          <TrustRow variant="product" />
           {!!live && (
-            <View style={{ flexDirection: row, alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <View style={{ flexDirection: row, alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <Ionicons name="pricetag" size={14} color={colors.red} />
-              <T style={{ fontSize: 13, fontFamily: font.bold, color: colors.red }}>{(lang === 'ar' ? live.badgeAr || live.titleAr : live.badgeEn || live.titleEn)}</T>
-              <T style={{ fontSize: 12.5, color: colors.muted }}>{countdown(Date.parse(live.endsAt) - offerNow, lang)}</T>
+              <T style={{ fontSize: 14, fontFamily: font.bold, color: colors.red }}>{(lang === 'ar' ? live.badgeAr || live.titleAr : live.badgeEn || live.titleEn)}</T>
+              <T style={{ fontSize: 12, color: colors.muted }}>{countdown(Date.parse(live.endsAt) - offerNow, lang)}</T>
             </View>
           )}
-          <View style={{ flexDirection: row, alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: !canBuy ? colors.muted : qty != null && qty <= 5 ? colors.amber : colors.success }} />
-            <T style={{ fontSize: 13, color: colors.muted }}>{!canBuy ? t('soldOut') : qty != null && qty <= 5 ? t('lowStock') : t('inStock')}</T>
+          {earnPts > 0 && (
+            <View style={[st.earn, { flexDirection: row }]} accessibilityRole="text">
+              <Ionicons name="gift-outline" size={16} color={colors.black} />
+              <View style={{ flex: 1 }}>
+                <T style={{ fontSize: 14, fontFamily: font.bold }}>{s('earnPoints', { n: nf(earnPts) })}</T>
+                {!!earn?.pendingDays && <T style={{ fontSize: 12, color: colors.muted }}>{s('earnPointsNote', { d: earn.pendingDays })}</T>}
+              </View>
+            </View>
+          )}
+          {gamer && (
+            <View style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
+              <Ionicons name="game-controller-outline" size={16} color={colors.black} />
+              <T style={{ flex: 1, fontSize: 14, fontFamily: font.medium }}>{s('gamerNote')}</T>
+            </View>
+          )}
+          <View style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: !canBuy ? colors.muted : qty != null && qty <= 5 ? colors.warn : colors.success }} />
+            <T style={{ fontSize: 14, color: !canBuy ? colors.muted : qty != null && qty <= 5 ? colors.warn : colors.muted }}>{!canBuy ? t('soldOut') : qty != null && qty <= 5 ? t('lowStock') : t('inStock')}</T>
           </View>
 
-          {realOptions.map((o) => (
+          {isContact && <MyLensesCard handle={p.handle} />}
+
+          {realOptions.filter((o) => o.name !== powerOpt?.name).map((o) => (
             <View key={o.name} style={{ gap: 8, marginTop: 8 }}>
-              <View style={{ flexDirection: row, alignItems: 'baseline', gap: 6 }}>
-                <T style={{ fontFamily: font.bold }}>{o.name}</T>
-                {!!sel[o.name] && <T style={{ color: colors.muted, fontSize: 13 }}>{sel[o.name]}</T>}
+              <View style={{ flexDirection: row, alignItems: 'baseline', gap: 8 }}>
+                <T style={{ fontFamily: font.bold }}>{optionLabel(o.name, lang)}</T>
+                {!!sel[o.name] && <T style={{ color: colors.muted, fontSize: 14 }}>{sel[o.name]}</T>}
               </View>
-              <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 8 }}>
+              <View accessibilityRole="radiogroup" accessibilityLabel={optionLabel(o.name, lang)} style={{ flexDirection: row, flexWrap: 'wrap', gap: 8 }}>
                 {o.values.map((v) => {
                   const inf = optInfo[o.name]?.[v];
                   const out = !inf || !inf.avail;
                   const on = sel[o.name] === v;
                   return (
-                    <Pressable key={v} onPress={() => setOpt(o.name, v)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: out }}
+                    <Pressable key={v} testID="pdp-option" onPress={() => setOpt(o.name, v)} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: out }}
                       accessibilityLabel={out ? `${v}, ${t('soldOut')}` : v}
-                      style={[st.opt, on && { backgroundColor: colors.red, borderColor: colors.red }, out && !on && { backgroundColor: colors.bg, borderStyle: 'dashed' }]}>
+                      style={[st.opt, on && { backgroundColor: colors.black, borderColor: colors.black }, out && !on && { backgroundColor: colors.surfaceAlt, borderStyle: 'dashed' }]}>
                       <Text style={{ fontFamily: font.medium, fontSize: 14, color: on ? colors.card : out ? colors.muted : colors.text, textDecorationLine: out ? 'line-through' : 'none' }}>{v}</Text>
                     </Pressable>
                   );
@@ -306,48 +426,66 @@ export default function ProductScreen() {
             </View>
           ))}
 
-          <ProductNotes promo={extras?.promo} rating={extras?.rating} />
-          <FrameFit fit={fit} onGuide={() => setGuide(true)} />
+          {powerOpt && (
+            <PowerEntry onPress={() => setClOpen(true)}
+              summary={clCfg ? (clCfg.right && clCfg.left ? cl('summary', { r: clCfg.right.power, l: clCfg.left.power }) : cl('summaryOne', { e: cl(clCfg.right ? 'r' : 'l'), p: (clCfg.right ?? clCfg.left)!.power })) : null} />
+          )}
 
-          {isFrame && <LensPicker addons={addons} value={lensState} onChange={setLensState} productHandle={p.handle} />}
+          {!canBuy && similar.length > 0 && <SimilarRail title={s('similarOut')} items={similar} flip={flip} onOpen={(h) => nav.push('Product', { handle: h })} />}
+
+          {isFrame && <FitAnswer fit={fit} onGuide={() => setGuide(true)} />}
+          <ProductNotes promo={extras?.promo} />
 
           {isFrame && (
-            <View style={{ flexDirection: row, gap: 10, marginTop: 6 }}>
-              <ActionTile icon="camera" label={t('tryOn')} onPress={() => nav.navigate('Tabs', { screen: 'TryOn', params: { handle: p.handle } })} />
-              <ActionTile icon="document-text" label={t('uploadRx')} onPress={() => nav.navigate('Prescription')} />
+            <View onLayout={(e) => { lensY.current = e.nativeEvent.layout.y; }}>
+              <LensPicker addons={addons} value={lensState} onChange={(v) => { setLensErr(null); setLensState(v); }} productHandle={p.handle} error={lensErr} errorTick={errTick} />
             </View>
           )}
 
-          <DeliveryCard />
-          <PickupCard handle={p.handle} onBranches={() => nav.navigate('Tabs', { screen: 'Branches' })} />
+          {isFrame && <ReserveRow onPress={() => setReserve(true)} />}
 
-          <View style={{ flexDirection: row, gap: 10, marginTop: 6 }}>
-            <ActionTile icon="eye-outline" label={t('bookFree')} onPress={() => nav.navigate('Booking')} />
-            <ActionTile icon="logo-whatsapp" label={t('askQuestion')} onPress={() => ask(s('askMsg'))} />
+          <View style={{ gap: 8, marginTop: 4 }}>
+            <Fold icon="rocket-outline" title={s('deliveryRow')}>
+              <DeliveryCard />
+              <PickupCard handle={p.handle} onBranches={openBranches} />
+            </Fold>
+            <Fold icon="return-down-back-outline" title={s('returnsRow')}>
+              <T style={{ color: colors.muted, fontSize: 14 }}>{t('shipReturnsBody')}</T>
+            </Fold>
+            {!isContact && (
+              <Fold icon="resize-outline" title={s('sizeRow')}>
+                <FrameFit fit={fit} onGuide={() => setGuide(true)} />
+                <LinkRow icon="resize-outline" label={t('sizeGuide')} onPress={() => setGuide(true)} />
+              </Fold>
+            )}
           </View>
-          {!isContact && !fit && (
-            <View style={{ marginTop: 6 }}><LinkRow icon="resize-outline" label={t('sizeGuide')} onPress={() => setGuide(true)} /></View>
-          )}
+
+          <LinkRow icon="logo-whatsapp" label={s('linkAsk')} onPress={() => ask(s('askMsg'))} />
+          <LinkRow icon="eye-outline" label={s('linkEyeTest')} onPress={() => nav.navigate('Booking')} />
+          <CompareAdd handle={p.handle} />
 
           {p.description ? (<>
-            <T style={{ fontFamily: font.bold, marginTop: 14 }}>{t('details')}</T>
-            <T style={{ color: colors.muted, lineHeight: 23 }}>{stripHtml(p.description)}</T>
+            <T style={{ fontFamily: font.bold, marginTop: 8 }}>{t('details')}</T>
+            <T testID="pdp-desc" numberOfLines={descOpen ? undefined : 4} style={{ color: colors.muted, fontSize: 14, lineHeight: 24 }}>{stripHtml(p.description)}</T>
+            {stripHtml(p.description).length > DESC_LONG && (
+              <Pressable testID="pdp-desc-more" accessibilityRole="button" accessibilityState={{ expanded: descOpen }} accessibilityLabel={descOpen ? s('readLess') : s('readMore')}
+                onPress={() => setDescOpen((o) => !o)} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
+                <Text style={{ fontFamily: font.bold, fontSize: 14, color: colors.black, textDecorationLine: 'underline' }}>{descOpen ? s('readLess') : s('readMore')}</Text>
+              </Pressable>
+            )}
           </>) : null}
-
-          <View style={[st.ship, { gap: 6 }]}>
-            <T style={{ fontFamily: font.bold }}>{t('shipReturns')}</T>
-            <T style={{ color: colors.muted, fontSize: 13 }}>{t('shipReturnsBody')}</T>
-          </View>
         </View>
 
-        <Reviews seed={p.handle} />
+        <View onLayout={(e) => { reviewsY.current = e.nativeEvent.layout.y; }}><Reviews seed={p.handle} /></View>
 
-        {similar.length > 0 && (<>
+        {(isFrame || isContact) && <CompleteLook product={p} kind={isFrame ? 'frame' : 'contact'} />}
+
+        {canBuy && similar.length > 0 && (<>
           <SectionHeader title={t('similar')} />
-          <FlatList horizontal inverted={rtl} data={similar} keyExtractor={(x) => x.id} showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 12, paddingBottom: 8 }}
+          <FlatList horizontal inverted={flip} data={similar} keyExtractor={(x) => x.id} showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 8 }}
             renderItem={({ item }) => <ProductCard p={item} width={160} onPress={() => nav.push('Product', { handle: item.handle })} />} />
         </>)}
-        {recentOthers.length > 0 && <RecentRail handles={recentOthers.slice(0, 6)} onOpen={(h) => nav.push('Product', { handle: h })} title={t('recentlyViewed')} lang={lang} rtl={rtl} />}
+        {recentOthers.length > 0 && <RecentRail handles={recentOthers.slice(0, 6)} onOpen={(h) => nav.push('Product', { handle: h })} title={t('recentlyViewed')} lang={lang} flip={flip} />}
       </Animated.ScrollView>
 
       {/* Fixed header: floating buttons over the gallery, solid bar with the title once scrolled. */}
@@ -377,14 +515,19 @@ export default function ProductScreen() {
       </View>
 
       <StickyBar framePrice={Number(price.amount)} lensPrice={lensPrice} canBuy={canBuy} busy={adding || (cartBusy && !justAdded)} added={justAdded} error={addErr}
-        onAdd={add} onViewCart={() => nav.navigate('Cart')} onWhatsApp={() => ask(s('askMsg'))} bottomInset={insets.bottom} onHeight={setBarH} />
+        onAdd={add} onViewCart={() => nav.navigate('Cart')} onWhatsApp={() => ask(s('askMsg'))} bottomInset={insets.bottom} onHeight={setBarH}
+        notify={notifyProduct ? <NotifyButton handle={p.handle} product={notifyProduct} /> : null} onAlternative={() => ask(s('askAltMsg'))}
+        label={stickyLabel} top={<GapLine />} />
+
+      {isFrame && <ReserveSheet visible={reserve} onClose={() => setReserve(false)} item={{ title: p.title, variant: variant?.title, url: productUrl, handle: p.handle }} />}
+      {powerOpt && <PowerPicker visible={clOpen} onClose={() => setClOpen(false)} product={p} option={powerOpt} sel={sel} initial={clCfg} busy={adding} onSubmit={(c) => { addContact(c); }} />}
 
       <Animated.View pointerEvents="none" style={[st.fly, shadow, { elevation: 14 }, flyStyle]}>
         {!!images[0] && <Image source={sized(images[0].url, 120)} cachePolicy="memory-disk" style={{ width: 36, height: 36 }} contentFit="contain" />}
       </Animated.View>
 
       <Sheet visible={guide} onClose={closeGuide} title={s('sgTitle')}>
-        <SizeGuide fit={fit} onWebsite={() => openUrl(`${SITE}/pages/frame-size-guide`)} onWhatsApp={() => ask(s('sizeMsg'))} />
+        <SizeGuide fit={fit} onWebsite={() => openUrl(sitePage('/pages/frame-size-guide', lang))} onWhatsApp={() => ask(s('sizeMsg'))} />
       </Sheet>
 
       {viewer && <GalleryViewer images={images} index={idx} onIndex={setIdx} origin={viewer} onClose={closeViewer} />}
@@ -392,20 +535,30 @@ export default function ProductScreen() {
   );
 }
 
-function RecentRail({ handles, onOpen, title, lang, rtl }: { handles: string[]; onOpen: (h: string) => void; title: string; lang: string; rtl: boolean }) {
+function SimilarRail({ title, items, flip, onOpen }: { title: string; items: Product[]; flip: boolean; onOpen: (h: string) => void }) {
+  return (
+    <View style={{ marginHorizontal: -16, gap: 8 }}>
+      <SectionHeader title={title} />
+      <FlatList horizontal inverted={flip} data={items} keyExtractor={(x) => x.id} showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 8 }}
+        renderItem={({ item }) => <ProductCard p={item} width={160} onPress={() => onOpen(item.handle)} />} />
+    </View>
+  );
+}
+
+function RecentRail({ handles, onOpen, title, lang, flip }: { handles: string[]; onOpen: (h: string) => void; title: string; lang: string; flip: boolean }) {
   const [items, setItems] = useState<Product[] | null>(null);
   useEffect(() => {
     let alive = true;
     fetchCards(handles, lang === 'ar' ? 'AR' : 'EN')
-      .then((r) => { if (alive) setItems(handles.map((h) => r.find((x) => x.handle === h)).filter((x): x is Product => !!x)); })
+      .then((r) => { if (alive) setItems(visible(handles.map((h) => r.find((x) => x.handle === h)).filter((x): x is Product => !!x))); })
       .catch(() => { if (alive) setItems([]); });
     return () => { alive = false; };
   }, [handles.join(','), lang]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!items) return <Skeleton style={{ height: 40, marginHorizontal: 20, marginTop: 20 }} />;
+  if (!items) return <Skeleton style={{ height: 40, marginHorizontal: 16, marginTop: 20 }} />;
   if (!items.length) return null;
   return (<>
     <SectionHeader title={title} />
-    <FlatList horizontal inverted={rtl} data={items} keyExtractor={(x) => x.id} showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 12, paddingBottom: 8 }}
+    <FlatList horizontal inverted={flip} data={items} keyExtractor={(x) => x.id} showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 8 }}
       renderItem={({ item }) => <ProductCard p={item} width={160} onPress={() => onOpen(item.handle)} />} />
   </>);
 }
@@ -414,10 +567,10 @@ const st = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
   head: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingHorizontal: 16, paddingBottom: 8, alignItems: 'center', gap: 10, justifyContent: 'space-between' },
   headBg: { backgroundColor: colors.card },
-  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
   off: { paddingHorizontal: 8, height: 24, borderRadius: 12, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
-  opt: { paddingHorizontal: 16, minHeight: 40, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  ship: { backgroundColor: colors.card, borderRadius: radius.md, padding: 14, marginTop: 14 },
+  opt: { paddingHorizontal: 16, minHeight: 44, minWidth: 44, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  earn: { alignItems: 'center', gap: 8, backgroundColor: colors.surfaceAlt, borderRadius: radius.sm, paddingHorizontal: 12, paddingVertical: 8 },
   fly: { position: 'absolute', top: 0, left: 0, zIndex: 30, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: tint.redLine, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });

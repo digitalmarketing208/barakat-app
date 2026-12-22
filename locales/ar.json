@@ -1,8 +1,12 @@
 {
   "ios": {
-    "CFBundleDisplayName": "البركات للبصريات"
+    "CFBundleDisplayName": "البركات للنظارات",
+    "NSCameraUsageDescription": "نستخدم الكاميرا لتجربة النظارة افتراضيا ولتصوير وصفتك الطبية أو فاتورتك",
+    "NSPhotoLibraryUsageDescription": "اختر صورة وصفتك الطبية لإرسالها إلينا",
+    "NSLocationWhenInUseUsageDescription": "نستخدم موقعك لعرض أقرب فرع إليك",
+    "NSFaceIDUsageDescription": "افتح حسابك في البركات وأكد استخدام النقاط عبر Face ID"
   },
   "android": {
-    "app_name": "البركات للبصريات"
+    "app_name": "البركات للنظارات"
   }
 }

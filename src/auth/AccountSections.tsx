@@ -1,21 +1,23 @@
 // The cards that make up the account screen. Each one owns its own form state and error line.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
-import * as SecureStore from 'expo-secure-store';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect } from '@react-navigation/native';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
-import { Button, T } from '../ui';
+import { Button, T, BrandSwitch } from '../ui';
 import { useStore } from '../store';
 import { money, sized } from '../shopify';
 import type { NewLine } from '../shopify';
 import { whatsapp } from '../links';
 import { createRewardsClient, normaliseMobile } from '../rewards/rewardsApi';
+import { REWARDS_API, readToken } from '../rewards/session';
+import { activeCountry } from '../config';
+import { normalizeMobileFor } from '../country/phone';
+import { countryName } from '../country';
 import type { Member } from '../rewards/rewardsApi';
-import { AUTH } from './config';
 import { useAuth } from './AuthProvider';
 import { CustomerUserError } from './customerApi';
 import type { Address, Order, Profile } from './customerApi';
@@ -122,7 +124,7 @@ export function AddressesSection({ profile }: { profile: Profile }) {
     if (!form.firstName.trim() || !form.address1.trim() || !form.city.trim()) { setErr(s('needAddress')); return; }
     let phoneNumber: string | undefined;
     if (form.phone.trim()) {
-      const sa = normaliseMobile(form.phone);
+      const sa = normalizeMobileFor(activeCountry(), form.phone);
       const intl = form.phone.replace(/[\s-]/g, '');
       if (sa) phoneNumber = '+' + sa;
       else if (/^\+[1-9]\d{6,14}$/.test(intl)) phoneNumber = intl;
@@ -132,7 +134,7 @@ export function AddressesSection({ profile }: { profile: Profile }) {
     try {
       await saveAddress({
         firstName: form.firstName.trim(), lastName: form.lastName.trim(), address1: form.address1.trim(), address2: form.address2.trim(),
-        city: form.city.trim(), zip: form.zip.trim(), countryCode: 'SA', phoneNumber,
+        city: form.city.trim(), zip: form.zip.trim(), countryCode: activeCountry(), phoneNumber,
       }, { id: form.id, makeDefault: form.makeDefault && form.id !== profile.defaultAddressId });
       setForm(null);
     } catch (e) { setErr(errText(e, s)); }
@@ -165,11 +167,11 @@ export function AddressesSection({ profile }: { profile: Profile }) {
             <Field label={s('zip')} value={form.zip} onChangeText={set('zip')} keyboardType="number-pad" autoComplete="postal-code" maxLength={10} ltr />
           </View>
           <Field label={s('phone')} value={form.phone} onChangeText={set('phone')} keyboardType="phone-pad" autoComplete="tel" maxLength={20} placeholder="05XXXXXXXX" ltr />
-          <T style={{ color: colors.muted, fontSize: 12 }}>{s('country')}</T>
+          <T style={{ color: colors.muted, fontSize: 12 }}>{activeCountry() === 'SA' ? s('country') : countryName(activeCountry(), lang)}</T>
           <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <T style={{ flex: 1 }}>{s('setAsDefault')}</T>
-            <Switch value={form.makeDefault} onValueChange={(v) => setForm((f) => (f ? { ...f, makeDefault: v } : f))}
-              disabled={!!form.id && form.id === profile.defaultAddressId} trackColor={{ true: colors.red, false: colors.line }} accessibilityLabel={s('setAsDefault')} />
+            <BrandSwitch value={form.makeDefault} onValueChange={(v) => setForm((f) => (f ? { ...f, makeDefault: v } : f))}
+              disabled={!!form.id && form.id === profile.defaultAddressId} accessibilityLabel={s('setAsDefault')} />
           </View>
           {err ? <Notice text={err} /> : null}
           <View style={{ flexDirection: row, gap: 10 }}>
@@ -260,7 +262,7 @@ export function OrdersSection({ profile }: { profile: Profile }) {
   };
 
   const openStatus = (o: Order) => {
-    WebBrowser.openBrowserAsync(o.statusPageUrl, { toolbarColor: colors.maroon, controlsColor: '#fff' }).catch(() => Linking.openURL(o.statusPageUrl).catch(() => {}));
+    WebBrowser.openBrowserAsync(o.statusPageUrl, { toolbarColor: colors.card, controlsColor: colors.text }).catch(() => Linking.openURL(o.statusPageUrl).catch(() => {}));
   };
 
   return (
@@ -294,13 +296,21 @@ export function OrdersSection({ profile }: { profile: Profile }) {
                 ))}
                 <View style={{ flex: 1 }}>
                   <T style={{ color: colors.muted, fontSize: 12 }}>{s('items', { n: count })}</T>
-                  <Text style={{ fontFamily: font.black, color: colors.red, fontSize: 14, textAlign: row === 'row' ? 'left' : 'right' }}>{money(o.total)} {t('sar')}</Text>
+                  <Text style={{ fontFamily: font.black, color: colors.price, fontSize: 14, textAlign: row === 'row' ? 'left' : 'right' }}>{money(o.total)} {t('sar')}</Text>
                 </View>
               </View>
               {msg?.id === o.id ? <Notice text={msg.text} tone={msg.tone} /> : null}
               <View style={{ flexDirection: row, gap: 18, alignItems: 'center' }}>
-                <LinkButton title={s('track')} icon="navigate-outline" onPress={() => openStatus(o)} />
-                {busy === o.id ? <ActivityIndicator color={colors.red} /> : <LinkButton title={s('reorder')} icon="repeat-outline" onPress={() => reorder(o)} disabled={!!busy} />}
+                <LinkButton title={s('track')} icon="navigate-outline" color={colors.text} onPress={() => openStatus(o)} />
+                <View style={{ flex: 1 }} />
+                {/* One-tap reorder: same lines, same frame + lens pairing, straight to the cart. */}
+                <Pressable testID="order-reorder" onPress={() => reorder(o)} disabled={!!busy} accessibilityRole="button" accessibilityLabel={s('reorder')} accessibilityState={{ disabled: !!busy, busy: busy === o.id }}
+                  style={{ minHeight: 44, minWidth: 44, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.text, flexDirection: row, alignItems: 'center', justifyContent: 'center', gap: 6, opacity: busy && busy !== o.id ? 0.4 : 1 }}>
+                  {busy === o.id ? <ActivityIndicator color={colors.onBrand} /> : (<>
+                    <Ionicons name="repeat-outline" size={16} color={colors.onBrand} />
+                    <Text style={{ fontFamily: font.bold, fontSize: 14, color: colors.onBrand }}>{s('reorder')}</Text>
+                  </>)}
+                </Pressable>
               </View>
             </View>
           </View>
@@ -435,7 +445,7 @@ export function PreferencesSection({ profile }: { profile: Profile }) {
           <T style={{ fontFamily: font.bold }}>{s('prefEmail')}</T>
           <T style={{ color: colors.muted, fontSize: 12 }}>{profile.email ? s('prefEmailSub') : s('prefNoEmail')}</T>
         </View>
-        <Switch value={on} onValueChange={toggle} disabled={busy || !profile.email} trackColor={{ true: colors.red, false: colors.line }} accessibilityLabel={s('prefEmail')} />
+        <BrandSwitch value={on} onValueChange={toggle} disabled={busy || !profile.email} accessibilityLabel={s('prefEmail')} />
       </View>
       {err ? <View style={{ marginTop: 10 }}><Notice text={err} /></View> : null}
       {profile.phone ? (<>
@@ -453,8 +463,7 @@ export function PreferencesSection({ profile }: { profile: Profile }) {
 }
 
 // ---------- Barakat Rewards (read only) ----------
-const REWARDS_API = process.env.EXPO_PUBLIC_REWARDS_API || 'https://barakat-rewards.digitalmarketing-b5c.workers.dev';
-const REWARDS_TOKEN_KEY = 'boRewardsToken'; // written by src/rewards/RewardsScreen.tsx after the mobile is verified there
+// Shared Rewards API base and token reader (src/rewards/session.ts; also covers the web preview's sessionStorage).
 
 type RewardsState = { kind: 'loading' } | { kind: 'unlinked' } | { kind: 'verified-not-member' } | { kind: 'member'; member: Member } | { kind: 'error' };
 
@@ -469,7 +478,7 @@ export function RewardsSection({ profile }: { profile: Profile }) {
     let on = true;
     (async () => {
       try {
-        const token = await SecureStore.getItemAsync(REWARDS_TOKEN_KEY).catch(() => null);
+        const token = await readToken();
         if (!token) { if (on) setState({ kind: 'unlinked' }); return; }
         // Only the read endpoint is used here: joining, redeeming and consent stay in the Rewards screen.
         const me = await createRewardsClient({ apiBase: REWARDS_API, getToken: () => token }).me();
@@ -530,6 +539,7 @@ export function SecurityPrivacySection({ profile }: { profile: Profile }) {
   const s = useAuthStrings();
   const { row } = useI18n();
   const { biometric, setBiometric, signOut } = useAuth();
+  const nav = useAuthNav();
   const [note, setNote] = useState('');
 
   const toggleBio = async (v: boolean) => {
@@ -537,7 +547,6 @@ export function SecurityPrivacySection({ profile }: { profile: Profile }) {
     const ok = await setBiometric(v);
     if (v && !ok && !biometric.available) setNote(s('biometricUnavailable'));
   };
-  const deleteMsg = s('deleteMsg', { email: profile.email || profile.phone || '-' });
 
   return (
     <Card title={s('privacy')} icon="shield-checkmark-outline">
@@ -546,19 +555,18 @@ export function SecurityPrivacySection({ profile }: { profile: Profile }) {
           <T style={{ fontFamily: font.bold }}>{s('biometric')}</T>
           <T style={{ color: colors.muted, fontSize: 12 }}>{biometric.available ? s('biometricSub') : s('biometricUnavailable')}</T>
         </View>
-        <Switch value={biometric.enabled} onValueChange={toggleBio} disabled={!biometric.available} trackColor={{ true: colors.red, false: colors.line }} accessibilityLabel={s('biometric')} />
+        <BrandSwitch value={biometric.enabled} onValueChange={toggleBio} disabled={!biometric.available} accessibilityLabel={s('biometric')} />
       </View>
       {note ? <View style={{ marginTop: 10 }}><Notice tone="info" text={note} /></View> : null}
       <Divider />
-      <T style={{ fontFamily: font.bold }}>{s('deleteAccount')}</T>
-      <T style={{ color: colors.muted, fontSize: 12 }}>{s('deleteAccountSub')}</T>
-      <View style={{ flexDirection: row, gap: 18, marginTop: 6, flexWrap: 'wrap' }}>
-        <LinkButton title={s('deleteViaWhatsapp')} icon="logo-whatsapp" onPress={() => { whatsapp(deleteMsg).catch(() => {}); }} />
-        {AUTH.privacyEmail ? (
-          <LinkButton title={s('deleteViaEmail')} icon="mail-outline"
-            onPress={() => { Linking.openURL(`mailto:${AUTH.privacyEmail}?subject=${encodeURIComponent(s('deleteSubject'))}&body=${encodeURIComponent(deleteMsg)}`).catch(() => {}); }} />
-        ) : null}
-      </View>
+      <Pressable onPress={() => nav.navigate('DeleteAccount')} accessibilityRole="button" accessibilityLabel={s('deleteAccount')}
+        style={({ pressed }) => ({ flexDirection: row, alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.6 : 1 })}>
+        <Ionicons name="trash-outline" size={20} color={colors.red} />
+        <View style={{ flex: 1 }}>
+          <T style={{ fontFamily: font.bold, color: colors.red }}>{s('deleteAccount')}</T>
+          <T style={{ color: colors.muted, fontSize: 12 }}>{s('deleteAccountSub')}</T>
+        </View>
+      </Pressable>
       <Divider />
       <Pressable onPress={() => confirm(s('wipeQ'), s('remove'), s('cancel'), () => { void signOut({ wipeLocal: true }); })} accessibilityRole="button" accessibilityLabel={s('wipeLocal')}
         style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
@@ -570,5 +578,5 @@ export function SecurityPrivacySection({ profile }: { profile: Profile }) {
 }
 
 const st = StyleSheet.create({
-  thumb: { width: 44, height: 44, borderRadius: radius.sm, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  thumb: { width: 44, height: 44, borderRadius: radius.sm, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });

@@ -1,7 +1,8 @@
+import { noteGalleryImage } from '../catalog-offline/images';
 import React, { memo, useCallback, useEffect, useMemo, useRef } from 'react';
-import { BackHandler, FlatList, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing, Extrapolation, SharedValue, cancelAnimation, interpolate, runOnJS, useAnimatedStyle, useSharedValue, withDecay, withSpring, withTiming,
@@ -22,7 +23,9 @@ const SPRING = { damping: 22, stiffness: 240, mass: 0.9 };
 
 /** Warm the image cache for the photos either side of `i`, so a swipe never shows a blank page. */
 const prefetchAround = (images: Img[], i: number, w: number) => {
+  noteGalleryImage(sized(images[i]?.url, w)); // keeps expo-image's disk cache under GALLERY_CAP_MB
   const urls = [images[i - 1], images[i + 1]].map((im) => sized(im?.url, w)).filter((u): u is string => !!u);
+  urls.forEach(noteGalleryImage);
   if (urls.length) Image.prefetch(urls, 'memory-disk').catch(() => {});
 };
 
@@ -31,10 +34,12 @@ const prefetchAround = (images: Img[], i: number, w: number) => {
  * tapped photo (shared-element style), with pinch / double-tap zoom, swipe between photos and drag to close.
  * `index` is always the logical image index; in Arabic the pages are laid out right-to-left.
  */
-export function Gallery({ images, index, onIndex, height = 330, quiet, onOpen }: {
+function GalleryImpl({ images, index, onIndex, height = 330, quiet, onOpen, onTryOn, tryOnLabel }: {
   images: Img[]; index: number; onIndex: (i: number) => void; height?: number;
   /** true while the full-screen viewer covers the page: follow its index without animating */
   quiet?: boolean; onOpen: (origin: Rect) => void;
+  /** Frames only: a floating "Try on" pill on the photo. */
+  onTryOn?: () => void; tryOnLabel?: string;
 }) {
   const { rtl, row } = useI18n();
   const s = useS();
@@ -65,8 +70,21 @@ export function Gallery({ images, index, onIndex, height = 330, quiet, onOpen }:
     frameRef.current?.measureInWindow((x, y, w, h) => onOpen({ x, y, w, h }));
   };
 
+  const tryPill = onTryOn ? (
+    <View pointerEvents="box-none" style={g.tryWrap}>
+      <Pressable onPress={onTryOn} style={[g.try, shadow, { flexDirection: row }]} accessibilityRole="button" accessibilityLabel={tryOnLabel}>
+        <Ionicons name="camera-outline" size={18} color={colors.card} />
+        <Text numberOfLines={1} style={g.tryTxt}>{tryOnLabel}</Text>
+      </Pressable>
+    </View>
+  ) : null;
   if (!n) {
-    return <View style={{ width, height, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="glasses-outline" size={64} color={colors.line} /></View>;
+    return (
+      <View style={{ width, height, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name="glasses-outline" size={64} color={colors.line} />
+        {tryPill}
+      </View>
+    );
   }
   return (
     <View>
@@ -86,9 +104,10 @@ export function Gallery({ images, index, onIndex, height = 330, quiet, onOpen }:
                 style={{ width, height }} contentFit="contain" transition={150} priority="high" />
             </Pressable>
           )} />
-        <Pressable onPress={open} hitSlop={8} style={[g.expand, shadow, rtl ? { left: 16 } : { right: 16 }]} accessibilityRole="button" accessibilityLabel={s('zoomHint')}>
-          <Ionicons name="expand-outline" size={18} color={colors.text} />
+        <Pressable onPress={open} style={[g.expand, rtl ? { left: 12 } : { right: 12 }]} accessibilityRole="button" accessibilityLabel={s('zoomHint')}>
+          <View style={[g.expandIn, shadow]}><Ionicons name="expand-outline" size={18} color={colors.text} /></View>
         </Pressable>
+        {tryPill}
         {n > 1 && (
           <View style={[g.count, rtl ? { right: 16 } : { left: 16 }]}>
             <T style={{ fontFamily: font.bold, fontSize: 12, color: colors.card }}>{index + 1} / {n}</T>
@@ -305,8 +324,15 @@ const ZoomPage = memo(function ZoomPage({ url, i, left, W, H, near, active, scal
 
 const g = StyleSheet.create({
   thumb: { width: 56, height: 56, borderRadius: radius.sm, borderWidth: 1.5, overflow: 'hidden', backgroundColor: colors.card },
-  expand: { position: 'absolute', bottom: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: tint.glass, alignItems: 'center', justifyContent: 'center' },
+  // 44dp touch box around a 36dp visual button.
+  expand: { position: 'absolute', bottom: 6, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  expandIn: { width: 36, height: 36, borderRadius: 18, backgroundColor: tint.glass, alignItems: 'center', justifyContent: 'center' },
+  tryWrap: { position: 'absolute', bottom: 6, left: 0, right: 0, alignItems: 'center' },
+  try: { minHeight: 44, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: colors.maroon, alignItems: 'center', gap: 8, maxWidth: '50%' },
+  tryTxt: { fontFamily: font.bold, fontSize: 14, color: colors.card, flexShrink: 1 },
   count: { position: 'absolute', bottom: 14, paddingHorizontal: 10, height: 24, borderRadius: 12, backgroundColor: tint.scrim, alignItems: 'center', justifyContent: 'center' },
-  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   pill: { paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: tint.scrim, alignItems: 'center', justifyContent: 'center' },
 });
+
+export const Gallery = memo(GalleryImpl);

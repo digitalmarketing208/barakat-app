@@ -2,12 +2,12 @@
 // Every colour comes from src/theme.ts; alpha() derives translucent shades from those tokens.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
-import { T } from '../ui';
+import { FocusedStatusBar, T } from '../ui';
 
 /** '#RRGGBB' theme colour with opacity, e.g. alpha(colors.red, 0.1). */
 export function alpha(hex: string, a: number): string {
@@ -16,7 +16,7 @@ export function alpha(hex: string, a: number): string {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
-/** Text/icon colour on red or maroon surfaces. */
+/** Text/icon colour on red or black surfaces. */
 export const onBrand = colors.card;
 export const onBrandSoft = alpha(colors.card, 0.82);
 export const tintRed = alpha(colors.red, 0.09);
@@ -36,10 +36,12 @@ export function ScreenHeader({ title, onBack, right }: { title: string; onBack: 
   const L = useL();
   return (
     <View style={[s.header, { paddingTop: insets.top + 8, flexDirection: row }]}>
-      <Pressable onPress={onBack} hitSlop={8} style={s.back} accessibilityRole="button" accessibilityLabel={L('رجوع', 'Back')}>
+      {/* White header: dark status-bar icons while this screen is focused. */}
+      <FocusedStatusBar style="dark" />
+      <Pressable testID="header-back" onPress={onBack} hitSlop={8} style={s.back} accessibilityRole="button" accessibilityLabel={L('رجوع', 'Back')}>
         <Ionicons name={rtl ? 'chevron-forward' : 'chevron-back'} size={22} color={colors.text} />
       </Pressable>
-      <T numberOfLines={1} style={{ fontFamily: font.black, fontSize: 20, flex: 1 }}>{title}</T>
+      <T testID="header-title" accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85} style={{ fontFamily: font.bold, fontSize: 16, flex: 1 }}>{title}</T>
       {right}
     </View>
   );
@@ -95,5 +97,5 @@ export function ProgressBar({ value, height = 10, color = colors.red, track = co
 
 const s = StyleSheet.create({
   header: { paddingHorizontal: 16, paddingBottom: 12, alignItems: 'center', gap: 12, backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.line },
-  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,18 +1,17 @@
 import React, { memo, useEffect, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Extrapolation, ZoomIn, interpolate, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { colors, font, radius, shadow } from '../theme';
+import { border, colors, font, hit, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { Price, T } from '../ui';
 import { Product, sized } from '../shopify';
 import { CONTACT } from '../config';
 import { Bouncy } from './motion';
-import { useS } from './strings';
-import { tint } from './tint';
+import { useCS } from '../cart/strings';
 
 /** Swipe a row sideways (either direction) to remove it. The row flies out, then `onRemove` runs. */
 export function SwipeRow({ children, onRemove, disabled, label }: { children: React.ReactNode; onRemove: () => void; disabled?: boolean; label: string }) {
@@ -54,7 +53,7 @@ export function SwipeRow({ children, onRemove, disabled, label }: { children: Re
 /** Free-delivery progress with an animated fill; turns green with a tick when the threshold is reached. */
 export const FreeDeliveryBar = memo(function FreeDeliveryBar({ subtotal }: { subtotal: number }) {
   const { t, row } = useI18n();
-  const s = useS();
+  const cs = useCS();
   const goal = CONTACT.freeDeliveryOver;
   const left = Math.max(0, goal - subtotal);
   const done = left <= 0;
@@ -67,18 +66,17 @@ export const FreeDeliveryBar = memo(function FreeDeliveryBar({ subtotal }: { sub
   }, [subtotal, goal, done, pct]);
   const fill = useAnimatedStyle(() => ({ width: `${pct.value}%` }));
   return (
-    <View style={[p.fd, shadow]} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: goal, now: Math.min(goal, Math.round(subtotal)) }}>
+    <View testID="cart-free-bar" style={p.fd} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: goal, now: Math.min(goal, Math.round(subtotal)) }}>
       <View style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
         {done
           ? <Animated.View key="ok" entering={ZoomIn.springify().damping(10)}><Ionicons name="checkmark-circle" size={20} color={colors.success} /></Animated.View>
-          : <Ionicons name="cube-outline" size={20} color={colors.maroon} />}
-        <T style={{ flex: 1, fontFamily: font.bold, fontSize: 13.5, color: done ? colors.success : colors.text }}>
-          {done ? t('freeDeliveryDone') : t('freeDeliveryLeft', { n: Math.ceil(left) })}
+          : <Ionicons name="cube-outline" size={20} color={colors.text} />}
+        <T style={{ flex: 1, fontFamily: font.bold, fontSize: 14, color: done ? colors.success : colors.text }}>
+          {done ? t('freeDeliveryDone') : cs('freeLeft', { n: Math.ceil(left) })}
         </T>
-        {!done && <T style={{ color: colors.muted, fontSize: 12 }}>{s('away', { n: Math.ceil(left) })}</T>}
       </View>
       <View style={[p.track, { flexDirection: row }]}>
-        <Animated.View style={[{ height: '100%', borderRadius: 5, backgroundColor: done ? colors.success : colors.amber }, fill]} />
+        <Animated.View style={[{ height: '100%', borderRadius: 5, backgroundColor: done ? colors.success : colors.red }, fill]} />
       </View>
     </View>
   );
@@ -90,18 +88,18 @@ export const MiniCard = memo(function MiniCard({ product, cta, icon, busy, onCta
 }) {
   const { row } = useI18n();
   return (
-    <View style={[p.mini, shadow]}>
+    <View style={p.mini}>
       <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={product.title}>
         <View style={p.miniImg}>
           {!!product.featuredImage?.url && <Image source={sized(product.featuredImage.url, 300)} cachePolicy="memory-disk" recyclingKey={product.id} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />}
         </View>
-        <T numberOfLines={2} style={{ fontFamily: font.medium, fontSize: 12.5, minHeight: 38, marginTop: 6 }}>{product.title}</T>
+        <T numberOfLines={2} style={{ fontFamily: font.medium, fontSize: 13, minHeight: 40, marginTop: 6 }}>{product.title}</T>
         <Price p={product} size={14} />
       </Pressable>
-      <Bouncy onPress={onCta} disabled={busy} style={[p.miniBtn, { flexDirection: row }]} accessibilityRole="button" accessibilityLabel={`${cta}: ${product.title}`}>
+      <Bouncy testID="cart-rail-add" onPress={onCta} disabled={busy} style={[p.miniBtn, { flexDirection: row }]} accessibilityRole="button" accessibilityLabel={`${cta}: ${product.title}`}>
         {busy ? <ActivityIndicator size="small" color={colors.red} /> : (<>
           <Ionicons name={icon} size={15} color={colors.red} />
-          <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 12.5, color: colors.red }}>{cta}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ fontFamily: font.bold, fontSize: 13, color: colors.red }}>{cta}</Text>
         </>)}
       </Bouncy>
     </View>
@@ -110,9 +108,9 @@ export const MiniCard = memo(function MiniCard({ product, cta, icon, busy, onCta
 
 const p = StyleSheet.create({
   under: { backgroundColor: colors.red, borderRadius: radius.md, justifyContent: 'center', paddingHorizontal: 22 },
-  fd: { backgroundColor: colors.card, borderRadius: radius.md, padding: 14, gap: 10 },
+  fd: { ...border, backgroundColor: colors.card, borderRadius: radius.md, padding: 14, gap: 10 },
   track: { height: 10, borderRadius: 5, backgroundColor: colors.line, overflow: 'hidden' },
-  mini: { width: 150, backgroundColor: colors.card, borderRadius: radius.md, padding: 10, gap: 8 },
-  miniImg: { height: 96, borderRadius: radius.sm, backgroundColor: colors.card, overflow: 'hidden' },
-  miniBtn: { height: 36, borderRadius: radius.pill, backgroundColor: tint.redSoft, alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 8 },
+  mini: { ...border, width: 156, backgroundColor: colors.card, borderRadius: radius.md, padding: 10, gap: 8 },
+  miniImg: { height: 96, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt, overflow: 'hidden' },
+  miniBtn: { minHeight: hit.min, borderRadius: radius.pill, backgroundColor: colors.redSoft, alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 8 },
 });

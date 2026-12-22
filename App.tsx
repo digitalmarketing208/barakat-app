@@ -3,7 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, Tajawal_400Regular, Tajawal_500Medium, Tajawal_700Bold, Tajawal_800ExtraBold } from '@expo-google-fonts/tajawal';
+import { useFonts, Almarai_300Light, Almarai_400Regular, Almarai_700Bold, Almarai_800ExtraBold } from '@expo-google-fonts/almarai';
 import { I18nProvider } from './src/i18n';
 import { AuthProvider } from './src/auth';
 import { StoreProvider } from './src/store';
@@ -13,12 +13,16 @@ import { Boot } from './src/boot/Boot';
 import { OnboardingGate } from './src/onboarding/Onboarding';
 import { NetFrame } from './src/net/OfflineBanner';
 import { colors } from './src/theme';
+import { initCountry } from './src/country';
 
 export default function App() {
-  const [loaded, fontError] = useFonts({ Tajawal_400Regular, Tajawal_500Medium, Tajawal_700Bold, Tajawal_800ExtraBold });
+  const [loaded, fontError] = useFonts({ Almarai_300Light, Almarai_400Regular, Almarai_700Bold, Almarai_800ExtraBold });
+  // The country (= which Shopify store) must be known before the cart, sign-in and catalog providers start.
+  const [countryReady, setCountryReady] = React.useState(false);
+  React.useEffect(() => { initCountry().catch(() => {}).finally(() => setCountryReady(true)); }, []);
   // A font that fails to load must not leave the app on a spinner forever: continue with system fonts.
-  if (!loaded && !fontError) {
-    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}><ActivityIndicator color={colors.red} /></View>;
+  if ((!loaded && !fontError) || !countryReady) {
+    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}><StatusBar style="dark" /><ActivityIndicator color={colors.red} /></View>;
   }
   return (
     <ErrorBoundary>
@@ -27,7 +31,9 @@ export default function App() {
           <I18nProvider>
             <AuthProvider>
             <StoreProvider>
-              <StatusBar style="light" />
+              {/* App default: dark icons, since most screens are light (bg, white headers, scrolled content).
+                  Dark photo or black headers switch to light icons while focused. */}
+              <StatusBar style="dark" />
               <Boot />
               <NetFrame>
                 {/* Inner boundary: a screen crash keeps the connectivity strip and providers alive. */}

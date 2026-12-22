@@ -4,7 +4,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -153,7 +153,7 @@ export default function ReceiptScanScreen({ apiBase = REWARDS_API }: { apiBase?:
     switch (c) {
       case 'duplicate': return L('تم تسجيل هذه الفاتورة من قبل ولا يمكن احتسابها مرة أخرى', 'This receipt was already claimed and cannot be used again');
       case 'receipt_too_old': return L(`الفاتورة أقدم من ${MAX_AGE_DAYS} يوماً`, `This receipt is older than ${MAX_AGE_DAYS} days`);
-      case 'receipt_not_barakat': return L('هذه الفاتورة ليست من البركات للبصريات', 'This receipt was not issued by Barakat Optical');
+      case 'receipt_not_barakat': return L('هذه الفاتورة ليست من البركات للنظارات', 'This receipt was not issued by Barakat Optical');
       case 'receipt_future': return L('تاريخ الفاتورة غير صحيح، تحقق من الفاتورة', 'The receipt date looks wrong, please check the receipt');
       case 'receipt_amount': return L('مبلغ الفاتورة غير مقبول، راجع أقرب فرع', 'The receipt amount is not accepted, please visit your nearest branch');
       case 'receipt_invalid': return L('تعذّر قراءة الفاتورة، حاول مجدداً أو راجع الفرع', 'We could not read this receipt, try again or ask at the branch');
@@ -245,7 +245,7 @@ export default function ReceiptScanScreen({ apiBase = REWARDS_API }: { apiBase?:
             <View style={[s.queue, { bottom: insets.bottom + 12, flexDirection: row }]}>
               <Ionicons name="cloud-upload-outline" size={20} color={colors.maroon} />
               <T style={{ flex: 1, fontSize: 13, color: colors.maroon, fontFamily: font.bold }}>{L(`${waiting} فاتورة بانتظار الإرسال`, `${waiting} receipt(s) waiting to send`)}</T>
-              {flushing ? <ActivityIndicator color={colors.red} /> : <Pressable onPress={() => { void retryQueue(); }} hitSlop={8} accessibilityRole="button"><T style={{ color: colors.red, fontFamily: font.bold }}>{L('إعادة المحاولة', 'Retry')}</T></Pressable>}
+              {flushing ? <ActivityIndicator color={colors.red} /> : <Pressable accessibilityLabel={L('إعادة المحاولة', 'Retry')} onPress={() => { void retryQueue(); }} hitSlop={8} accessibilityRole="button"><T style={{ color: colors.red, fontFamily: font.bold }}>{L('إعادة المحاولة', 'Retry')}</T></Pressable>}
             </View>
           ) : flushNote ? (
             <View style={[s.queue, { bottom: insets.bottom + 12 }]}><T style={{ fontSize: 13, color: colors.maroon, fontFamily: font.bold }}>{flushNote}</T></View>

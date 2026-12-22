@@ -3,7 +3,7 @@
 // by itself when the till confirms. The balance is never changed locally: it is re-read from the server afterwards.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import QRCode from 'react-native-qrcode-svg';
 import { colors, font, radius } from '../theme';
@@ -90,7 +90,7 @@ export function RedeemWallet({ client, member, cfg, offline, cachedAt, onChanged
           <Ionicons name="cloud-offline-outline" size={18} color={colors.maroon} />
           <View style={{ flex: 1 }}>
             <T style={{ fontFamily: font.bold, color: colors.maroon }}>{t.needsConn}</T>
-            {cachedAt ? <Small>{fmt(t.asOf, { t: fmtDate(new Date(cachedAt).toISOString(), lang, true) })}</Small> : null}
+            {cachedAt ? <Small onBeige>{fmt(t.asOf, { t: fmtDate(new Date(cachedAt).toISOString(), lang, true) })}</Small> : null}
           </View>
         </View>
       ) : null}

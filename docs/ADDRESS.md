@@ -15,7 +15,7 @@ Import everything from `src/address` (`index.ts`): `AddressForm`, `useSavedAddre
 ## National Address API (Saudi Post / SPL)
 Portal: https://api.address.gov.sa/ . Register, subscribe to the National Address APIs product, copy the key from "Your Subscriptions" on your profile page. Starter plan is limited to 5 calls/min and 100 calls/week (Unlimited needs approval), so lookups run only on a valid short address or when the user taps the button.
 
-Set `EXPO_PUBLIC_NATIONAL_ADDRESS_KEY` in `.env` (local) and as an EAS env var / secret for builds (`eas env:create`). It is a public (bundled) variable, so request production-restricted key access if SPL offers it, or proxy via your backend (like the ERP gateway) before wide release. With no key every lookup returns `null`, the button is hidden and the form shows the helper link "Find my short address" -> https://splonline.com.sa/en/national-address-1/ .
+Set `EXPO_PUBLIC_NATIONAL_ADDRESS=1` to show the lookup. Calls go to the Rewards Worker `POST /address/lookup` (member token, rate-limited); the SPL key is the Worker secret `NATIONAL_ADDRESS_KEY`, never in the app. Signed-out users / feature off: lookups return `null`, the button is hidden and the form shows the helper link "Find my short address" -> https://splonline.com.sa/en/national-address-1/ . Rotate any SPL key used in earlier builds.
 
 Endpoints used (from the official docs, host `https://apina.address.gov.sa`):
 | Use | Doc page | Request |

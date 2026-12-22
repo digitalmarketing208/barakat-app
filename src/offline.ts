@@ -4,9 +4,21 @@ type FS = typeof import('expo-file-system');
 type Dir = import('expo-file-system').Directory;
 let fsMod: FS | null | undefined;
 const fsys = (): FS | null => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy/optional module, keeps web and cold start light
   if (fsMod === undefined) { try { fsMod = require('expo-file-system') as FS; } catch { fsMod = null; } }
   return fsMod;
 };
+
+// The legacy API runs writes/deletes on a native thread (async), unlike File.write()/delete() which block JS.
+type LegacyFS = typeof import('expo-file-system/legacy');
+let legacyMod: LegacyFS | null | undefined;
+const legacy = (): LegacyFS | null => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy/optional module, see fsys()
+  if (legacyMod === undefined) { try { legacyMod = require('expo-file-system/legacy') as LegacyFS; } catch { legacyMod = null; } }
+  return legacyMod;
+};
+/** Run after the current frame/handler, so cache upkeep never delays a tap or a scroll. */
+const later = (fn: () => void, ms = 0) => { setTimeout(fn, ms); };
 
 /** Entries unused for this long are deleted. */
 export const CACHE_TTL_MS = 30 * 24 * 3600 * 1000;
@@ -77,11 +89,14 @@ const parse = <T>(key: string, text: string): CacheHit<T> | null => {
 
 /** True when an entry exists on disk for this key (cheap: no read). */
 export function cacheHas(key: string): boolean {
+  if (pendingWrites.has(key)) return true;
   try { return !!fileFor(key)?.exists; } catch { return false; }
 }
 
 /** Async read (preferred: does not block the UI thread on large entries). */
 export async function cacheGet<T>(key: string): Promise<CacheHit<T> | null> {
+  const p = pendingWrites.get(key);
+  if (p) return { data: p.d as T, at: p.t };
   try {
     const f = fileFor(key);
     if (!f || !f.exists) return null;
@@ -93,6 +108,8 @@ export async function cacheGet<T>(key: string): Promise<CacheHit<T> | null> {
 
 /** Sync read for small entries (kept for existing callers). */
 export function cacheRead<T>(key: string): T | null {
+  const p = pendingWrites.get(key);
+  if (p) return p.d as T;
   try {
     const f = fileFor(key);
     if (!f || !f.exists) return null;
@@ -102,21 +119,65 @@ export function cacheRead<T>(key: string): T | null {
   } catch { return null; }
 }
 
+// Writes are queued and done after the current handler: JSON.stringify + disk I/O of a big catalog page would
+// otherwise freeze low-end phones mid-scroll. Reads see queued entries, so a read right after a write still hits.
+const pendingWrites = new Map<string, Rec<unknown>>();
+let writeTimer: ReturnType<typeof setTimeout> | null = null;
 let writes = 0;
-export function cacheWrite(key: string, data: unknown) {
+let pruneQueued = false;
+/** Queued or in-flight writes cancelled by cacheDelete: never written, or removed again once their write lands. */
+const cancelled = new WeakSet<Rec<unknown>>();
+const writing = new Map<string, Rec<unknown>>();
+
+async function writeOne(rec: Rec<unknown>): Promise<void> {
+  if (cancelled.has(rec)) return;
+  writing.set(rec.k, rec);
   try {
-    const f = fileFor(key);
+    const f = fileFor(rec.k);
     if (!f) return;
-    const rec: Rec<unknown> = { k: key, t: Date.now(), d: data };
-    if (!f.exists) f.create();
-    f.write(JSON.stringify(rec));
-    touch(f.name);
-    if (++writes % 60 === 0) setTimeout(cachePrune, 0);
-  } catch { /* cache is best-effort */ }
+    const text = JSON.stringify(rec);
+    const L = legacy();
+    if (L) await L.writeAsStringAsync(f.uri, text);
+    else { if (!f.exists) f.create(); f.write(text); }
+    // Deleted while the write was on its way: take it back out (a delete must win over an older write).
+    if (cancelled.has(rec)) { if (L) await L.deleteAsync(f.uri, { idempotent: true }); else if (f.exists) f.delete(); }
+    else touch(f.name);
+  } catch { /* cache is best-effort */ } finally {
+    if (writing.get(rec.k) === rec) writing.delete(rec.k);
+  }
+  // A newer write for the same key may have been queued meanwhile; only drop the entry we just wrote.
+  if (pendingWrites.get(rec.k) === rec) pendingWrites.delete(rec.k);
+}
+
+async function flushWrites() {
+  writeTimer = null;
+  for (const rec of [...pendingWrites.values()]) {
+    if (pendingWrites.get(rec.k) !== rec) continue; // deleted or replaced since the snapshot
+    await writeOne(rec);
+    await new Promise<void>((r) => later(r)); // yield between entries
+  }
+}
+
+export function cacheWrite(key: string, data: unknown) {
+  pendingWrites.set(key, { k: key, t: Date.now(), d: data });
+  if (!writeTimer) writeTimer = setTimeout(() => { void flushWrites(); }, 50);
+  if (++writes % 60 === 0) schedulePrune();
 }
 
 export function cacheDelete(key: string) {
+  const queued = pendingWrites.get(key);
+  if (queued) cancelled.add(queued);
+  const inFlight = writing.get(key);
+  if (inFlight) cancelled.add(inFlight);
+  pendingWrites.delete(key);
   try { const f = fileFor(key); if (f?.exists) { delete lru()[f.name]; f.delete(); } } catch { /* ignore */ }
+}
+
+/** Queue a prune in the background (deduplicated). */
+export function schedulePrune(delayMs = 2000) {
+  if (pruneQueued) return;
+  pruneQueued = true;
+  later(() => { void cachePrune().finally(() => { pruneQueued = false; }); }, delayMs);
 }
 
 /** Pure LRU policy: which entries to delete given their size and last use. Exported for tests. */
@@ -132,21 +193,37 @@ export function pickEvictions(entries: { name: string; size: number; last: numbe
 }
 
 /** Delete expired entries, entries from older cache formats, and the least recently used ones above the size cap. */
-export function cachePrune(): { files: number; bytes: number; removed: number } {
+// Deletes go to the native thread when possible, a few at a time with a yield in between.
+async function removeFile(file: import('expo-file-system').File): Promise<boolean> {
+  try {
+    const L = legacy();
+    if (L) await L.deleteAsync(file.uri, { idempotent: true });
+    else file.delete();
+    return true;
+  } catch { return false; }
+}
+
+export async function cachePrune(): Promise<{ files: number; bytes: number; removed: number }> {
   const res = { files: 0, bytes: 0, removed: 0 };
   try {
     const d = getDir(); const fs = fsys();
     if (!d || !fs) return res;
     const seen = lru();
     const entries: { name: string; size: number; last: number; file: import('expo-file-system').File }[] = [];
+    const stale: import('expo-file-system').File[] = [];
     for (const item of d.list()) {
       if (!(item instanceof fs.File) || item.name === LRU_FILE) continue;
-      if (!item.name.startsWith(PREFIX)) { try { item.delete(); res.removed++; } catch { /* ignore */ } continue; }
+      if (!item.name.startsWith(PREFIX)) { stale.push(item); continue; }
       entries.push({ name: item.name, size: item.size ?? 0, last: Math.max(seen[item.name] ?? 0, item.modificationTime ?? 0), file: item });
     }
     const drop = new Set(pickEvictions(entries, Date.now()));
+    const doomed = [...stale, ...entries.filter((e) => drop.has(e.name)).map((e) => e.file)];
+    for (let i = 0; i < doomed.length; i++) {
+      if (await removeFile(doomed[i])) res.removed++;
+      if (i % 8 === 7) await new Promise<void>((r) => later(r));
+    }
     for (const e of entries) {
-      if (drop.has(e.name)) { try { e.file.delete(); res.removed++; } catch { /* ignore */ } delete seen[e.name]; }
+      if (drop.has(e.name)) delete seen[e.name];
       else { res.files++; res.bytes += e.size; }
     }
     const names = new Set(entries.map((e) => e.name));
@@ -158,5 +235,6 @@ export function cachePrune(): { files: number; bytes: number; removed: number } 
 
 /** Remove every cached entry (e.g. a "clear saved data" setting). */
 export function cacheClear() {
+  pendingWrites.clear();
   try { const d = getDir(); if (d) for (const item of d.list()) { try { item.delete(); } catch { /* ignore */ } } used = {}; } catch { /* ignore */ }
 }

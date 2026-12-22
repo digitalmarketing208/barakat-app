@@ -5,7 +5,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import { Product, fetchCollectionProducts, fetchCollections, fetchProduct, fetchProducts, sized } from '../shopify';
 import { isWifi, waitFor } from '../net/status';
-import { SHOPIFY } from '../config';
+import { SHOPIFY, activeCountry, storeKey } from '../config';
+import { isInternalProduct } from '../catalog/visibility';
 import targets from '../data/prefetch.json';
 
 const HOME_PAGE = 10;   // HomeScreen rails: useProducts(..., 10, collection)
@@ -22,6 +23,8 @@ export function stopPrefetch() { if (current) current.cancelled = true; current 
 export function startPrefetch(lang: 'ar' | 'en') {
   stopPrefetch();
   if (!SHOPIFY.token) return;
+  // src/data/prefetch.json lists Saudi store collections and handles: other stores load on demand.
+  if (activeCountry() !== 'SA') return;
   const token = { cancelled: false };
   current = token;
   run(lang, token).catch(() => { /* cancelled or failed: the screens load on demand anyway */ });
@@ -29,12 +32,12 @@ export function startPrefetch(lang: 'ar' | 'en') {
 
 async function run(lang: 'ar' | 'en', token: { cancelled: boolean }) {
   const L = lang === 'ar' ? 'AR' : 'EN';
-  const stamp = `prefetchAt:${lang}`;
+  const stamp = storeKey(`prefetchAt:${lang}`);
   const last = Number(await AsyncStorage.getItem(stamp).catch(() => null)) || 0;
   if (Date.now() - last < MIN_GAP_MS) return;
 
   const images = new Set<string>();
-  const collect = (list: Product[]) => list.forEach((p) => { const u = sized(p.featuredImage?.url, CARD_WIDTH); if (u) images.add(u); });
+  const collect = (list: Product[]) => list.forEach((p) => { if (isInternalProduct(p)) return; const u = sized(p.featuredImage?.url, CARD_WIDTH); if (u) images.add(u); });
   // Before every step: stop if cancelled, and wait (pause) while offline or not on Wi-Fi.
   const step = async (fn: () => Promise<unknown>) => {
     if (token.cancelled) throw new Error('cancelled');

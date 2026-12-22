@@ -11,7 +11,7 @@ const assert = {
 };
 
 const cls = buildLoyaltyClass({
-  issuerId: '3388000000000000001', classSuffix: 'barakat_rewards', issuerName: { ar: 'البركات للبصريات', en: 'Barakat Optical' },
+  issuerId: '3388000000000000001', classSuffix: 'barakat_rewards', issuerName: { ar: 'البركات للنظارات', en: 'Barakat Optical' },
   programName: { ar: 'مكافآت البركات', en: 'Barakat Rewards' }, programLogoUrl: 'https://example.com/logo.png', hexBackgroundColor: '#3B0204',
 });
 assert.equal(cls.id, '3388000000000000001.barakat_rewards');

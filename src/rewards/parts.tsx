@@ -2,7 +2,7 @@
 // so React keeps their state and TextInputs keep focus between renders.
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import QRCode from 'react-native-qrcode-svg';
 import { colors, font, radius, shadow } from '../theme';
@@ -26,8 +26,8 @@ export function H2({ children }: { children: React.ReactNode }) {
   return <T style={{ fontFamily: font.black, fontSize: 18, color: colors.maroon }}>{children}</T>;
 }
 
-export function Small({ children }: { children: React.ReactNode }) {
-  return <T style={{ fontSize: 13, color: colors.muted }}>{children}</T>;
+export function Small({ children, onBeige }: { children: React.ReactNode; onBeige?: boolean }) {
+  return <T style={{ fontSize: 13, color: onBeige ? colors.mutedOnBeige : colors.muted }}>{children}</T>;
 }
 
 export function ErrLine({ msg }: { msg: string }) {
@@ -63,7 +63,7 @@ export function Btn({ label, onPress, kind = 'red', disabled, busy, icon }: {
 export function Check({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   const { row } = useI18n();
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: value }} onPress={() => { tap(); onChange(!value); }} style={[s.check, { flexDirection: row }]}>
+    <Pressable accessibilityLabel={label} accessibilityRole="checkbox" accessibilityState={{ checked: value }} onPress={() => { tap(); onChange(!value); }} style={[s.check, { flexDirection: row }]}>
       <View style={[s.box, value && { backgroundColor: colors.red }]}>{value ? <Ionicons name="checkmark" size={16} color={onBrand} /> : null}</View>
       <T style={{ flex: 1 }}>{label}</T>
     </Pressable>
@@ -98,7 +98,7 @@ export function Segmented<K extends string>({ items, value, onChange }: { items:
           <Pressable key={it.id} onPress={() => { tap(); onChange(it.id); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={it.label}
             style={[s.segItem, { flexDirection: row }, on && { backgroundColor: colors.maroon }]}>
             <Ionicons name={it.icon} size={16} color={on ? onBrand : colors.muted} />
-            <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 13, color: on ? onBrand : colors.muted }}>{it.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ fontFamily: font.bold, fontSize: 13, color: on ? onBrand : colors.muted }}>{it.label}</Text>
           </Pressable>
         );
       })}
@@ -162,7 +162,7 @@ export function TierProgress({ member, cfg, t }: { member: Member; cfg: PublicCo
         {TIERS.map((n, i) => (
           <View key={n} style={{ flex: 1, alignItems: edge(i) }}>
             <Text style={{ fontFamily: i === rank ? font.black : font.medium, fontSize: 13, color: i <= rank ? colors.maroon : colors.muted }}>{tierName(n)}</Text>
-            <Text style={{ fontFamily: font.regular, fontSize: 11, color: colors.muted }}>{i === 0 ? '0' : nf(i === 1 ? sv : gd)}</Text>
+            <Text style={{ fontFamily: font.regular, fontSize: 12, color: colors.muted }}>{i === 0 ? '0' : nf(i === 1 ? sv : gd)}</Text>
           </View>
         ))}
       </View>
@@ -276,7 +276,7 @@ export function PendingReceipts({ t, refreshKey }: { t: Strings; refreshKey?: un
       <Ionicons name="receipt-outline" size={18} color={colors.maroon} />
       <View style={{ flex: 1 }}>
         <T style={{ fontFamily: font.bold, color: colors.maroon }}>{fmt(t.pendingReceipts, { n: nf(n) })}</T>
-        <Small>{t.pendingReceiptsNote}</Small>
+        <Small onBeige>{t.pendingReceiptsNote}</Small>
       </View>
     </View>
   );
@@ -295,7 +295,7 @@ const s = StyleSheet.create({
   input: { minHeight: 50, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.sm, paddingHorizontal: 14, fontSize: 16, fontFamily: font.regular, color: colors.text, backgroundColor: colors.card },
   otp: { textAlign: 'center', fontSize: 22, fontFamily: font.bold, letterSpacing: 6 },
   seg: { backgroundColor: colors.card, borderRadius: radius.pill, padding: 4, gap: 4, borderWidth: 1, borderColor: colors.line },
-  segItem: { flex: 1, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 6 },
+  segItem: { flex: 1, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 6 },
   node: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   nodeCurrent: { shadowColor: colors.red, shadowOpacity: 0.35, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 4 },
   memberCard: { borderRadius: radius.lg, padding: 18 },

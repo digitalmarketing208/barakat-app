@@ -3,9 +3,11 @@ import { useSyncExternalStore } from 'react';
 import { gql } from '../shopify';
 import { isWifi, waitFor } from '../net/status';
 import { storage, readBytes, removeFile, writeBytes } from './fs';
-import { Cdn, PAGE_SIZE, PageRec, RawNode, Snapshot, compactImg, decode, encode, fullImg, pageHash, toRec } from './snapshot';
+import { Cdn, PAGE_SIZE, PageRec, RawNode, Snapshot, compactImg, decodeAsync, encode, fullImg, pageHash, toRec } from './snapshot';
 import { DIR_NAME, deleteSnapshots, loadSnapshot, partName, saveSnapshot, snapshotBytes } from './local';
-import { CAP_CHOICES_MB, DEFAULT_CAP_MB, capBytesNow, clearGalleryCache, clearThumbs, dropOrphans, evictToCap, fetchThumb, hasThumb, initThumbs, setCapMB, thumbBytes, thumbName } from './images';
+import { CAP_CHOICES_MB, DEFAULT_CAP_MB, THUMB_TOP_N, capBytesNow, clearGalleryCache, clearThumbs, dropOrphans, evictToCap, fetchThumb, hasThumb, initThumbs, setCapMB, thumbBytes, thumbName } from './images';
+import { OFFLINE_COLLECTIONS, collectionAllowed, feature } from '../config';
+import { backoffMs, retryAfterOf } from '../net/backoff';
 
 /** Minimum time between automatic syncs. */
 export const SYNC_MIN_GAP_MS = 24 * 3600 * 1000;
@@ -63,10 +65,45 @@ async function retry<T>(fn: () => Promise<T>, tok: { cancelled: boolean }): Prom
   let err: unknown;
   for (let i = 0; i < 4; i++) {
     if (tok.cancelled) throw new Error('cancelled');
-    try { return await fn(); } catch (e) { err = e; await waitFor(() => isWifi(), tok); await pause(800 * (i + 1)); }
+    try { return await fn(); } catch (e) {
+      err = e;
+      await waitFor(() => isWifi(), tok);
+      // Exponential backoff with jitter; when Shopify throttled us (429 / THROTTLED) its Retry-After is the minimum wait.
+      await pause(backoffMs(i, { baseMs: 1000, capMs: 30000, retryAfterMs: retryAfterOf(e) }));
+    }
   }
   throw err;
 }
+
+/**
+ * Collection membership (product handles per collection) does not depend on the language, so it is fetched ONCE
+ * per sync (not per language), and only for real collections (config.ts OFFLINE_COLLECTIONS); a collection that turns
+ * out to hold almost every product is dropped mid-way.
+ */
+type Members = Map<string, string[]>;
+async function fetchMembers(handles: string[], total: number, tok: { cancelled: boolean }, onStep: (k: number, n: number) => void): Promise<Members> {
+  const out: Members = new Map();
+  const wanted = handles.filter((h) => collectionAllowed(h));
+  const limit = Math.max(50, Math.floor(total * OFFLINE_COLLECTIONS.maxShare));
+  let k = 0;
+  for (const handle of wanted) {
+    const items: string[] = []; let a: string | null = null; let tooBig = false;
+    for (;;) {
+      await waitFor(() => isWifi(), tok);
+      const r = await retry(() => gql<{ collection: { products: { nodes: { handle: string }[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } } | null }>(MEMBERS_Q, { handle, first: 250, after: a }, 'EN', { cache: 'none' }), tok);
+      if (!r.collection) break;
+      for (const m of r.collection.products.nodes) items.push(m.handle);
+      if (total > 0 && items.length > limit && !OFFLINE_COLLECTIONS.allow.length) { tooBig = true; break; }
+      if (!r.collection.products.pageInfo.hasNextPage) break;
+      a = r.collection.products.pageInfo.endCursor;
+    }
+    if (!tooBig && items.length) out.set(handle, items);
+    onStep(++k, wanted.length);
+    await pause(40);
+  }
+  return out;
+}
+let runMembers: Promise<Members> | null = null;
 
 /** One language: delta-aware download. Returns whether anything changed. */
 async function syncLang(lang: L, tok: { cancelled: boolean }, base: number, span: number, force: boolean): Promise<boolean> {
@@ -77,7 +114,7 @@ async function syncLang(lang: L, tok: { cancelled: boolean }, base: number, span
   // Resume an interrupted first download.
   if (!old) {
     const part = await readBytes(DIR_NAME, partName(lang));
-    const p = part ? decode(part) : null;
+    const p = part ? await decodeAsync(part) : null;
     if (p && p.cur) { pages = p.pages; cursor = p.cur; cdn.list = [...p.cdn]; }
   }
   let changed = 0; let i = pages.length;
@@ -112,20 +149,15 @@ async function syncLang(lang: L, tok: { cancelled: boolean }, base: number, span
     if (!r.collections.pageInfo.hasNextPage) break;
     after = r.collections.pageInfo.endCursor;
   }
-  let k = 0;
+  // First language of the run downloads the membership; the second one reuses it.
+  runMembers ??= fetchMembers(heads.map((c) => c.handle), n, tok, (k, total) => set({ progress: base + span * (0.7 + 0.1 * (k / Math.max(1, total))) }));
+  const members = await runMembers;
   for (const c of heads) {
-    const items: number[] = []; let a: string | null = null;
-    for (;;) {
-      await waitFor(() => isWifi(), tok);
-      const r = await retry(() => gql<{ collection: { products: { nodes: { handle: string }[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } } | null }>(MEMBERS_Q, { handle: c.handle, first: 250, after: a }, 'EN', { cache: 'none' }), tok);
-      if (!r.collection) break;
-      for (const m of r.collection.products.nodes) { const ix = byHandle.get(m.handle); if (ix !== undefined) items.push(ix); }
-      if (!r.collection.products.pageInfo.hasNextPage) break;
-      a = r.collection.products.pageInfo.endCursor;
-    }
+    const list = members.get(c.handle);
+    if (!list) continue;
+    const items: number[] = [];
+    for (const h of list) { const ix = byHandle.get(h); if (ix !== undefined) items.push(ix); }
     if (items.length) cols.push([c.handle, c.title, c.img, items]);
-    set({ progress: base + span * (0.7 + 0.1 * (++k / heads.length)) });
-    await pause(40);
   }
   const colsSame = !!old && JSON.stringify(old.snap.cols) === JSON.stringify(cols);
   if (!old || changed > 0 || !colsSame || force) {
@@ -142,7 +174,11 @@ async function syncImages(tok: { cancelled: boolean }, base: number, span: numbe
   const lang: L = (await loadSnapshot('EN')) ? 'EN' : 'AR';
   const L = await loadSnapshot(lang); if (!L) return;
   const seen = new Set<string>(); const todo: { url: string; rel: string; name: string }[] = [];
-  for (const r of L.recs) { const rel = r[10][0]; if (!rel) continue; const name = thumbName(rel); if (seen.has(name)) continue; seen.add(name); todo.push({ url: fullImg(L.snap.cdn, rel), rel, name }); }
+  // Best sellers first (snapshot order) and only the top THUMB_TOP_N; thumbnails of products that fell out are dropped below.
+  for (const r of L.recs) {
+    if (todo.length >= THUMB_TOP_N) break;
+    const rel = r[10][0]; if (!rel) continue; const name = thumbName(rel); if (seen.has(name)) continue; seen.add(name); todo.push({ url: fullImg(L.snap.cdn, rel), rel, name });
+  }
   const missing = todo.filter((t) => !hasThumb(t.name));
   let done = todo.length - missing.length; let capped = false;
   for (let i = 0; i < missing.length && !capped; i += 4) {
@@ -163,11 +199,13 @@ async function syncImages(tok: { cancelled: boolean }, base: number, span: numbe
  * (only when expo-battery is installed) unless `force`. Safe to call repeatedly; a running sync is never duplicated.
  */
 export async function syncCatalog(lang: L, opts: { force?: boolean } = {}) {
+  if (!feature('offlineCatalog')) return; // the offline snapshot is the Saudi store's; off in other countries
   await hydrateSync();
   if (!state.enabled && !opts.force) return;
   if (run) return;
   if (!opts.force && state.lastSync && Date.now() - state.lastSync < SYNC_MIN_GAP_MS && (await loadSnapshot(lang))) return;
   const tok = { cancelled: false }; run = tok;
+  runMembers = null;
   try {
     set({ error: null, status: 'waiting', waitingFor: isWifi() ? null : 'wifi', progress: 0 });
     await waitFor(() => isWifi(), tok);
@@ -185,10 +223,11 @@ export async function syncCatalog(lang: L, opts: { force?: boolean } = {}) {
   } catch (e) {
     const cancelled = e instanceof Error && e.message === 'cancelled';
     set({ status: cancelled ? 'idle' : 'error', error: cancelled ? null : (e instanceof Error ? e.message : 'failed'), waitingFor: null });
-  } finally { if (run === tok) run = null; refreshSize(); }
+  } finally { if (run === tok) { run = null; runMembers = null; } refreshSize(); }
 }
 
 export async function setOfflineEnabled(on: boolean, lang: L) {
+  if (on && !feature('offlineCatalog')) return;
   await hydrateSync();
   saved.enabled = on; await persist();
   if (on) { set({ enabled: true, status: 'idle' }); syncCatalog(lang, { force: true }).catch(() => {}); }
@@ -203,7 +242,7 @@ export async function clearOfflineData() {
 export async function setStorageCapMB(mb: number) { await hydrateSync(); await setCapMB(mb); set({ capMB: mb }); refreshSize(); }
 
 /** Boot hook: refresh in the background when the feature is on (throttled). */
-export function autoSyncCatalog(lang: L) { hydrateSync().then(() => { if (state.enabled) syncCatalog(lang).catch(() => {}); }).catch(() => {}); }
+export function autoSyncCatalog(lang: L) { if (!feature('offlineCatalog')) return; hydrateSync().then(() => { if (state.enabled) syncCatalog(lang).catch(() => {}); }).catch(() => {}); }
 
 /** { status, progress (0..1), sizeBytes, lastSync } plus the controls used by OfflineCatalogCard. */
 export function useCatalogSync() {

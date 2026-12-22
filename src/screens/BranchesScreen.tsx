@@ -1,55 +1,39 @@
+// Branch locator: optical branches + Al Barakat Hearing Care Centers. Filter chips, live open-now badge
+// (Saudi time, split shifts, Friday hours), nearest-first sort, call / directions / WhatsApp / book.
 import React, { useEffect, useMemo, useState } from 'react';
-import { Animated, Easing, FlatList, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Animated, Easing, FlatList, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
 import { TopBar } from '../TopBar';
 import { Chip, Empty, T } from '../ui';
-import { Branch, fmt12, hoursFor, ksaNow } from '../branches';
+import { branchAddr, branchName, cityName } from '../branches';
 import { callBranch, directions, whatsapp } from '../links';
 import { Located, useNearest } from '../useNearest';
 import type { RootParams } from '../types';
-import { alpha, onBrand, useL } from '../account/kit';
+import { alpha, onBrand } from '../account/kit';
+import { fmt12, hoursLabel, openState } from '../central/hours';
+import { useReduceMotion } from '../central/parts';
+import { DAYS, useC } from '../central/strings';
 
-const toMin = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
-const SOON_MIN = 60;
+type Filter = 'all' | 'optical' | 'hearing';
 
-type Status = {
-  open: boolean;
-  /** open, and closing within the hour */
-  closingSoon: boolean;
-  /** today's opening and closing, HH:MM */
-  from: string; to: string;
-  /** HH:MM of the next change: closing time when open, next opening when closed */
-  next: string;
-  /** the next opening is tomorrow */
-  tomorrow: boolean;
-};
-
-// Live status from the branch hours in src/branches.ts, always in Saudi time (UTC+3).
-function statusOf(b: Branch, at: Date): Status {
-  const { day, minutes } = ksaNow(at);
-  const [from, to] = hoursFor(b, day).split('-');
-  const o = toMin(from), c = toMin(to);
-  if (minutes >= o && minutes < c) return { open: true, closingSoon: c - minutes <= SOON_MIN, from, to, next: to, tomorrow: false };
-  if (minutes < o) return { open: false, closingSoon: false, from, to, next: from, tomorrow: false };
-  return { open: false, closingSoon: false, from, to, next: hoursFor(b, (day + 1) % 7).split('-')[0], tomorrow: true };
-}
-
-/** Green dot that breathes while the branch is open. */
+/** Green dot that breathes while the branch is open (static when reduce motion is on). */
 function LiveDot({ color, live }: { color: string; live: boolean }) {
+  const reduce = useReduceMotion();
   const [v] = useState(() => new Animated.Value(0));
+  const animate = live && !reduce;
   useEffect(() => {
-    if (!live) { v.setValue(0); return; }
+    if (!animate) { v.setValue(0); return; }
     const loop = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1600, easing: Easing.out(Easing.quad), useNativeDriver: true }));
     loop.start();
     return () => loop.stop();
-  }, [v, live]);
+  }, [v, animate]);
   return (
     <View style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>
-      {live ? <Animated.View style={{ position: 'absolute', width: 14, height: 14, borderRadius: 7, backgroundColor: color, opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1.5] }) }] }} /> : null}
+      {animate ? <Animated.View style={{ position: 'absolute', width: 14, height: 14, borderRadius: 7, backgroundColor: color, opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1.5] }) }] }} /> : null}
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
     </View>
   );
@@ -60,72 +44,84 @@ function Action({ icon, label, onPress, bg, fg = onBrand, border }: { icon: keyo
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
       style={({ pressed }) => [s.act, { backgroundColor: bg, opacity: pressed ? 0.8 : 1 }, border ? { borderWidth: 1.5, borderColor: border } : null]}>
       <Ionicons name={icon} size={18} color={fg} />
-      <Text style={{ color: fg, fontFamily: font.bold, fontSize: 11 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{label}</Text>
+      <Text style={{ color: fg, fontFamily: font.bold, fontSize: 12 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{label}</Text>
     </Pressable>
   );
 }
 
 const BranchCard = React.memo(function BranchCard({ b, nearest, now }: { b: Located; nearest: boolean; now: number }) {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
-  const { t, row, rtl } = useI18n();
-  const L = useL();
-  const st = statusOf(b, new Date(now));
+  const { row, rtl, lang } = useI18n();
+  const c = useC();
+  const st = openState(b, new Date(now));
   const tone = st.open ? (st.closingSoon ? colors.amber : colors.success) : colors.muted;
-  const nextAt = fmt12(st.next, rtl);
+  const at = (x: string | null) => (x ? fmt12(x, rtl) : '');
   const line = st.open
-    ? (st.closingSoon ? L(`يغلق قريباً · ${nextAt}`, `Closing soon · ${nextAt}`) : L(`${t('openNow')} · يغلق ${nextAt}`, `${t('openNow')} · closes ${nextAt}`))
-    : L(`${t('closed')} · يفتح ${st.tomorrow ? 'غداً ' : ''}${nextAt}`, `${t('closed')} · opens ${st.tomorrow ? 'tomorrow ' : ''}${nextAt}`);
-  const [fo, fc] = b.fri.split('-');
-  const [wo, wc] = b.hours.split('-');
+    ? (st.closingSoon ? c('closingSoon', { t: at(st.closesAt) }) : c('closesAt', { t: at(st.closesAt) }))
+    : st.opensAt == null ? c('closedNow')
+      : st.onBreak ? c('onBreak', { t: at(st.opensAt) })
+        : st.opensInDays === 0 ? c('opensToday', { t: at(st.opensAt) })
+          : st.opensInDays === 1 ? c('opensTomorrow', { t: at(st.opensAt) })
+            : c('opensOn', { d: DAYS[lang][(new Date(now + 3 * 3600 * 1000).getUTCDay() + (st.opensInDays ?? 0)) % 7], t: at(st.opensAt) });
   const km = b.km == null ? null : b.km < 10 ? b.km.toFixed(1) : String(Math.round(b.km));
+  const nm = branchName(b, rtl);
+  const hearing = b.type === 'hearing';
   return (
     <View style={[s.card, shadow, nearest && { borderColor: colors.red }]}>
-      {nearest ? (
-        <View style={[s.nearest, { flexDirection: row, alignSelf: rtl ? 'flex-end' : 'flex-start' }]}>
-          <Ionicons name="navigate" size={11} color={onBrand} />
-          <Text style={{ color: onBrand, fontFamily: font.bold, fontSize: 11 }}>{t('nearest')}</Text>
-        </View>
-      ) : null}
+      <View style={{ flexDirection: row, gap: 6, flexWrap: 'wrap' }}>
+        {nearest ? (
+          <View style={[s.tag, { flexDirection: row, backgroundColor: colors.red }]}>
+            <Ionicons name="navigate" size={11} color={onBrand} />
+            <Text style={{ color: onBrand, fontFamily: font.bold, fontSize: 11 }}>{c('nearest')}</Text>
+          </View>
+        ) : null}
+        {hearing ? (
+          <View style={[s.tag, { flexDirection: row, backgroundColor: alpha(colors.maroon, 0.1) }]}>
+            <Ionicons name="ear-outline" size={11} color={colors.maroon} />
+            <Text style={{ color: colors.maroon, fontFamily: font.bold, fontSize: 11 }}>{c('hearingTag')}</Text>
+          </View>
+        ) : null}
+      </View>
       <View style={{ flexDirection: row, alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
         <View style={{ flex: 1 }}>
-          <T style={{ fontFamily: font.black, fontSize: 17 }}>{b.name}</T>
-          <T style={{ color: colors.muted, fontSize: 13 }}>{b.addr}</T>
+          <T style={{ fontFamily: font.black, fontSize: 16 }} accessibilityRole="header">{nm}</T>
+          <T style={{ color: colors.muted, fontSize: 13 }}>{[cityName(b, rtl), branchAddr(b, rtl)].filter(Boolean).join(' · ')}</T>
         </View>
         {km != null ? (
           <View style={[s.km, nearest && { backgroundColor: colors.red }]}>
-            <Text style={{ fontFamily: font.bold, fontSize: 12, color: nearest ? onBrand : colors.maroon }}>{km} {t('km')}</Text>
+            <Text style={{ fontFamily: font.bold, fontSize: 12, color: nearest ? onBrand : colors.maroon }}>{km} {c('km')}</Text>
           </View>
         ) : null}
       </View>
 
-      <View style={[s.status, { flexDirection: row, backgroundColor: alpha(tone, 0.12) }]} accessibilityLabel={line}>
+      <View style={[s.status, { flexDirection: row, backgroundColor: alpha(tone, 0.12) }]} accessible accessibilityLabel={line}>
         <LiveDot color={tone} live={st.open} />
         <T style={{ flex: 1, fontFamily: font.bold, fontSize: 13, color: st.open && !st.closingSoon ? colors.success : st.open ? colors.maroon : colors.text }}>{line}</T>
       </View>
-      <View style={{ flexDirection: row, alignItems: 'center', gap: 6 }}>
-        <Ionicons name="time-outline" size={14} color={colors.muted} />
+      <View style={{ flexDirection: row, alignItems: 'flex-start', gap: 6 }}>
+        <Ionicons name="time-outline" size={14} color={colors.muted} style={{ marginTop: 3 }} />
         <T style={{ flex: 1, fontSize: 12, color: colors.muted }}>
-          {L(`السبت - الخميس ${fmt12(wo, true)} - ${fmt12(wc, true)} · الجمعة ${fmt12(fo, true)} - ${fmt12(fc, true)}`,
-            `Sat - Thu ${fmt12(wo, false)} - ${fmt12(wc, false)} · Fri ${fmt12(fo, false)} - ${fmt12(fc, false)}`)}
+          {`${c('satThu')} ${hoursLabel(b.hours, rtl, c('closedDay'))}\n${c('friday')} ${hoursLabel(b.fri, rtl, c('closedDay'))}`}
         </T>
       </View>
 
       <View style={{ flexDirection: row, gap: 8, marginTop: 4 }}>
-        <Action icon="call" label={t('call')} bg={colors.red} onPress={() => { callBranch(b).catch(() => {}); }} />
-        <Action icon="navigate" label={t('directions')} bg={colors.maroon} onPress={() => { directions(b).catch(() => {}); }} />
-        <Action icon="logo-whatsapp" label={t('whatsapp')} bg={colors.success}
-          onPress={() => { whatsapp(L(`مرحباً، لدي استفسار عن فرع ${b.name}`, `Hello, I have a question about the ${b.name} branch`)).catch(() => {}); }} />
-        <Action icon="calendar" label={t('bookShort')} bg={colors.card} fg={colors.red} border={colors.red} onPress={() => nav.navigate('Booking', { branch: b.name })} />
+        {/* Directions leads (filled); the other three are outlined so the main action is obvious. */}
+        <Action icon="navigate" label={c('directions')} bg={colors.red} onPress={() => { directions(b).catch(() => {}); }} />
+        <Action icon="call" label={c('call')} bg={colors.card} fg={colors.red} border={colors.red} onPress={() => { callBranch(b).catch(() => {}); }} />
+        <Action icon="logo-whatsapp" label={c('whatsapp')} bg={colors.card} fg={colors.success} border={colors.success} onPress={() => { whatsapp(c('waBranch', { b: `${nm} (${b.code})` })).catch(() => {}); }} />
+        <Action icon="calendar" label={c('book')} bg={colors.card} fg={colors.red} border={colors.red} onPress={() => nav.navigate('Booking', { branch: b.code })} />
       </View>
     </View>
   );
 });
 
 export default function BranchesScreen() {
-  const { t, row, align } = useI18n();
-  const L = useL();
-  const { list, status } = useNearest();
+  const { row, align, rtl } = useI18n();
+  const c = useC();
+  const { list, status } = useNearest('all');
   const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
   const [openOnly, setOpenOnly] = useState(false);
   // re-evaluate open / closed every 30 seconds while the screen is mounted
   const [now, setNow] = useState(() => Date.now());
@@ -134,52 +130,64 @@ export default function BranchesScreen() {
     return () => clearInterval(id);
   }, []);
 
+  const byType = useMemo(() => (filter === 'all' ? list : list.filter((b) => b.type === filter)), [list, filter]);
   const shown = useMemo(() => {
     const k = q.trim().toLowerCase();
     const at = new Date(now);
-    return list.filter((b) => (!k || (b.name + ' ' + b.addr).toLowerCase().includes(k)) && (!openOnly || statusOf(b, at).open));
-  }, [list, q, openOnly, now]);
-  const openCount = useMemo(() => { const at = new Date(now); return list.filter((b) => statusOf(b, at).open).length; }, [list, now]);
-  const nearestName = status === 'ok' ? list[0]?.name : undefined;
+    return byType.filter((b) => (!k || [b.name, b.nameAr, b.city, b.cityAr, b.addr, b.addrAr, b.code].join(' ').toLowerCase().includes(k)) && (!openOnly || openState(b, at).open));
+  }, [byType, q, openOnly, now]);
+  const openCount = useMemo(() => { const at = new Date(now); return byType.filter((b) => openState(b, at).open).length; }, [byType, now]);
+  const counts = useMemo(() => ({ all: list.length, optical: list.filter((b) => b.type === 'optical').length, hearing: list.filter((b) => b.type === 'hearing').length }), [list]);
+  const nearestCode = status === 'ok' ? byType[0]?.code : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar>
         <View style={[s.search, { flexDirection: row }]}>
           <Ionicons name="search" size={20} color={colors.muted} />
-          <TextInput value={q} onChangeText={setQ} placeholder={t('allBranches')} placeholderTextColor={colors.muted} returnKeyType="search"
-            accessibilityLabel={t('allBranches')} style={{ flex: 1, fontFamily: font.regular, fontSize: 15, textAlign: align, color: colors.text }} />
-          {q ? <Pressable onPress={() => setQ('')} hitSlop={10} accessibilityRole="button" accessibilityLabel={L('مسح', 'Clear')}><Ionicons name="close-circle" size={18} color={colors.muted} /></Pressable> : null}
+          <TextInput value={q} onChangeText={setQ} placeholder={c('search')} placeholderTextColor={alpha(colors.text, 0.65)} returnKeyType="search"
+            accessibilityLabel={c('search')} style={[{ flex: 1, height: 48, paddingVertical: 0, fontFamily: font.regular, fontSize: 15, textAlign: align, textAlignVertical: 'center', color: colors.text, writingDirection: rtl ? 'rtl' : 'ltr' }, noOutline]} />
+          {q ? <Pressable onPress={() => setQ('')} accessibilityRole="button" accessibilityLabel={c('clear')} style={s.clear}><Ionicons name="close-circle" size={20} color={colors.muted} /></Pressable> : null}
         </View>
-        {status === 'loading' ? <Text style={[s.hint, { textAlign: align }]}>{t('locating')}</Text> : null}
-        {status === 'ok' ? <Text style={[s.hint, { textAlign: align }]}>{L('مرتبة من الأقرب إليك', 'Sorted nearest first')}</Text> : null}
+        {status === 'loading' ? <Text style={[s.hint, { textAlign: align }]}>{c('locating')}</Text> : null}
+        {status === 'ok' ? <Text style={[s.hint, { textAlign: align }]}>{c('sortedNearest')}</Text> : null}
         {status === 'denied' ? (
-          <Pressable onPress={() => { Linking.openSettings().catch(() => {}); }} accessibilityRole="button">
-            <Text style={[s.hint, { textAlign: align, textDecorationLine: 'underline' }]}>{L('فعّل الموقع من الإعدادات لعرض أقرب فرع والمسافة', 'Turn on location in Settings to see your nearest branch and distances')}</Text>
+          <Pressable accessibilityLabel={c('locOff')} onPress={() => { Linking.openSettings().catch(() => {}); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={[s.hint, { textAlign: align, textDecorationLine: 'underline', marginTop: 0 }]}>{c('locOff')}</Text>
           </Pressable>
         ) : null}
       </TopBar>
       <FlatList
-        data={shown} keyExtractor={(b) => b.name} extraData={now}
-        renderItem={({ item }) => <BranchCard b={item} now={now} nearest={item.name === nearestName} />}
+        data={shown} keyExtractor={(b) => b.code} extraData={now}
+        renderItem={({ item }) => <BranchCard b={item} now={now} nearest={item.code === nearestCode} />}
         ListHeaderComponent={(
-          <View style={{ flexDirection: row, gap: 8, alignItems: 'center' }}>
-            <Chip label={`${t('all')} (${list.length})`} active={!openOnly} onPress={() => setOpenOnly(false)} />
-            <Chip label={`${t('openNow')} (${openCount})`} active={openOnly} onPress={() => setOpenOnly(true)} />
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: row, gap: 8, flexWrap: 'wrap' }}>
+              <Chip label={`${c('fAll')} (${counts.all})`} active={filter === 'all'} onPress={() => setFilter('all')} />
+              <Chip label={`${c('fOptical')} (${counts.optical})`} icon="glasses-outline" active={filter === 'optical'} onPress={() => setFilter('optical')} />
+              <Chip label={`${c('fHearing')} (${counts.hearing})`} icon="ear-outline" active={filter === 'hearing'} onPress={() => setFilter('hearing')} />
+            </View>
+            <View style={{ flexDirection: row }}>
+              <Chip label={c('openCount', { n: openCount })} icon="time-outline" active={openOnly} onPress={() => setOpenOnly((x) => !x)} />
+            </View>
           </View>
         )}
-        ListEmptyComponent={<Empty icon="location-outline" text={t('noResults')} />}
-        contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }} keyboardShouldPersistTaps="handled" initialNumToRender={6} windowSize={7}
+        ListEmptyComponent={<Empty icon="location-outline" text={c('noBranches')} />}
+        contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }} keyboardShouldPersistTaps="handled" initialNumToRender={6} windowSize={7}
       />
     </View>
   );
 }
 
+// Web: no browser focus ring inside the pill.
+const noOutline = (Platform.OS === 'web' ? { outlineStyle: 'none', outlineWidth: 0 } : {}) as object;
+
 const s = StyleSheet.create({
   search: { marginTop: 14, backgroundColor: colors.card, borderRadius: radius.pill, height: 48, alignItems: 'center', paddingHorizontal: 18, gap: 10 },
-  hint: { color: colors.beige, fontFamily: font.regular, fontSize: 12, marginTop: 8 },
+  clear: { width: 44, height: 44, marginHorizontal: -12, alignItems: 'center', justifyContent: 'center' },
+  hint: { color: colors.card, fontFamily: font.regular, fontSize: 12, marginTop: 8 },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, gap: 8, borderWidth: 1.5, borderColor: colors.card },
-  nearest: { backgroundColor: colors.red, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3, alignItems: 'center', gap: 4 },
+  tag: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3, alignItems: 'center', gap: 4 },
   km: { backgroundColor: colors.beige, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5 },
   status: { alignItems: 'center', gap: 8, borderRadius: radius.sm, paddingVertical: 7, paddingHorizontal: 10 },
   act: { flex: 1, height: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 4 },

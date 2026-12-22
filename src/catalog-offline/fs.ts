@@ -3,11 +3,13 @@ type FS = typeof import('expo-file-system');
 type AS = typeof import('@react-native-async-storage/async-storage').default;
 let fsMod: FS | null | undefined;
 export const fsys = (): FS | null => {
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- optional native module
   if (fsMod === undefined) { try { fsMod = require('expo-file-system') as FS; } catch { fsMod = null; } }
   return fsMod;
 };
 let asMod: AS | null | undefined;
 export const storage = (): AS | null => {
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- optional native module
   if (asMod === undefined) { try { asMod = (require('@react-native-async-storage/async-storage') as { default: AS }).default; } catch { asMod = null; } }
   return asMod;
 };

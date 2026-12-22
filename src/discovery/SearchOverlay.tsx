@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
@@ -9,7 +9,8 @@ import { Chip, Price, T } from '../ui';
 import { BRANDS } from '../siteData';
 import { CATEGORIES } from '../catalog';
 import { sized } from '../shopify';
-import { Suggest, predictiveSearch } from './api';
+import { visible as visibleOnly } from '../catalog/visibility';
+import { Suggest, isInternalCollection, predictiveSearchBoth } from './api';
 import { addRecentSearch, clearRecentSearches, removeRecentSearch, useDiscoveryStore } from './storage';
 import { Enter, PressableScale, Shimmer, haptic } from './motion';
 import { useDir } from './dir';
@@ -36,7 +37,7 @@ function Row({ icon, label, onPress, trailing, onTrailing, trailingLabel }: {
       <Ionicons name={icon} size={18} color={colors.muted} />
       <T numberOfLines={1} style={{ flex: 1, fontSize: 15 }}>{label}</T>
       {trailing && (
-        <Pressable onPress={onTrailing ?? onPress} hitSlop={12} accessibilityRole="button" accessibilityLabel={trailingLabel}>
+        <Pressable onPress={onTrailing ?? onPress} accessibilityRole="button" accessibilityLabel={trailingLabel} style={s.hit}>
           <Ionicons name={trailing} size={18} color={colors.muted} />
         </Pressable>
       )}
@@ -50,7 +51,7 @@ const Label = ({ children, action, onAction }: { children: string; action?: stri
     <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginTop: 22, marginBottom: 8 }}>
       <T style={{ fontFamily: font.black, fontSize: 15 }} accessibilityRole="header">{children}</T>
       {action && onAction && (
-        <Pressable onPress={onAction} hitSlop={10} accessibilityRole="button"><Text style={{ fontFamily: font.bold, color: colors.red, fontSize: 13 }}>{action}</Text></Pressable>
+        <Pressable accessibilityLabel={action} onPress={onAction} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}><Text style={{ fontFamily: font.bold, color: colors.red, fontSize: 13 }}>{action}</Text></Pressable>
       )}
     </View>
   );
@@ -80,14 +81,14 @@ export function SearchOverlay({ visible, initial = '', onClose, onSubmit, onProd
     if (!visible || q.length < 2) return;
     const ctl = new AbortController();
     const id = setTimeout(() => {
-      predictiveSearch(q, lang === 'ar' ? 'AR' : 'EN', ctl.signal)
+      predictiveSearchBoth(q, lang === 'ar' ? 'AR' : 'EN', ctl.signal)
         .then((r) => { if (!ctl.signal.aborted) setGot({ key, data: r }); })
         .catch(() => { if (!ctl.signal.aborted) setGot({ key, data: { queries: [], collections: [], products: [] } }); });
     }, 220);
     return () => { clearTimeout(id); ctl.abort(); };
   }, [q, lang, visible, key]);
   // The previous answer stays on screen while the next one loads, so the list does not flash between letters.
-  const res = q.length >= 2 ? got?.data ?? null : null;
+  const res = q.length >= 2 && got ? { ...got.data, products: visibleOnly(got.data.products), collections: got.data.collections.filter((c) => !isInternalCollection(c)) } : null;
   const busy = q.length >= 2 && got?.key !== key;
 
   const submit = (s: string) => {
@@ -107,17 +108,22 @@ export function SearchOverlay({ visible, initial = '', onClose, onSubmit, onProd
             <Ionicons name={back} size={22} color={colors.card} />
           </Pressable>
           <View style={[s.field, { flexDirection: row }]}>
-            <Ionicons name="search" size={19} color={colors.muted} />
-            <TextInput ref={input} value={text} onChangeText={setText} onSubmitEditing={() => submit(text)} returnKeyType="search"
+            <Ionicons name="search" size={19} color={colors.muted} style={{ marginHorizontal: 8 }} />
+            <TextInput testID="search-input" ref={input} value={text} onChangeText={setText} onSubmitEditing={() => submit(text)} returnKeyType="search"
               placeholder={t('searchPh')} placeholderTextColor={colors.muted} autoCorrect={false} autoCapitalize="none"
               accessibilityLabel={d('search')} selectionColor={colors.red}
-              style={{ flex: 1, fontFamily: font.regular, fontSize: 15, textAlign: align, writingDirection: rtl ? 'rtl' : 'ltr', color: colors.text, paddingVertical: 0 }} />
+              style={[{ flex: 1, fontFamily: font.regular, fontSize: 15, textAlign: align, writingDirection: rtl ? 'rtl' : 'ltr', color: colors.text, paddingVertical: 0 }, noOutline]} />
             {text.length > 0 && (
-              <Pressable onPress={() => { setText(''); input.current?.focus(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={d('clear')}>
+              <Pressable onPress={() => { setText(''); input.current?.focus(); }} accessibilityRole="button" accessibilityLabel={d('clear')} style={s.hit}>
                 <Ionicons name="close-circle" size={20} color={colors.muted} />
               </Pressable>
             )}
           </View>
+          {/* Always-visible submit: the keyboard's search key is not obvious to everyone. */}
+          <Pressable testID="search-submit" onPress={() => submit(text)} accessibilityRole="button" accessibilityLabel={d('searchGo')}
+            style={[s.go, { opacity: q ? 1 : 0.55 }]} disabled={!q}>
+            <Text style={{ fontFamily: font.bold, fontSize: 14, color: colors.onBrand }}>{d('searchGo')}</Text>
+          </Pressable>
         </View>
 
         <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
@@ -147,7 +153,7 @@ export function SearchOverlay({ visible, initial = '', onClose, onSubmit, onProd
             </>
           ) : (
             <>
-              <PressableScale to={0.98} onPress={() => submit(q)} accessibilityRole="button" style={[s.all, { flexDirection: row }]}>
+              <PressableScale accessibilityLabel={d('seeAll', { q })} to={0.98} onPress={() => submit(q)} accessibilityRole="button" style={[s.all, { flexDirection: row }]}>
                 <Ionicons name="search" size={18} color={colors.red} />
                 <T numberOfLines={1} style={{ flex: 1, fontFamily: font.bold, color: colors.red, fontSize: 14.5 }}>{d('seeAll', { q })}</T>
                 <Ionicons name={rtl ? 'arrow-back' : 'arrow-forward'} size={18} color={colors.red} />
@@ -230,10 +236,15 @@ export function SearchField({ value, onPress, onClear }: { value?: string; onPre
   );
 }
 
+// Web: the browser focus ring is drawn inside the pill and overlaps the typed text; the pill itself shows focus.
+const noOutline = (Platform.OS === 'web' ? { outlineStyle: 'none', outlineWidth: 0, boxShadow: 'none' } : {}) as object;
+
 const s = StyleSheet.create({
   head: { backgroundColor: colors.maroon, paddingHorizontal: 14, paddingBottom: 14, alignItems: 'center', gap: 8, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
-  back: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
-  field: { flex: 1, height: 46, borderRadius: radius.pill, backgroundColor: colors.card, alignItems: 'center', paddingHorizontal: 16, gap: 10 },
+  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  go: { height: 44, minWidth: 56, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
+  hit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  field: { flex: 1, height: 46, borderRadius: radius.pill, backgroundColor: colors.card, alignItems: 'center', paddingHorizontal: 6, gap: 6 },
   all: { alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 16, paddingHorizontal: 16, height: 48, borderRadius: radius.md, backgroundColor: alpha(colors.red, 0.07) },
   prod: { alignItems: 'center', gap: 12, marginHorizontal: 16, marginBottom: 10, padding: 8, borderRadius: radius.md, backgroundColor: colors.card },
   thumb: { width: 60, height: 60, borderRadius: radius.sm, backgroundColor: colors.card, overflow: 'hidden' },

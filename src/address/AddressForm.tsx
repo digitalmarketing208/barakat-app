@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, TextInput, TextInputProps, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { Button, T } from '../ui';
@@ -9,6 +9,7 @@ import {
   normalizeShortAddress, validateAddress,
 } from './types';
 import { useCurrentLocation } from './useCurrentLocation';
+import { activeCountry } from '../config';
 import { FIND_SHORT_ADDRESS_URL, NationalAddressException, isNationalAddressEnabled, lookupBest } from './nationalAddress';
 
 const S = {
@@ -21,7 +22,7 @@ const S = {
     buildingNo: 'رقم المبنى (4 أرقام)', additionalNo: 'الرقم الإضافي (4 أرقام)', postalCode: 'الرمز البريدي (5 أرقام)',
     shortAddress: 'العنوان المختصر (مثال RRRD2929)', notes: 'ملاحظات للتوصيل (اختياري)',
     required: 'هذا الحقل مطلوب', invalid: 'قيمة غير صحيحة',
-    e_mobile: 'أدخل رقم جوال سعودي مثل 05xxxxxxxx', e_buildingNo: 'رقم المبنى 4 أرقام', e_additionalNo: 'الرقم الإضافي 4 أرقام',
+    e_mobile: 'أدخل رقم جوال مثل 05xxxxxxxx', e_buildingNo: 'رقم المبنى 4 أرقام', e_additionalNo: 'الرقم الإضافي 4 أرقام',
     e_postalCode: 'الرمز البريدي 5 أرقام', e_shortAddress: 'العنوان المختصر 4 أحرف إنجليزية و4 أرقام',
     lookup: 'تعبئة من العنوان الوطني', looking: 'جاري البحث', found: 'تمت التعبئة من العنوان الوطني',
     notFound: 'لم نجد هذا العنوان', lookFail: 'تعذر الاتصال بالعنوان الوطني', limit: 'تم تجاوز حد الطلبات حاول بعد دقيقة',
@@ -36,7 +37,7 @@ const S = {
     buildingNo: 'Building no. (4 digits)', additionalNo: 'Additional no. (4 digits)', postalCode: 'Postal code (5 digits)',
     shortAddress: 'Short address (e.g. RRRD2929)', notes: 'Delivery notes (optional)',
     required: 'This field is required', invalid: 'Invalid value',
-    e_mobile: 'Enter a Saudi mobile like 05xxxxxxxx', e_buildingNo: 'Building no. is 4 digits', e_additionalNo: 'Additional no. is 4 digits',
+    e_mobile: 'Enter a mobile like 05xxxxxxxx', e_buildingNo: 'Building no. is 4 digits', e_additionalNo: 'Additional no. is 4 digits',
     e_postalCode: 'Postal code is 5 digits', e_shortAddress: 'Short address is 4 letters + 4 digits',
     lookup: 'Fill from National Address', looking: 'Looking up', found: 'Filled from National Address',
     notFound: 'Address not found', lookFail: 'National Address service unavailable', limit: 'Request limit reached, retry in a minute',
@@ -87,7 +88,7 @@ function PinConfirm({ lat, lng, accuracy, onMove, onClear, s, rtl }: {
           <T style={{ fontFamily: font.bold }}>{s.confirm}</T>
           <T style={{ fontSize: 13, color: colors.muted }}>{lat.toFixed(6)}, {lng.toFixed(6)}{accuracy != null ? `  ·  ${s.accuracy} ~${Math.round(accuracy)} ${s.meters}` : ''}</T>
         </View>
-        <Pressable onPress={onClear} accessibilityRole="button" accessibilityLabel={s.clearPin} hitSlop={10}>
+        <Pressable onPress={onClear} accessibilityRole="button" accessibilityLabel={s.clearPin} style={st.clear}>
           <Ionicons name="close-circle" size={22} color={colors.muted} />
         </Pressable>
       </View>
@@ -100,7 +101,7 @@ function PinConfirm({ lat, lng, accuracy, onMove, onClear, s, rtl }: {
         </View>
         {btn("chevron-down", -1, 0)}
       </View>
-      <Pressable onPress={() => { Linking.openURL(googleMapsLink(lat, lng)).catch(() => {}); }} accessibilityRole="link">
+      <Pressable accessibilityLabel={s.openMap} onPress={() => { Linking.openURL(googleMapsLink(lat, lng)).catch(() => {}); }} accessibilityRole="link" style={st.link}>
         <T style={{ color: colors.red, fontFamily: font.bold, textDecorationLine: 'underline' }}>{s.openMap}</T>
       </Pressable>
     </View>
@@ -121,7 +122,7 @@ export function AddressForm({ initial, onSubmit, submitLabel, submitting }: Prop
 
   const set = useCallback(<K extends keyof SaudiAddress>(k: K, v: SaudiAddress[K]) => setA((p) => ({ ...p, [k]: v })), []);
   const blur = (k: FieldKey) => setTouched((p) => ({ ...p, [k]: true }));
-  const errors: AddressErrors = validateAddress(a);
+  const errors: AddressErrors = validateAddress(a, activeCountry());
   const errText = (k: FieldKey) => {
     if (!touched[k] || !errors[k]) return undefined;
     if (errors[k] === 'required') return s.required;
@@ -173,7 +174,7 @@ export function AddressForm({ initial, onSubmit, submitLabel, submitting }: Prop
     setTouched({ fullName: true, mobile: true, city: true, district: true, street: true, buildingNo: true, additionalNo: true, postalCode: true, shortAddress: true });
     if (Object.keys(errors).length) return;
     onSubmit({
-      ...a, fullName: a.fullName.trim(), mobile: normalizeMobile(a.mobile), city: a.city.trim(), district: a.district.trim(),
+      ...a, fullName: a.fullName.trim(), mobile: normalizeMobile(a.mobile, activeCountry()), city: a.city.trim(), district: a.district.trim(),
       street: a.street.trim(), buildingNo: asciiDigits(a.buildingNo), additionalNo: asciiDigits(a.additionalNo),
       postalCode: asciiDigits(a.postalCode), shortAddress: normalizeShortAddress(a.shortAddress), notes: a.notes.trim(),
     });
@@ -201,7 +202,7 @@ export function AddressForm({ initial, onSubmit, submitLabel, submitting }: Prop
         <Button title={looking ? s.looking : s.lookup} icon="search" variant="ghost" loading={looking} disabled={!canLookup}
           onPress={() => runLookup(a)} style={{ marginBottom: 12 }} />
       ) : (
-        <Pressable onPress={() => { Linking.openURL(FIND_SHORT_ADDRESS_URL).catch(() => {}); }} accessibilityRole="link" style={{ marginBottom: 12 }}>
+        <Pressable accessibilityLabel={s.findShort} onPress={() => { Linking.openURL(FIND_SHORT_ADDRESS_URL).catch(() => {}); }} accessibilityRole="link" style={[st.link, { marginBottom: 12 }]}>
           <T style={{ color: colors.red, fontFamily: font.bold, textDecorationLine: 'underline' }}>{s.findShort}</T>
         </Pressable>
       )}
@@ -238,6 +239,8 @@ const st = StyleSheet.create({
     backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.sm,
     paddingHorizontal: 14, paddingVertical: 11, fontSize: 16, fontFamily: font.regular, color: colors.text,
   },
+  clear: { width: 44, height: 44, margin: -10, alignItems: 'center', justifyContent: 'center' },
+  link: { minHeight: 44, justifyContent: 'center' },
   pinCard: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, padding: 12, marginBottom: 10 },
-  nudge: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  nudge: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
 });

@@ -47,22 +47,32 @@ function utf8Decode(b: Uint8Array): string {
   return s;
 }
 
-let keyPromise: Promise<InstanceType<CryptoMod['AESEncryptionKey']> | null> | null = null;
-function getKey(C: CryptoMod, create: boolean) {
-  if (!keyPromise) {
-    keyPromise = (async () => {
-      const stored = await SecureStore.getItemAsync(KEY_ID, secureOpts);
-      if (stored) return C.AESEncryptionKey.import(stored, 'base64');
-      if (!create) return null;
-      const k = await C.AESEncryptionKey.generate();
-      await SecureStore.setItemAsync(KEY_ID, await k.encoded('base64'), secureOpts);
-      return k;
-    })().catch(() => null);
-    // A failed or empty lookup is retried next time.
-    keyPromise.then((k) => { if (!k) keyPromise = null; });
-  }
-  return keyPromise;
+type VaultKey = InstanceType<CryptoMod['AESEncryptionKey']>;
+// One shared key lookup at a time. A lookup that may create the key ("create" job) answers every caller; a read-only
+// lookup in flight never makes a concurrent create caller get null: that caller chains a create job after it.
+let keyJob: Promise<VaultKey | null> | null = null;
+let keyJobCreates = false;
+function getKey(C: CryptoMod, create: boolean): Promise<VaultKey | null> {
+  if (keyJob && (keyJobCreates || !create)) return keyJob;
+  const prev = keyJob;
+  const job: Promise<VaultKey | null> = (async () => {
+    if (prev) { const k = await prev.catch(() => null); if (k) return k; }
+    const stored = await SecureStore.getItemAsync(KEY_ID, secureOpts);
+    if (stored) return C.AESEncryptionKey.import(stored, 'base64');
+    if (!create) return null;
+    const k = await C.AESEncryptionKey.generate();
+    await SecureStore.setItemAsync(KEY_ID, await k.encoded('base64'), secureOpts);
+    return k;
+  })().catch(() => null);
+  keyJob = job;
+  keyJobCreates = create;
+  // A failed or empty lookup is retried next time (unless a newer job already replaced this one).
+  void job.then((k) => { if (!k && keyJob === job) { keyJob = null; keyJobCreates = false; } });
+  return job;
 }
+
+/** Test hook: forget the cached key job. */
+export function __resetVaultKeyForTests() { keyJob = null; keyJobCreates = false; }
 
 const safeName = (name: string) => name.replace(/[^A-Za-z0-9._-]/g, '_');
 const chunkKey = (name: string, i: number | 'n') => `bo.v.${safeName(name)}.${i}`;
@@ -128,4 +138,38 @@ export async function vaultGet<T>(name: string): Promise<T | null> {
 export async function vaultRemove(name: string): Promise<void> {
   await AsyncStorage.removeItem(PREFIX + name).catch(() => {});
   await chunksClear(name).catch(() => {});
+}
+
+/**
+ * Account deletion: removes the named entries (incl. their secure-store chunks), every encrypted AsyncStorage entry, and
+ * the device key itself, so any sealed copy left anywhere (e.g. prescription files) can never be opened again.
+ */
+export async function vaultWipe(names: string[] = []): Promise<void> {
+  for (const n of names) await vaultRemove(n);
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX));
+    if (keys.length) await AsyncStorage.multiRemove(keys);
+  } catch { /* best effort */ }
+  await SecureStore.deleteItemAsync(KEY_ID, secureOpts).catch(() => {});
+  keyJob = null; keyJobCreates = false;
+}
+
+/** Encrypts raw bytes with the device-only vault key (e.g. prescription photos). Null when encryption is unavailable. */
+export async function vaultSealBytes(bytes: Uint8Array): Promise<Uint8Array | null> {
+  try {
+    const C = crypto();
+    const key = C ? await getKey(C, true) : null;
+    if (!C || !key) return null;
+    return await (await C.aesEncryptAsync(bytes, key)).combined('bytes');
+  } catch { return null; }
+}
+
+/** Opens bytes sealed by vaultSealBytes. Null when the key is gone (e.g. data restored onto another phone). */
+export async function vaultOpenBytes(sealed: Uint8Array): Promise<Uint8Array | null> {
+  try {
+    const C = crypto();
+    const key = C ? await getKey(C, false) : null;
+    if (!C || !key) return null;
+    return await C.aesDecryptAsync(C.AESSealedData.fromCombined(sealed), key);
+  } catch { return null; }
 }
