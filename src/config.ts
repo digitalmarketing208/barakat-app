@@ -13,6 +13,9 @@ export const showPaidPlans = plansVisible(Platform.OS, process.env.EXPO_PUBLIC_I
 /** Insurance guide screen + home banner: on by default, EXPO_PUBLIC_INSURANCE_GUIDE=0 hides it (Saudi only: feature('insurance')). */
 export const showInsuranceGuide = process.env.EXPO_PUBLIC_INSURANCE_GUIDE !== '0';
 
+/** Native insurance coverage check (posts to the website's Apps Script, branch emails unchanged): ON unless EXPO_PUBLIC_INSURANCE_CHECK=0. */
+export const showInsuranceCheck = process.env.EXPO_PUBLIC_INSURANCE_CHECK !== '0';
+
 /** Spin wheel: OFF (owner rule) until EXPO_PUBLIC_SPIN=1 is set in the EAS environment. */
 export const showSpin = process.env.EXPO_PUBLIC_SPIN === '1';
 

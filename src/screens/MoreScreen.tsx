@@ -14,7 +14,7 @@ import { useI18n } from '../i18n';
 import { TopBar } from '../TopBar';
 import { T } from '../ui';
 import { whatsapp } from '../links';
-import { CONTACT, SITE, feature, multiCountry, showAdman, showInsuranceGuide, showPaidPlans } from '../config';
+import { CONTACT, SITE, feature, multiCountry, showAdman, showInsuranceCheck, showInsuranceGuide, showPaidPlans } from '../config';
 import { hasBranches } from '../branches';
 import { activeCountry, countryFlag, countryName } from '../country';
 import { askCountry } from '../country/CountryPicker';
@@ -133,7 +133,7 @@ export default function MoreScreen() {
           <Section title={L('الفروع والحجز', 'Branches and booking')}>
           {hasBranches() ? <Row icon="calendar-outline" title={t('bookExam')} sub={t('bookExamSub')} onPress={() => nav.navigate('Booking')} /> : null}
           {hasBranches() ? <Row icon="location-outline" title={L('فروعنا', 'Our branches')} onPress={() => nav.navigate('Tabs', { screen: 'Branches' })} /> : null}
-          {feature('insurance') ? <Row icon="shield-checkmark-outline" title={L('التحقق من التأمين', 'Insurance check')} sub={L('اعرف تغطية تأمينك للنظارات', 'Check your eyewear insurance cover')} onPress={() => nav.navigate('Insurance')} /> : null}
+          {feature('insurance') && showInsuranceCheck ? <Row icon="shield-checkmark-outline" title={L('التحقق من التأمين', 'Insurance check')} sub={L('اعرف تغطية تأمينك للنظارات', 'Check your eyewear insurance cover')} onPress={() => nav.navigate('Insurance')} /> : null}
           {showInsuranceGuide && feature('insurance') ? <Row icon="book-outline" title={L('دليل استخدام التأمين', 'Using your insurance')} sub={L('خطوات الاستفادة من تأمينك', 'Steps to use your insurance')} onPress={() => nav.navigate('InsuranceGuide')} /> : null}
           <Row icon="resize-outline" title={L('مقاس الإطار', 'Frame size finder')} sub={L('ابحث بأرقام نظارتك الحالية', 'Search by your current frame numbers')} onPress={() => nav.navigate('SizeFinder')} />
           {showAdman && <Row icon="ribbon-outline" title={L('البركات أضمن', 'Barakat Adman')} sub={L('خصومات تصل إلى 75%', 'Discounts up to 75%')} onPress={() => nav.navigate('Adman')} />}

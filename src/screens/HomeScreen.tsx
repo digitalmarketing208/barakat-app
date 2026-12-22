@@ -20,7 +20,7 @@ import {
 import { GAMER_COLLECTION, Go } from '../siteData';
 import { useProducts } from '../useProducts';
 import { useNearest } from '../useNearest';
-import { CONTACT, feature, showInsuranceGuide, showSpin } from '../config';
+import { CONTACT, feature, showInsuranceCheck, showInsuranceGuide, showSpin } from '../config';
 import type { Product } from '../shopify';
 import type { RootParams } from '../types';
 import { MyLensesCard } from '../features/contactLens/MyLensesCard';
@@ -219,8 +219,8 @@ export default function HomeScreen() {
             </React.Fragment>
           ))}
 
-          {showInsuranceGuide && feature('insurance') ? (
-            <Pressable onPress={() => nav.navigate('InsuranceGuide')} accessibilityRole="button" accessibilityLabel={L('تحقق من تغطية تأمينك', 'Check your insurance coverage')}
+          {(showInsuranceCheck || showInsuranceGuide) && feature('insurance') ? (
+            <Pressable onPress={() => (showInsuranceCheck ? nav.navigate('Insurance') : nav.navigate('InsuranceGuide'))} accessibilityRole="button" accessibilityLabel={L('تحقق من تغطية تأمينك', 'Check your insurance coverage')}
               style={{ marginHorizontal: GUTTER, marginTop: 20, padding: 16, minHeight: 64, borderRadius: radius.lg, backgroundColor: colors.black, flexDirection: row, alignItems: 'center', gap: 12 }}>
               <Ionicons name="shield-checkmark" size={28} color={colors.gold} />
               <View style={{ flex: 1 }}>

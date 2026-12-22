@@ -14,7 +14,7 @@ import { Button, T } from './ui';
 import { Product, fetchProduct, fetchProducts } from './shopify';
 import { whatsapp } from './links';
 import { sText, useS } from './product/strings';
-import { CONTACT, SITE, activeStore } from './config';
+import { CONTACT, SITE, activeStore, feature, showInsuranceCheck } from './config';
 import { currencyLabel } from './country/money';
 
 export type Lens = { handle: string; /** unused: the price is always read from Shopify */ price: number; ar: string; en: string; descAr: string; descEn: string };
@@ -206,6 +206,13 @@ function LensPickerImpl({ addons, value, onChange, productHandle, error, errorTi
           </Pressable>
         </View>
       )}
+
+      {feature('insurance') && showInsuranceCheck ? (
+        <Pressable accessibilityRole="link" onPress={() => nav.navigate('Insurance')} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
+          accessibilityLabel={ar ? 'تدفع بالتأمين؟ تحقق من تغطيتك' : 'Paying with insurance? Check your cover'}>
+          <Text style={{ fontFamily: font.bold, fontSize: 14, color: colors.black, textDecorationLine: 'underline' }}>{ar ? 'تدفع بالتأمين؟ تحقق من تغطيتك' : 'Paying with insurance? Check your cover'}</Text>
+        </Pressable>
+      ) : null}
 
       {/* Step 2: prescription yes / no, after the lens. */}
       {!!value.lens && (<>

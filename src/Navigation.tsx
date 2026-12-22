@@ -43,7 +43,7 @@ import { linking } from './linking';
 import { useStore } from './store';
 import { registerPush, retryPendingUnregister, useNotificationTaps } from './push';
 import { readToken } from './rewards/session';
-import { feature, showSpin } from './config';
+import { feature, showInsuranceCheck, showSpin } from './config';
 import { hasBranches } from './branches';
 import { UnavailableScreen } from './country/Unavailable';
 
@@ -185,7 +185,7 @@ export default function Navigation() {
         <Stack.Screen name="Spin" component={showSpin && feature('rewards') ? SpinRoute : UnavailableScreen} />
         <Stack.Screen name="Support" component={SupportScreen} />
         <Stack.Screen name="OrderTrack" component={OrderTrackScreen} />
-        <Stack.Screen name="Insurance" component={feature('insurance') ? InsuranceScreen : UnavailableScreen} />
+        <Stack.Screen name="Insurance" component={feature('insurance') && showInsuranceCheck ? InsuranceScreen : UnavailableScreen} />
         <Stack.Screen name="RateUs" component={RateUsScreen} />
         <Stack.Screen name="Qitaf" component={feature('qitaf') ? QitafScreen : UnavailableScreen} />
         <Stack.Screen name="Legal" component={LegalScreen} />
