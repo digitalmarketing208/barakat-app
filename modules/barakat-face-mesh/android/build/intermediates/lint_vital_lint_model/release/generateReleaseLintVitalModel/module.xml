@@ -1,0 +1,18 @@
+<lint-module
+    format="1"
+    dir="/home/claude/work/barakat-app/modules/barakat-face-mesh/android"
+    name=":barakat-face-mesh"
+    type="LIBRARY"
+    maven="sa.com.barakatoptical:barakat-face-mesh:0.1.0"
+    agpVersion="8.12.0"
+    buildFolder="build"
+    bootClassPath="/opt/android-sdk/platforms/android-36/android.jar:/opt/android-sdk/build-tools/35.0.0/core-lambda-stubs.jar"
+    javaSourceLevel="17"
+    compileTarget="android-36"
+    neverShrinking="true">
+  <lintOptions
+      absolutePaths="true"
+      checkReleaseBuilds="true"
+      explainIssues="true"/>
+  <variant name="release"/>
+</lint-module>
