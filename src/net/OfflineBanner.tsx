@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font } from '../theme';
 import { useI18n } from '../i18n';
@@ -44,7 +44,7 @@ export function NetFrame({ children }: { children: React.ReactNode }) {
         <Pressable onPress={retry} accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={label}
           style={[s.bar, { paddingTop: insets.top + 5, backgroundColor: mode === 'back' ? colors.success : colors.dark }]}>
           <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-            <Ionicons name={mode === 'back' ? 'checkmark-circle' : mode === 'saved' ? 'refresh' : 'cloud-offline'} size={15} color="#fff" />
+            <Ionicons name={mode === 'back' ? 'checkmark-circle' : mode === 'saved' ? 'refresh' : 'cloud-offline'} size={16} color="#fff" />
             <Text style={s.text} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
           </View>
         </Pressable>
@@ -56,5 +56,5 @@ export function NetFrame({ children }: { children: React.ReactNode }) {
 
 const s = StyleSheet.create({
   bar: { paddingBottom: 6, paddingHorizontal: 16 },
-  text: { color: '#fff', fontFamily: font.medium, fontSize: 12.5, flexShrink: 1 },
+  text: { color: '#fff', fontFamily: font.medium, fontSize: 12, flexShrink: 1 },
 });

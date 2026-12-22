@@ -1,6 +1,7 @@
+import { feature } from '../config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, radius, shadow } from '../theme';
@@ -78,13 +79,13 @@ export default function AccountScreen() {
       <ScreenHeader title={s('account')} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.red} colors={[colors.red]} />}>
-        <LinearGradient colors={[colors.red, colors.maroon]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.hero, shadow, { flexDirection: row }]}>
+        <LinearGradient colors={[colors.black, colors.text]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.hero, shadow, { flexDirection: row }]}>
           <View style={st.avatar}>
             {initials ? <Text style={{ fontFamily: font.black, fontSize: 20, color: colors.maroon }}>{initials}</Text> : <Ionicons name="person" size={24} color={colors.maroon} />}
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <T style={{ color: '#fff', fontFamily: font.black, fontSize: 19 }} numberOfLines={1}>{s('hello', { name })}</T>
-            {profile.email ? <T style={{ color: '#FFE3E0', fontSize: 13 }} numberOfLines={1}>{profile.email}</T> : null}
+            <T style={{ color: colors.onBrand, fontFamily: font.black, fontSize: 18 }} numberOfLines={1}>{s('hello', { name })}</T>
+            {profile.email ? <T style={{ color: colors.onBrandSoft, fontSize: 13 }} numberOfLines={1}>{profile.email}</T> : null}
             {offline ? <View style={{ flexDirection: row, marginTop: 4 }}><Pill text={s('offline')} tone="warn" /></View> : null}
           </View>
         </LinearGradient>
@@ -95,7 +96,7 @@ export default function AccountScreen() {
         <ProfileSection profile={profile} />
         <AddressesSection profile={profile} />
         <PrescriptionsSection profile={profile} />
-        <RewardsSection profile={profile} />
+        {feature('rewards') ? <RewardsSection profile={profile} /> : null}
         <PreferencesSection profile={profile} />
         <SecurityPrivacySection profile={profile} />
 
@@ -107,6 +108,6 @@ export default function AccountScreen() {
 
 const st = StyleSheet.create({
   hero: { borderRadius: radius.lg, padding: 18, alignItems: 'center', gap: 14 },
-  avatar: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.beige, alignItems: 'center', justifyContent: 'center' },
-  lock: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#FEF3F3', alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
+  lock: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.redSoft, alignItems: 'center', justifyContent: 'center' },
 });

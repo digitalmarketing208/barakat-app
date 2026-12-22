@@ -1,18 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
-import { Button, T } from '../ui';
+import { Button, T, BrandSwitch } from '../ui';
 import { whatsapp } from '../links';
 import type { RootParams } from '../types';
 import { FadeIn, ScreenHeader, alpha, onBrand, tap, useL } from '../account/kit';
-import { SavedRx, listRx, mimeOf, removeRx, saveRx, setRxOrder } from '../account/rxStore';
+import { SavedRx, listRx, mimeOf, removeRx, rxErrorMessage, saveRx, setRxOrder } from '../account/rxStore';
 import { applyReminders, loadReminders, ymNow } from '../account/reminders';
 
 function Step({ n, done, title, sub, children }: { n: number; done: boolean; title: string; sub: string; children: React.ReactNode }) {
@@ -37,6 +38,7 @@ export default function PrescriptionScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const { t, row, rtl, lang, align } = useI18n();
   const L = useL();
+  const insets = useSafeAreaInsets();
   const [saved, setSaved] = useState<SavedRx[]>([]);
   const [current, setCurrent] = useState<SavedRx | null>(null);
   const [orderNo, setOrderNo] = useState('');
@@ -60,8 +62,9 @@ export default function PrescriptionScreen() {
       const item = await saveRx(uri);
       setSaved(await listRx());
       setCurrent(item); setSentMsg(false); setSentPhoto(false);
-    } catch {
-      Alert.alert(L('تعذر حفظ الصورة', 'Could not save the photo'), L('حاول مرة أخرى', 'Please try again'));
+    } catch (e) {
+      // Encryption unavailable → the photo is never stored unencrypted; explain why instead of a generic retry.
+      Alert.alert(L('تعذر حفظ الصورة', 'Could not save the photo'), rxErrorMessage(e, lang) || L('حاول مرة أخرى', 'Please try again'));
     } finally { setBusy(false); }
   };
 
@@ -127,7 +130,7 @@ export default function PrescriptionScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader title={t('rxTitle')} onBack={() => nav.goBack()} />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <View style={s.preview}>
           {current ? (
             <FadeIn k={current.id} style={{ width: '100%', height: '100%' }}>
@@ -160,8 +163,8 @@ export default function PrescriptionScreen() {
                     accessibilityLabel={`${t('rxTitle')} ${new Date(r.addedAt).toLocaleDateString(rtl ? 'ar-SA-u-ca-gregory' : 'en-GB')}`}
                     style={[s.thumb, on && { borderColor: colors.red }]}>
                     <Image accessibilityLabel={L('صورة الوصفة', 'Prescription photo')} source={r.uri} style={StyleSheet.absoluteFill} contentFit="cover" />
-                    <Pressable onPress={() => remove(r)} hitSlop={10} style={[s.del, rtl ? { left: 4 } : { right: 4 }]} accessibilityRole="button" accessibilityLabel={L('حذف', 'Delete')}>
-                      <Ionicons name="close" size={14} color={onBrand} />
+                    <Pressable onPress={() => remove(r)} hitSlop={4} style={[s.del, rtl ? { left: 0 } : { right: 0 }]} accessibilityRole="button" accessibilityLabel={L('حذف', 'Delete')}>
+                      <View style={s.delDot}><Ionicons name="close" size={14} color={onBrand} /></View>
                     </Pressable>
                   </Pressable>
                 );
@@ -193,7 +196,7 @@ export default function PrescriptionScreen() {
                 <T style={{ fontFamily: font.bold }}>{L('ذكّرني قبل انتهاء الوصفة', 'Remind me before it expires')}</T>
                 <T style={{ color: colors.muted, fontSize: 12 }}>{L('تنبيه واحد بعد نحو سنة من اليوم', 'One reminder about a year from today')}</T>
               </View>
-              <Switch value={remind} onValueChange={toggleRemind} trackColor={{ true: colors.red, false: colors.line }} thumbColor={colors.card} />
+              <BrandSwitch value={remind} onValueChange={toggleRemind} accessibilityLabel={L('ذكّرني قبل انتهاء الوصفة', 'Remind me before it expires')} />
             </View>
           </>
         )}
@@ -209,7 +212,9 @@ const s = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, gap: 12 },
   stepNo: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.maroon, alignItems: 'center', justifyContent: 'center' },
   thumb: { width: 72, height: 92, borderRadius: radius.sm, overflow: 'hidden', borderWidth: 2, borderColor: colors.line, backgroundColor: colors.card },
-  del: { position: 'absolute', top: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: alpha(colors.dark, 0.7), alignItems: 'center', justifyContent: 'center' },
+  // 44dp tap box in the corner; the visible dot stays small so the thumbnail is not covered.
+  del: { position: 'absolute', top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  delDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: alpha(colors.dark, 0.7), alignItems: 'center', justifyContent: 'center' },
   input: { minHeight: 50, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.sm, paddingHorizontal: 14, fontSize: 16, fontFamily: font.regular, color: colors.text, backgroundColor: colors.bg },
   ic: { width: 40, height: 40, borderRadius: 20, backgroundColor: alpha(colors.red, 0.09), alignItems: 'center', justifyContent: 'center' },
 });

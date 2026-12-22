@@ -1,11 +1,11 @@
 // Eye-health hub: three local reminders the customer can switch on and off.
 // Rendered inside MoreScreen; needs no route of its own.
 import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
-import { Button, T } from '../ui';
+import { Button, T, BrandSwitch } from '../ui';
 import { alpha, tap, tintRed, useL } from './kit';
 import {
   DEFAULT_STATE, ReminderKind, ReminderState, RX_VALID_MONTHS, YM,
@@ -30,13 +30,13 @@ function MonthStepper({ value, onChange, label }: { value: YM; onChange: (v: YM)
     <View style={[s.stepper, { flexDirection: row }]}>
       <T style={{ flex: 1, fontSize: 13, color: colors.muted }}>{label}</T>
       <View style={{ flexDirection: row, alignItems: 'center', gap: 6 }}>
-        <Pressable onPress={() => step(-1)} disabled={!canPrev} hitSlop={8} style={[s.stepBtn, !canPrev && s.off]}
-          accessibilityRole="button" accessibilityLabel={L('الشهر السابق', 'Previous month')}>
+        <Pressable onPress={() => step(-1)} disabled={!canPrev} hitSlop={4} style={[s.stepBtn, !canPrev && s.off]}
+          accessibilityRole="button" accessibilityState={{ disabled: !canPrev }} accessibilityLabel={L('الشهر السابق', 'Previous month')}>
           <Ionicons name={rtl ? 'chevron-forward' : 'chevron-back'} size={18} color={colors.maroon} />
         </Pressable>
-        <T style={{ fontFamily: font.bold, minWidth: 92, textAlign: 'center' }}>{fmtYM(value, rtl)}</T>
-        <Pressable onPress={() => step(1)} disabled={!canNext} hitSlop={8} style={[s.stepBtn, !canNext && s.off]}
-          accessibilityRole="button" accessibilityLabel={L('الشهر التالي', 'Next month')}>
+        <T style={{ fontFamily: font.bold, minWidth: 84, textAlign: 'center' }} accessibilityLiveRegion="polite">{fmtYM(value, rtl)}</T>
+        <Pressable onPress={() => step(1)} disabled={!canNext} hitSlop={4} style={[s.stepBtn, !canNext && s.off]}
+          accessibilityRole="button" accessibilityState={{ disabled: !canNext }} accessibilityLabel={L('الشهر التالي', 'Next month')}>
           <Ionicons name={rtl ? 'chevron-back' : 'chevron-forward'} size={18} color={colors.maroon} />
         </Pressable>
       </View>
@@ -57,7 +57,7 @@ function Item({ icon, title, sub, value, onToggle, children, note, noteTone }: {
           <T style={{ fontFamily: font.bold }}>{title}</T>
           <T style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{sub}</T>
         </View>
-        <Switch value={value} onValueChange={onToggle} trackColor={{ true: colors.red, false: colors.line }} thumbColor={colors.card}
+        <BrandSwitch value={value} onValueChange={onToggle}
           accessibilityLabel={title} />
       </View>
       {children}
@@ -123,7 +123,7 @@ export function EyeHealthHub({ onBook }: { onBook: () => void }) {
 
       <Item icon="timer-outline" value={st.rest} onToggle={toggle('rest')}
         title={L('استراحة 20-20-20', '20-20-20 break')}
-        sub={L('كل ٢٠ دقيقة: انظر لمسافة ٦ أمتار لمدة ٢٠ ثانية', 'Every 20 min: look 6 metres away for 20 seconds')}
+        sub={L('كل 20 دقيقة: انظر لمسافة 6 أمتار لمدة 20 ثانية', 'Every 20 min: look 6 metres away for 20 seconds')}
         note={st.rest ? L('مفعّل. أوقفه عند انتهاء وقت الشاشة', 'On. Switch it off when your screen time ends') : undefined} noteTone="ok" />
 
       <Item icon="calendar-outline" value={st.eyeTest} onToggle={toggle('eyeTest')}
@@ -151,7 +151,7 @@ export function EyeHealthHub({ onBook }: { onBook: () => void }) {
       </Item>
 
       {denied ? (
-        <Pressable onPress={() => { Linking.openSettings().catch(() => {}); }} style={[s.note, { flexDirection: row, backgroundColor: alpha(colors.amber, 0.2) }]} accessibilityRole="button">
+        <Pressable accessibilityLabel={L('الإشعارات متوقفة لهذا التطبيق. اضغط لفتح الإعدادات', 'Notifications are off for this app. Tap to open Settings')} onPress={() => { Linking.openSettings().catch(() => {}); }} style={[s.note, { flexDirection: row, backgroundColor: alpha(colors.amber, 0.2) }]} accessibilityRole="button">
           <Ionicons name="notifications-off-outline" size={16} color={colors.maroon} />
           <T style={{ flex: 1, fontSize: 12, color: colors.maroon }}>{L('الإشعارات متوقفة لهذا التطبيق. اضغط لفتح الإعدادات', 'Notifications are off for this app. Tap to open Settings')}</T>
         </Pressable>
@@ -168,8 +168,8 @@ const s = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, gap: 14 },
   item: { gap: 10, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.line },
   ic: { width: 40, height: 40, borderRadius: 20, backgroundColor: tintRed, alignItems: 'center', justifyContent: 'center' },
-  stepper: { alignItems: 'center', gap: 8, backgroundColor: colors.bg, borderRadius: radius.md, paddingVertical: 8, paddingHorizontal: 12 },
-  stepBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  stepper: { alignItems: 'center', gap: 8, backgroundColor: colors.bg, borderRadius: radius.md, paddingVertical: 6, paddingHorizontal: 10 },
+  stepBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.35 },
   note: { alignItems: 'center', gap: 8, borderRadius: radius.sm, paddingVertical: 8, paddingHorizontal: 10 },
 });

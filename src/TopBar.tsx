@@ -1,19 +1,19 @@
 import React, { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
-import { colors, font } from './theme';
+import { colors, font, gutter, hit } from './theme';
 import { useI18n } from './i18n';
 import { useStore } from './store';
 import type { RootParams } from './types';
 import { PressableScale } from './discovery/motion';
 import { useDir } from './discovery/dir';
-import { alpha, white } from './discovery/tint';
+import { white } from './discovery/tint';
+import { FocusedStatusBar } from './ui';
 
 // Cart badge that pops whenever the count changes, so adding to cart is felt everywhere.
 function Badge({ count }: { count: number }) {
@@ -25,47 +25,54 @@ function Badge({ count }: { count: number }) {
   const st = useAnimatedStyle(() => ({ transform: [{ scale: v.value }] }));
   if (count <= 0) return null;
   return (
-    <Animated.View style={[s.badge, end(-2), st]}>
-      <Text style={{ color: white, fontSize: 10, fontFamily: font.bold }}>{count > 99 ? '99+' : count}</Text>
+    <Animated.View testID="header-cart-badge" style={[s.badge, end(2), st]}>
+      <Text style={{ color: white, fontSize: 11, lineHeight: 16, fontFamily: font.bold }}>{count > 99 ? '99+' : count}</Text>
     </Animated.View>
   );
 }
 
-export function TopBar({ children, compact }: { children?: React.ReactNode; /** Hide the tagline for a shorter bar. */ compact?: boolean }) {
+export function TopBar({ children, compact, scrolled }: {
+  children?: React.ReactNode;
+  /** Hide the tagline for a shorter bar (kept for old callers; the white header has no tagline). */
+  compact?: boolean;
+  /** Hairline under the header: pass false until the content has scrolled. Default shows it. */
+  scrolled?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
-  const { lang, setLang, t } = useI18n();
+  const { t } = useI18n();
   const { row, end } = useDir();
   const { cart, wishlist } = useStore();
   const count = cart?.totalQuantity ?? 0;
+  // Minimum lockup width 150dp; on 320dp phones it shrinks to the minimum so both buttons stay on screen.
+  const narrow = useWindowDimensions().width < 360;
+  const logoW = narrow ? 150 : 190;
   return (
-    <LinearGradient colors={[colors.dark, colors.maroon]} style={{ paddingTop: insets.top + 8, paddingBottom: compact ? 12 : 16, paddingHorizontal: 20, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
-      <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between' }}>
-        <View>
-          <Image source={require('../assets/brand/logo-lockup-white.png')} style={{ width: 190, height: 27.5 }} contentFit="contain" accessibilityLabel="Barakat Optical" />
-          {!compact && <Text style={{ fontFamily: font.regular, fontSize: 12, color: colors.beige }}>{t('tagline')}</Text>}
+    <View style={{ backgroundColor: colors.card, paddingTop: insets.top + 8, paddingBottom: compact ? 8 : 12, paddingHorizontal: narrow ? 12 : gutter, borderBottomWidth: scrolled === false ? 0 : 1, borderBottomColor: colors.line }}>
+      {/* White header: dark status-bar icons while this screen is focused. */}
+      <FocusedStatusBar style="dark" />
+      <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: hit.min }}>
+        <View style={{ flexShrink: 1, minWidth: 0 }}>
+          <Image testID="header-logo" source={require('../assets/brand/logo-lockup-color.png')} style={{ width: logoW, maxWidth: '100%', height: 24 }} contentFit="contain" accessibilityLabel={t('a11yLogo')} />
         </View>
-        <View style={{ flexDirection: row, gap: 8 }}>
-          <PressableScale haptics to={0.9} onPress={() => setLang(lang === 'ar' ? 'en' : 'ar')} style={s.icon} accessibilityRole="button" accessibilityLabel={t('language')}>
-            <Text style={{ color: white, fontFamily: font.bold, fontSize: 13 }}>{lang === 'ar' ? 'EN' : 'ع'}</Text>
-          </PressableScale>
-          <PressableScale haptics to={0.9} onPress={() => nav.navigate('Wishlist')} style={s.icon} accessibilityRole="button" accessibilityLabel={t('wishlist')}>
-            <Ionicons name="heart-outline" size={20} color={white} />
+        <View style={{ flexDirection: row, gap: 0, flexShrink: 0 }}>
+          <PressableScale testID="header-wishlist" haptics to={0.9} onPress={() => nav.navigate('Wishlist')} style={s.icon} accessibilityRole="button" accessibilityLabel={t('wishlist')}>
+            <Ionicons name="heart-outline" size={24} color={colors.black} />
             {wishlist.length > 0 && <View style={[s.dot, end(8)]} />}
           </PressableScale>
-          <PressableScale haptics to={0.9} onPress={() => nav.navigate('Cart')} style={s.icon} accessibilityRole="button" accessibilityLabel={t('cart')}>
-            <Ionicons name="bag-outline" size={20} color={white} />
+          <PressableScale testID="header-cart" haptics to={0.9} onPress={() => nav.navigate('Cart')} style={s.icon} accessibilityRole="button" accessibilityLabel={t('cart')}>
+            <Ionicons name="bag-outline" size={24} color={colors.black} />
             <Badge count={count} />
           </PressableScale>
         </View>
       </View>
       {children}
-    </LinearGradient>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: alpha(colors.card, 0.14), alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', top: -2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  dot: { position: 'absolute', top: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.amber },
+  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  dot: { position: 'absolute', top: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.red },
 });

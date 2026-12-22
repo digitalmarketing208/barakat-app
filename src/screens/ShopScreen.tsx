@@ -1,19 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Dimensions, FlatList, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
 import { TopBar } from '../TopBar';
-import { Chip, Empty, ErrorState, ProductCard, ProductCardSkeleton, ProductRow, ProductRowSkeleton, T } from '../ui';
+import { Button, Chip, Empty, ErrorState, ProductCard, ProductCardSkeleton, ProductRow, ProductRowSkeleton, T } from '../ui';
 import { CATEGORIES, GENDERS, SHAPES, SORTS } from '../catalog';
 import { BRANDS } from '../siteData';
 import type { Product } from '../shopify';
 import type { RootParams, TabParams } from '../types';
 import { useCatalog } from '../discovery/useCatalog';
-import { Filters, NO_FILTERS, countActive } from '../discovery/filters';
+import { Filters, NO_FILTERS, SIZES, countActive, hasSizeFilter, sizeOf } from '../discovery/filters';
+import { fetchCollectionPage } from '../discovery/api';
+import { CompareCheck } from '../features/compare/CompareAdd';
+import { CompareBar } from '../features/compare/CompareBar';
+import { CompareSheet } from '../features/compare/CompareSheet';
+import { useCS } from '../features/compare/strings';
 import { FilterSheet, usePriceLabel } from '../discovery/FilterSheet';
 import { SortSheet } from '../discovery/SortSheet';
 import { SearchField, SearchOverlay } from '../discovery/SearchOverlay';
@@ -23,15 +28,19 @@ import { useDir } from '../discovery/dir';
 import { useD } from '../discovery/strings';
 import { alpha, white } from '../discovery/tint';
 
-const W = Dimensions.get('window').width;
-const COL_W = (W - 16 * 2 - 12) / 2;
 type CatItem = { id: string | null; label: string; icon?: keyof typeof Ionicons.glyphMap };
 
 export default function ShopScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const route = useRoute<RouteProp<TabParams, 'Shop'>>();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { row, flip } = useDir();
+  const cs = useCS();
+  // 320pt phones: the Filters button shows its icon only (label stays in accessibilityLabel) so the sort label fits.
+  const { width: winW } = useWindowDimensions();
+  const narrow = winW < 420;
+  // Follows rotation, fold / unfold and split screen (a module-level Dimensions read did not).
+  const COL_W = (winW - 16 * 2 - 12) / 2;
   const d = useD();
   const priceLabel = usePriceLabel();
   const { view } = useDiscoveryStore();
@@ -45,6 +54,20 @@ export default function ShopScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [sheet, setSheet] = useState<'filters' | 'sort' | 'search' | null>(null);
   const listRef = useRef<FlatList<Product>>(null);
+  const [compareOn, setCompareOn] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [note, setNote] = useState('');
+  // A collection link that does not resolve (or has nothing in it) gets an honest message, not a fake list under its title.
+  const [gone, setGone] = useState<string | null>(null);
+  useEffect(() => {
+    if (!col) return;
+    let alive = true;
+    fetchCollectionPage(col, { first: 1, after: null, sort: 'COLLECTION_DEFAULT', reverse: false, filters: [], lang: lang === 'ar' ? 'AR' : 'EN' })
+      .then((r) => { if (alive) setGone(r.missing || !r.products.length ? col : null); })
+      .catch(() => { if (alive) setGone(null); });
+    return () => { alive = false; };
+  }, [col, lang]);
+  const missing = !!col && gone === col && !text;
 
   // Every navigation into this tab (home search, tiles, brands, finder results) is a fresh intent.
   const [seen, setSeen] = useState(route.params);
@@ -60,6 +83,9 @@ export default function ShopScreen() {
   }
 
   const { items, loading, more, error, hasNext, gen, loadMore, reload, refresh } = useCatalog({ text, cat, collection: col, filters, sortId });
+  // Size data is mostly missing in the catalog: offer the size group only when enough of the current list has it
+  // (or a size is already applied, so it can always be removed).
+  const showSize = (cat ? hasSizeFilter(cat) : true) && (!!filters.sizes?.length || (items.length > 0 && items.filter((p) => sizeOf(p)).length / items.length >= 0.3));
   const sort = SORTS.find((x) => x.id === sortId) ?? SORTS[0];
   const active = countActive(filters);
 
@@ -95,16 +121,16 @@ export default function ShopScreen() {
 
   const chips = useMemo(() => {
     const out: { key: string; label: string; off: () => void }[] = [];
-    if (col) out.push({ key: 'col', label: colTitle || t('collectionLabel'), off: () => { setCol(null); setColTitle(''); } });
-    if (text) out.push({ key: 'q', label: `“${text}”`, off: () => setText('') });
+        if (text) out.push({ key: 'q', label: `“${text}”`, off: () => setText('') });
     const g = GENDERS.find((x) => x.id === filters.gender);
     if (g && g.id !== 'all') out.push({ key: 'g', label: t(g.label), off: () => setFilters((p) => ({ ...p, gender: 'all' })) });
     for (const x of SHAPES) if (filters.shapes.includes(x.id)) out.push({ key: `s${x.id}`, label: t(x.label), off: () => setFilters((p) => ({ ...p, shapes: p.shapes.filter((y) => y !== x.id) })) });
     if (filters.price) out.push({ key: 'p', label: priceLabel(filters.price), off: () => setFilters((p) => ({ ...p, price: null })) });
     for (const b of filters.brands) out.push({ key: `b${b}`, label: b, off: () => setFilters((p) => ({ ...p, brands: p.brands.filter((y) => y !== b) })) });
+    for (const z of SIZES) if (filters.sizes?.includes(z.id)) out.push({ key: `z${z.id}`, label: z[lang === 'ar' ? 'ar' : 'en'], off: () => setFilters((p) => ({ ...p, sizes: (p.sizes ?? []).filter((y) => y !== z.id) })) });
     if (filters.inStock) out.push({ key: 'a', label: d('inStockOnly'), off: () => setFilters((p) => ({ ...p, inStock: false })) });
     return out;
-  }, [col, colTitle, text, filters, t, d, priceLabel]);
+  }, [text, filters, t, d, priceLabel, lang]);
   const clearAll = () => { haptic.light(); setCol(null); setColTitle(''); setText(''); setFilters(NO_FILTERS); };
 
   const cats = useMemo<CatItem[]>(() => [{ id: null, label: t('all') }, ...CATEGORIES.map((c) => ({ id: c.id as string | null, label: t(c.label), icon: c.icon }))], [t]);
@@ -121,9 +147,12 @@ export default function ShopScreen() {
 
   const grid = view === 'grid';
   const renderItem = useCallback(({ item, index }: { item: Product; index: number }) => {
-    const node = grid ? <ProductCard p={item} width={COL_W} onOpen={openProduct} /> : <ProductRow p={item} onOpen={openProduct} />;
+    const base = grid ? <ProductCard p={item} width={COL_W} onOpen={openProduct} /> : <ProductRow p={item} onOpen={openProduct} />;
+    const node = compareOn ? (
+      <View style={grid ? { width: COL_W } : undefined}>{base}<CompareCheck handle={item.handle} onFull={() => setNote(cs('full'))} /></View>
+    ) : base;
     return index < 8 ? <Enter on={fresh} delay={index * 45}>{node}</Enter> : node;
-  }, [grid, openProduct, fresh]);
+  }, [grid, openProduct, fresh, COL_W, compareOn, cs]);
 
   const header = (
     <FlatList horizontal inverted={flip} data={cats} keyExtractor={(c) => c.id ?? 'all'} showsHorizontalScrollIndicator={false}
@@ -139,7 +168,7 @@ export default function ShopScreen() {
     <View style={{ gap: 12 }}>{[0, 1, 2, 3, 4].map((i) => <ProductRowSkeleton key={i} />)}</View>
   );
 
-  const footer = more ? (
+  const footer = more && items.length > 0 ? (
     <View style={{ gap: 12 }}>
       {grid ? (
         <View style={{ flexDirection: row, gap: 12, paddingHorizontal: 16 }}><ProductCardSkeleton width={COL_W} /><ProductCardSkeleton width={COL_W} /></View>
@@ -162,21 +191,26 @@ export default function ShopScreen() {
       {/* Sticky toolbar: filters, sort, layout toggle and the applied-filter chips never scroll away. */}
       <View style={{ zIndex: 2, backgroundColor: colors.bg }}>
         <View style={{ flexDirection: row, alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 }}>
-          <PressableScale haptics onPress={() => setSheet('filters')} accessibilityRole="button"
+          <PressableScale testID="shop-filter" haptics onPress={() => setSheet('filters')} accessibilityRole="button"
             accessibilityLabel={active ? `${t('filters')} (${active})` : t('filters')} style={[s.tool, { flexDirection: row }, active > 0 && s.toolOn]}>
             <Ionicons name="options-outline" size={17} color={active ? colors.red : colors.text} />
-            <Text style={[s.toolText, active > 0 && { color: colors.red }]}>{t('filters')}</Text>
+            {!narrow && <Text style={[s.toolText, active > 0 && { color: colors.red }]}>{t('filters')}</Text>}
             {active > 0 && <View style={s.count}><Text style={{ color: white, fontFamily: font.bold, fontSize: 11 }}>{active}</Text></View>}
           </PressableScale>
-          <PressableScale haptics onPress={() => setSheet('sort')} accessibilityRole="button" accessibilityLabel={`${t('sort')}: ${t(sort.label)}`}
-            style={[s.tool, { flexDirection: row, flexShrink: 1 }]}>
+          <PressableScale testID="shop-sort" haptics onPress={() => setSheet('sort')} accessibilityRole="button" accessibilityLabel={`${t('sort')}: ${t(sort.label)}`}
+            style={[s.tool, { flexDirection: row, flexShrink: 0 }]}>
             <Ionicons name="swap-vertical" size={17} color={colors.text} />
-            <Text numberOfLines={1} style={[s.toolText, { flexShrink: 1 }]}>{t(sort.label)}</Text>
+            <Text numberOfLines={1} style={[s.toolText, { flexShrink: 0 }]}>{t(sort.label)}</Text>
+          </PressableScale>
+          <PressableScale testID="compare-toggle" haptics onPress={() => { setCompareOn((v) => !v); setNote(''); }} accessibilityRole="button" accessibilityState={{ selected: compareOn }}
+            accessibilityLabel={cs('compare')} style={[s.tool, { flexDirection: row }, compareOn && s.toolOn]}>
+            <Ionicons name="git-compare-outline" size={17} color={compareOn ? colors.red : colors.text} />
+            {!narrow && <Text style={[s.toolText, compareOn && { color: colors.red }]}>{cs('compare')}</Text>}
           </PressableScale>
           <View style={{ flex: 1 }} />
           <View style={[s.toggle, { flexDirection: row }]} accessibilityRole="radiogroup">
             {(['grid', 'list'] as const).map((m) => (
-              <PressableScale key={m} to={0.9} onPress={() => { if (view !== m) { haptic.tap(); setViewMode(m); } }} accessibilityRole="radio"
+              <PressableScale key={m} to={0.9} hitSlop={{ top: 3, bottom: 3, left: 2, right: 2 }} onPress={() => { if (view !== m) { haptic.tap(); setViewMode(m); } }} accessibilityRole="radio"
                 accessibilityState={{ checked: view === m }} accessibilityLabel={d(m)} style={[s.toggleBtn, view === m && { backgroundColor: colors.red }]}>
                 <Ionicons name={m === 'grid' ? 'grid-outline' : 'list-outline'} size={17} color={view === m ? white : colors.muted} />
               </PressableScale>
@@ -192,9 +226,15 @@ export default function ShopScreen() {
         <Animated.View style={[s.lift, lift]} />
       </View>
 
-      {error ? <ErrorState message={error === 'config' ? t('tokenMissing') : t('loadError')} onRetry={reload} /> : (
+      {!!note && <Text accessibilityLiveRegion="polite" style={{ textAlign: 'center', color: colors.red, fontFamily: font.medium, fontSize: 13, paddingBottom: 6 }}>{note}</Text>}
+      {missing ? (
+        <View testID="shop-missing" style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, gap: 16 }}>
+          <Empty icon="albums-outline" text={d('missingTitle')} />
+          <Button title={d('missingCta')} onPress={() => { setCol(null); setColTitle(''); setCat(null); }} />
+        </View>
+      ) : error ? <ErrorState message={t('loadError')} config={error === 'config'} where="shop" onRetry={reload} /> : (
         <Animated.FlatList
-          ref={listRef} key={view}
+          testID="shop-list" ref={listRef} key={`${view}-${Math.round(winW)}`}
           data={loading ? [] : items} keyExtractor={(p) => p.id} numColumns={grid ? 2 : 1}
           ListHeaderComponent={header}
           columnWrapperStyle={grid ? { gap: 12, paddingHorizontal: 16, flexDirection: row } : undefined}
@@ -210,8 +250,10 @@ export default function ShopScreen() {
         />
       )}
 
-      <FilterSheet visible={sheet === 'filters'} value={filters} brands={brandOptions} onClose={closeSheet}
+      <FilterSheet showSize={showSize} visible={sheet === 'filters'} value={filters} brands={brandOptions} onClose={closeSheet}
         onApply={(f) => { setFilters(f); setSheet(null); }} />
+      <CompareBar bottom={16} onCompare={() => setCompareOpen(true)} />
+      <CompareSheet visible={compareOpen} onClose={() => setCompareOpen(false)} onOpenProduct={openProduct} />
       <SortSheet visible={sheet === 'sort'} value={sortId} onClose={closeSheet} onPick={(id) => { setSortId(id); setSheet(null); }} />
       <SearchOverlay visible={sheet === 'search'} initial={text} onClose={closeSheet}
         onSubmit={submitSearch}
@@ -223,11 +265,11 @@ export default function ShopScreen() {
 }
 
 const s = StyleSheet.create({
-  tool: { height: 40, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', gap: 7 },
+  tool: { minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', gap: 7 },
   toolOn: { borderColor: colors.red, backgroundColor: alpha(colors.red, 0.06) },
   toolText: { fontFamily: font.bold, fontSize: 13.5, color: colors.text },
   count: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
-  toggle: { height: 40, padding: 3, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, gap: 2 },
-  toggleBtn: { width: 34, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  toggle: { padding: 0, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, gap: 2 },
+  toggleBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   lift: { position: 'absolute', left: 0, right: 0, bottom: -1, height: 1, backgroundColor: colors.line, ...shadow },
 });

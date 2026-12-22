@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { T } from '../ui';
@@ -21,7 +21,7 @@ export function SortSheet({ visible, value, onPick, onClose }: { visible: boolea
         {SORTS.map((x) => {
           const on = x.id === value;
           return (
-            <Pressable key={x.id} onPress={() => { haptic.tap(); onPick(x.id); }} accessibilityRole="radio" accessibilityState={{ checked: on }}
+            <Pressable accessibilityLabel={t(x.label)} key={x.id} onPress={() => { haptic.tap(); onPick(x.id); }} accessibilityRole="radio" accessibilityState={{ checked: on }}
               style={{ flexDirection: row, alignItems: 'center', gap: 12, height: 52, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: on ? alpha(colors.red, 0.08) : colors.card }}>
               <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? colors.red : colors.muted} />
               <T style={{ flex: 1, fontFamily: on ? font.bold : font.medium, fontSize: 15, color: on ? colors.red : colors.text }}>{t(x.label)}</T>

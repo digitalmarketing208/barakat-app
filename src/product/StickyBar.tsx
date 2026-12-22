@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Animated, { FadeIn, FadeOut, SlideInDown, ZoomIn, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
@@ -13,9 +13,15 @@ import { useS } from './strings';
  * Sticky add-to-cart bar. The total is live (frame + chosen lens) and counts to its new value; after a
  * successful add the button turns green and becomes a shortcut to the cart for a moment.
  */
-export function StickyBar({ framePrice, lensPrice, canBuy, busy, added, error, onAdd, onViewCart, onWhatsApp, bottomInset, onHeight }: {
+export function StickyBar({ framePrice, lensPrice, canBuy, busy, added, error, onAdd, onViewCart, onWhatsApp, onAlternative, notify, label, top, bottomInset, onHeight }: {
   framePrice: number; lensPrice: number; canBuy: boolean; busy: boolean; added: boolean; error: boolean;
   onAdd: () => void; onViewCart: () => void; onWhatsApp: () => void; bottomInset: number; onHeight?: (h: number) => void;
+  /** Sold out: the notify button (WP-C) takes the place of the add button, with WhatsApp "ask for an alternative" beside it. */
+  notify?: React.ReactNode; onAlternative?: () => void;
+  /** Replaces the add label while the lens choice is incomplete (the button stays tappable and shows the inline message). */
+  label?: string;
+  /** Slim line above the bar (free-delivery gap). */
+  top?: React.ReactNode;
 }) {
   const { t, row } = useI18n();
   const s = useS();
@@ -28,38 +34,50 @@ export function StickyBar({ framePrice, lensPrice, canBuy, busy, added, error, o
   return (
     <Animated.View entering={SlideInDown.duration(320)} onLayout={(e) => onHeight?.(e.nativeEvent.layout.height)}
       style={[b.bar, shadow, { paddingBottom: bottomInset + 12 }]}>
+      {top}
       {error && <Animated.View entering={FadeIn} exiting={FadeOut}><T style={{ color: colors.red, textAlign: 'center', marginBottom: 8, fontSize: 13 }}>{s('addFailed')}</T></Animated.View>}
       <View style={{ flexDirection: row, alignItems: 'center', gap: 10 }}>
-        <View style={{ minWidth: 86 }}>
-          <T numberOfLines={1} style={{ color: colors.muted, fontSize: 11.5 }}>{withLens ? `${s('frame')} + ${s('lens')}` : s('total')}</T>
+        {/* Sold out: no total to pay, so the notify button gets the full width. */}
+        {(canBuy || !notify) && <View style={{ minWidth: 86 }}>
+          <T numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: colors.muted, fontSize: 12 }}>{withLens ? `${s('frame')} + ${s('lens')}` : s('total')}</T>
           <View style={{ flexDirection: row, alignItems: 'baseline', gap: 4 }}>
-            <AnimatedNumber value={total} style={b.total} />
+            <View testID="pdp-total"><AnimatedNumber value={total} style={b.total} /></View>
             <Text style={{ fontFamily: font.bold, fontSize: 12, color: colors.text }}>{t('sar')}</Text>
           </View>
           {withLens && (
             <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(120)}>
-              <T numberOfLines={1} style={{ color: colors.muted, fontSize: 11 }}>{fmt(framePrice)} + {fmt(lensPrice)}</T>
+              <T numberOfLines={1} style={{ color: colors.muted, fontSize: 12 }}>{fmt(framePrice)} + {fmt(lensPrice)}</T>
             </Animated.View>
           )}
-        </View>
-        <Bouncy onPress={added ? onViewCart : onAdd} disabled={!canBuy || busy} accessibilityRole="button"
-          accessibilityLabel={added ? s('viewCart') : canBuy ? t('addToCart') : t('soldOut')} accessibilityState={{ disabled: !canBuy || busy, busy }}
-          style={[b.btn, { flexDirection: row, opacity: canBuy ? 1 : 0.45 }, btn]}>
+        </View>}
+        {canBuy ? (
+        <Bouncy testID="pdp-add" onPress={added ? onViewCart : onAdd} disabled={busy} accessibilityRole="button"
+          accessibilityLabel={added ? s('viewCart') : label ?? t('addToCart')} accessibilityState={{ disabled: busy, busy }}
+          style={[b.btn, { flexDirection: row }, btn]}>
           {busy ? <ActivityIndicator color={colors.card} /> : added ? (
             <Animated.View key="ok" entering={ZoomIn.springify().damping(12)} style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
               <Ionicons name="checkmark-circle" size={20} color={colors.card} />
-              <Text numberOfLines={1} style={b.label}>{s('addedView')}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={b.label}>{s('addedView')}</Text>
             </Animated.View>
           ) : (
             <Animated.View key="add" entering={FadeIn.duration(160)} style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
-              <Ionicons name={canBuy ? 'bag-add-outline' : 'close-circle-outline'} size={20} color={colors.card} />
-              <Text numberOfLines={1} style={b.label}>{canBuy ? t('addToCart') : t('soldOut')}</Text>
+              <Ionicons name="bag-add-outline" size={20} color={colors.card} />
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={b.label}>{label ?? t('addToCart')}</Text>
             </Animated.View>
           )}
         </Bouncy>
-        <Bouncy onPress={onWhatsApp} style={b.wa} accessibilityRole="button" accessibilityLabel={t('whatsapp')}>
+        ) : (
+          <View style={{ flex: 1, flexDirection: row, alignItems: 'center', gap: 8 }}>
+            {/* Notify takes all the free width (full button); "ask for an alternative" is the round WhatsApp button, as when in stock. */}
+            <View testID="pdp-notify" style={{ flex: 1, minWidth: 0 }}>{notify}</View>
+            <Bouncy onPress={onAlternative ?? onWhatsApp} style={b.wa} accessibilityRole="button" accessibilityLabel={s('askAlt')}>
+              <Ionicons name="logo-whatsapp" size={22} color={colors.card} />
+            </Bouncy>
+          </View>
+        )}
+        {canBuy && <Bouncy onPress={onWhatsApp} style={b.wa} accessibilityRole="button" accessibilityLabel={t('whatsapp')}>
           <Ionicons name="logo-whatsapp" size={22} color={colors.card} />
-        </Bouncy>
+        </Bouncy>}
       </View>
     </Animated.View>
   );
@@ -67,8 +85,8 @@ export function StickyBar({ framePrice, lensPrice, canBuy, busy, added, error, o
 
 const b = StyleSheet.create({
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, backgroundColor: colors.card, paddingTop: 12, paddingHorizontal: 16, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
-  total: { fontFamily: font.black, fontSize: 22, lineHeight: 30, color: colors.red },
+  total: { fontFamily: font.black, fontSize: 22, lineHeight: 30, color: colors.text },
   btn: { flex: 1, height: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
-  label: { color: colors.card, fontFamily: font.bold, fontSize: 15.5 },
+  label: { color: colors.card, fontFamily: font.bold, fontSize: 16 },
   wa: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.maroon, alignItems: 'center', justifyContent: 'center' },
 });

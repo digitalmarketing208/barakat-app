@@ -9,7 +9,17 @@ export const THUMB_WIDTH = 240;
 /** Default size cap of the thumbnail directory (MB). The user can change it in OfflineCatalogCard (CAP_CHOICES_MB). */
 export const DEFAULT_CAP_MB = 60;
 export const CAP_CHOICES_MB = [30, 60, 120, 250] as const;
-/** Gallery images (product page) live in expo-image's own disk cache, filled on first view only; its size is managed by the OS/Coil/SDWebImage and cannot be capped from JS. */
+/**
+ * Only the best sellers get a thumbnail ahead of time (snapshot order = BEST_SELLING): a 3,000+ product catalogue
+ * would otherwise mean thousands of downloads on every phone. Other products still show their network image.
+ */
+export const THUMB_TOP_N = 1500;
+/**
+ * Gallery images (product page) live in expo-image's own disk cache, filled on first view only. Its size cannot be
+ * set from JS, so we count distinct gallery photos seen (~GALLERY_EST_KB each) and empty that cache past the cap.
+ */
+export const GALLERY_CAP_MB = 150;
+const GALLERY_EST_KB = 180;
 const DIR = 'thumbs';
 const IDX = '_idx.json';
 
@@ -108,7 +118,8 @@ export async function fetchThumb(fullUrl: string, rel: string): Promise<number> 
 /** Local file URI of this image's thumbnail, or null. Marks it as recently used (LRU). */
 export function localThumb(fullUrl: string | null | undefined): string | null {
   if (!fullUrl || !idx || !baseUri) return null;
-  const e = idx.get(thumbName(compactImg({ list: [] }, fullUrl)));
+  const name = thumbName(compactImg({ list: [] }, fullUrl));
+  const e = idx.get(name);
   if (!e) return null;
   e.t = Date.now(); later();
   return baseUri + name;
@@ -133,5 +144,34 @@ export async function clearThumbs() {
 }
 /** Also empties expo-image's own disk cache (gallery images seen on product pages). */
 export const clearGalleryCache = (): Promise<boolean> => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy/optional module, keeps web and cold start light
   try { return (require('expo-image') as typeof import('expo-image')).Image.clearDiskCache().catch(() => false); } catch { return Promise.resolve(false); }
 };
+
+// ---- gallery cache cap ----
+let gallery: { n: number; seen: Set<string> } | null = null;
+let galleryTimer: ReturnType<typeof setTimeout> | null = null;
+const galleryKey = 'offcat:galleryN';
+/** Pure: true when `count` photos of ~estKB exceed the cap (exported for tests). */
+export const galleryOverCap = (count: number, capMB = GALLERY_CAP_MB, estKB = GALLERY_EST_KB) => count * estKB > capMB * 1024;
+/**
+ * Product gallery calls this for each photo it loads. Past GALLERY_CAP_MB (estimated) the expo-image disk cache is
+ * emptied once and the count starts again, so browsing many products can never fill the phone. Never throws.
+ */
+export function noteGalleryImage(url: string | null | undefined) {
+  if (!url) return;
+  if (!gallery) {
+    gallery = { n: 0, seen: new Set() };
+    const g = gallery;
+    storage()?.getItem(galleryKey).then((v) => { g.n += Number(v) || 0; }).catch(() => {});
+  }
+  const key = url.split('?')[0];
+  if (gallery.seen.has(key)) return;
+  gallery.seen.add(key); gallery.n++;
+  if (gallery.seen.size > 2000) gallery.seen.clear();
+  if (galleryOverCap(gallery.n)) {
+    gallery.n = 0; gallery.seen.clear();
+    void clearGalleryCache();
+  }
+  if (!galleryTimer) galleryTimer = setTimeout(() => { galleryTimer = null; storage()?.setItem(galleryKey, String(gallery?.n ?? 0)).catch(() => {}); }, 5000);
+}

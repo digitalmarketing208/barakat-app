@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useI18n } from '../i18n';
 import { isAuthConfigured } from './config';
+import { storeKey } from '../config';
 import { AuthError, AuthErrorCode, isAuthError, toAuthError } from './errors';
 import * as session from './session';
 import * as api from './customerApi';
@@ -46,7 +47,8 @@ type Auth = {
 };
 
 const Ctx = createContext<Auth | null>(null);
-const PROFILE = 'profile';
+// Per store (read at call time: the country is set at launch): each country has its own customer account.
+const profileKey = () => storeKey('profile');
 const BIO_KEY = 'auth.bio';
 const RELOCK_AFTER = 5 * 60 * 1000;
 
@@ -93,7 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const applyProfile = useCallback((p: Profile | null) => {
     profileRef.current = p;
     if (mounted.current) setProfile(p);
-    if (p) void vaultSet(PROFILE, p); else void vaultRemove(PROFILE);
+    if (p) void vaultSet(profileKey(), p); else void vaultRemove(profileKey());
   }, []);
 
   const localSignOut = useCallback(async () => {
@@ -106,7 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const p = profileRef.current;
       if (statusRef.current !== 'signedIn' || !p || lockedRef.current) return false;
-      const id = cartId ?? (await AsyncStorage.getItem('cartId')); // store.tsx keeps the active cart id here
+      const id = cartId ?? (await AsyncStorage.getItem(storeKey('cartId'))); // store.tsx keeps the active cart id here
       if (!id) return false;
       const work = (async () => {
         const token = await session.getAccessToken().catch(() => null);
@@ -138,13 +140,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       try {
         const [has, cached, bioPref, bioOk] = await Promise.all([
-          session.hasSession(), vaultGet<Profile>(PROFILE), AsyncStorage.getItem(BIO_KEY).catch(() => null), biometricAvailable(),
+          session.hasSession(), vaultGet<Profile>(profileKey()), AsyncStorage.getItem(BIO_KEY).catch(() => null), biometricAvailable(),
         ]);
         if (!mounted.current) return;
         const enabled = bioPref === '1' && bioOk;
         setBio({ available: bioOk, enabled });
         if (!has) {
-          if (cached) void vaultRemove(PROFILE);
+          if (cached) void vaultRemove(profileKey());
           setStatus('signedOut');
           return;
         }
@@ -196,7 +198,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async (opts?: { wipeLocal?: boolean }) => {
     const p = profileRef.current;
-    const cartId = await AsyncStorage.getItem('cartId').catch(() => null);
+    const cartId = await AsyncStorage.getItem(storeKey('cartId')).catch(() => null);
     if (opts?.wipeLocal && p) await clearRx(p.id).catch(() => {});
     applyProfile(null);
     if (mounted.current) { setStatus('signedOut'); setLocked(false); setOffline(false); }

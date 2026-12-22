@@ -1,133 +1,244 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { FlatList, Linking, Pressable, Text, View } from 'react-native';
-import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
-import { useNavigation } from '@react-navigation/native';
+import { hasBranches } from '../branches';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, LayoutChangeEvent, Linking, ListRenderItem, Pressable, RefreshControl, Text, View, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedReaction, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useL } from '../account/kit';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { TopBar } from '../TopBar';
 import { ErrorState, ProductCard, ProductCardSkeleton } from '../ui';
-import { BranchesRail, Brands, CategoryTiles, EyeTestBanner, GamerPromo, HeroCarousel, Promises, RailHeading, Reviews, SiteFooter, Strap } from '../HomeSections';
+import {
+  BranchesRail, Brands, CategoryTiles, EyeTestBanner, GUTTER, GamerPromo, HeroCarousel, InsuranceBanner, Promises, QuickActions,
+  RailHeading, Reviews, SiteFooter, SlimBanner, Strap,
+} from '../HomeSections';
 import { GAMER_COLLECTION, Go } from '../siteData';
 import { useProducts } from '../useProducts';
 import { useNearest } from '../useNearest';
-import { CONTACT } from '../config';
-import type { SortKey } from '../shopify';
+import { CONTACT, feature, showInsuranceGuide, showSpin } from '../config';
+import type { Product } from '../shopify';
 import type { RootParams } from '../types';
+import { MyLensesCard } from '../features/contactLens/MyLensesCard';
 import { PersonalSections } from '../discovery/HomePersonal';
 import { SearchField, SearchOverlay } from '../discovery/SearchOverlay';
 import type { LastBrowse } from '../discovery/storage';
 import { Enter } from '../discovery/motion';
 import { useDir } from '../discovery/dir';
+import { SpinEntryCard } from '../spin';
+import { useHomeFeed } from '../home/feed';
+import type { HomeSection, Link, RailSection } from '../home/types';
+import { SaleBlock } from '../home/SaleBlock';
+import { ViewportContext } from '../home/HomeVideo';
 
 type Nav = NativeStackNavigationProp<RootParams>;
 const CARD_W = 165;
 
-function ProductRail({ q, sort, reverse, collection, onOpen }: { q: string; sort: SortKey; reverse?: boolean; collection?: string; onOpen: (h: string) => void }) {
-  const { t } = useI18n();
+/**
+ * One rail: heading, optional gamer promo and cards. Strict: a missing, unpublished or empty collection hides
+ * the whole block (heading, promo and gap) instead of showing unrelated products.
+ */
+function Rail({ sec, title, tick, onOpen, onAll }: { sec: RailSection; title: string; tick: number; onOpen: (h: string) => void; onAll: () => void }) {
+  const { t, lang } = useI18n();
   const { row, flip } = useDir();
-  const { items, loading, error, reload } = useProducts(q, sort, reverse, 10, collection);
-  if (error) return <ErrorState message={error === 'config' ? t('tokenMissing') : t('loadError')} onRetry={reload} />;
-  if (loading) return (
-    <View style={{ flexDirection: row, paddingHorizontal: 20, gap: 12, paddingBottom: 12, overflow: 'hidden' }}>
-      {[0, 1, 2].map((i) => <ProductCardSkeleton key={i} width={CARD_W} />)}
+  const sort = sec.sort ?? (/new-arrivals/.test(sec.collection) ? 'new' : 'best');
+  const limit = Math.max(4, Math.min(sec.limit ?? 10, 20));
+  const isNew = sort === 'new';
+  const { items, loading, error, reload, empty } = useProducts('available_for_sale:true', isNew ? 'CREATED_AT' : 'BEST_SELLING', isNew, limit, sec.collection, { strict: true });
+  // Pull-to-refresh bumps `tick`: reload in place (the list stays on screen).
+  const seen = useRef(tick);
+  useEffect(() => { if (tick !== seen.current) { seen.current = tick; reload(); } }, [tick, reload]);
+  // Stable renderItem so the rail does not re-render every card when the parent re-renders.
+  const renderItem = useCallback<ListRenderItem<Product>>(({ item }) => <ProductCard p={item} width={CARD_W} onOpen={onOpen} />, [onOpen]);
+  if (empty || (!loading && !error && !items.length)) return null;
+  return (
+    <View testID="home-rail">
+      {sec.collection === GAMER_COLLECTION && <Enter><GamerPromo onPress={onAll} /></Enter>}
+      <RailHeading title={title} sub={sec.sub?.[lang]} onAll={onAll} titleTestID="home-rail-title" />
+      {error ? <ErrorState message={t('loadError')} config={error === 'config'} where="home" onRetry={reload} />
+        : loading ? (
+          <View style={{ flexDirection: row, paddingHorizontal: GUTTER, gap: 12, paddingBottom: 12, overflow: 'hidden' }}>
+            {[0, 1, 2].map((i) => <ProductCardSkeleton key={i} width={CARD_W} />)}
+          </View>
+        ) : (
+          <Enter>
+            <FlatList horizontal inverted={flip} data={items} keyExtractor={(p) => p.id} showsHorizontalScrollIndicator={false}
+              initialNumToRender={3} maxToRenderPerBatch={4} windowSize={5}
+              contentContainerStyle={{ paddingHorizontal: GUTTER, gap: 12, paddingBottom: 12 }}
+              renderItem={renderItem} />
+          </Enter>
+        )}
     </View>
   );
-  if (!items.length) return null;
-  return (
-    <Enter>
-      <FlatList horizontal inverted={flip} data={items} keyExtractor={(p) => p.id} showsHorizontalScrollIndicator={false}
-        initialNumToRender={3} maxToRenderPerBatch={4} windowSize={5}
-        contentContainerStyle={{ paddingHorizontal: 20, gap: 12, paddingBottom: 12 }}
-        renderItem={({ item }) => <ProductCard p={item} width={CARD_W} onOpen={onOpen} />} />
-    </Enter>
-  );
 }
 
-// Mount heavy sections after a delay so the first paint is fast.
-function Later({ ms, children }: { ms: number; children: React.ReactNode }) {
-  const [on, setOn] = useState(ms === 0);
-  useEffect(() => {
-    if (ms === 0) return;
-    const id = setTimeout(() => setOn(true), ms);
-    return () => clearTimeout(id);
-  }, [ms]);
-  return on ? <>{children}</> : <View style={{ minHeight: 120 }} />;
+/**
+ * Renders its section once the scroll position comes within one screen of it (instead of fixed timers),
+ * then keeps it mounted. The placeholder holds some height so later sections are not all "near" at once.
+ */
+function Near({ reach, children, min = 220 }: { reach: number; children: React.ReactNode; min?: number }) {
+  const [y, setY] = useState<number | null>(null);
+  const [on, setOn] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- latch: mount once, never unmount
+  useEffect(() => { if (!on && y !== null && y <= reach) setOn(true); }, [on, y, reach]);
+  const onLayout = useCallback((e: LayoutChangeEvent) => { if (y === null) setY(e.nativeEvent.layout.y); }, [y]);
+  if (on) return <>{children}</>;
+  return <View onLayout={onLayout} style={{ minHeight: min }} />;
 }
-
-// Same sections, in the same order, as the website home page.
-type RailKey = 'newArrivals' | 'gamerRail' | 'eyeRail' | 'sunRail' | 'kidsRail' | 'accRail';
-const RAILS: { col: string; title: RailKey; sub: 'newArrSub' | 'gamerSub' | 'eyeSub' | 'sunSub' | 'kidsSub' | 'accSub'; sort?: 'CREATED_AT' }[] = [
-  { col: 'new-arrivals-all-collections', title: 'newArrivals', sub: 'newArrSub', sort: 'CREATED_AT' },
-  { col: GAMER_COLLECTION, title: 'gamerRail', sub: 'gamerSub' },
-  { col: 'eyeglasses-all-brands', title: 'eyeRail', sub: 'eyeSub' },
-  { col: 'sunglasses-all-brands', title: 'sunRail', sub: 'sunSub' },
-  { col: 'kids-collections-all-eyeglasses-and-sunglasses', title: 'kidsRail', sub: 'kidsSub' },
-  { col: 'accessories-1', title: 'accRail', sub: 'accSub' },
-];
 
 export default function HomeScreen() {
   const nav = useNavigation<Nav>();
-  const { t, row, align } = useI18n();
+  const { t, lang, row, align } = useI18n();
   const L = useL();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const focused = useIsFocused();
   const [searching, setSearching] = useState(false);
   const { list } = useNearest();
+  const { sections, refresh } = useHomeFeed();
+  const [tick, setTick] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [headerH, setHeaderH] = useState(insets.top + 112);
+  const [bodyH, setBodyH] = useState(0); // visible height of the scroll view (between the header and the tab bar)
   const y = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => { y.value = e.contentOffset.y; });
 
+  // Mount-on-approach: `reach` is the content offset that is within one screen below the viewport.
+  const view = Math.max(1, bodyH || height - headerH);
+  const [reach, setReach] = useState(view * 2);
+  useAnimatedReaction(() => Math.floor(y.value / 200), (b, prev) => {
+    if (prev !== null && b <= prev) return;
+    scheduleOnRN(setReach, (b + 1) * 200 + view * 2);
+  }, [view]);
+
   const open = useCallback((handle: string) => nav.navigate('Product', { handle }), [nav]);
   const go = useCallback((g: Go) => {
-    if (g.booking) return nav.navigate('Booking');
+    if (g.booking) return hasBranches() ? nav.navigate('Booking') : undefined;
     if (g.collection) nav.navigate('Tabs', { screen: 'Shop', params: { collection: g.collection, title: g.title } });
   }, [nav]);
+  /** Every manifest link goes through here; links to switched-off features do nothing. */
+  const follow = useCallback((l: Link, label?: string) => {
+    const title = l.title?.[lang] || label;
+    if (l.collection) return nav.navigate('Tabs', { screen: 'Shop', params: { collection: l.collection, title } });
+    if (l.product) return nav.navigate('Product', { handle: l.product });
+    switch (l.screen) {
+      case 'Booking': if (hasBranches()) nav.navigate('Booking'); return;
+      case 'Insurance': if (feature('insurance')) nav.navigate('Insurance'); return;
+      case 'Rewards': if (feature('rewards')) nav.navigate('Rewards'); return;
+      case 'Branches': nav.navigate('Tabs', { screen: 'Branches' }); return;
+      case 'TryOn': nav.navigate('Tabs', { screen: 'TryOn' }); return;
+      case 'Finder': nav.navigate('Finder'); return;
+      default: return;
+    }
+  }, [nav, lang]);
   const resume = useCallback((b: LastBrowse) => {
     nav.navigate('Tabs', { screen: 'Shop', params: b.collection ? { collection: b.collection, title: b.title } : { query: b.query ?? '', categoryId: b.categoryId } });
   }, [nav]);
+  const quick = useCallback((to: 'Booking' | 'Support' | 'Rewards' | 'OrderTrack') => {
+    if (to === 'Booking') nav.navigate('Booking');
+    else if (to === 'Support') nav.navigate('Support');
+    else if (to === 'Rewards') nav.navigate('Rewards');
+    else nav.navigate('OrderTrack');
+  }, [nav]);
+  const legal = useCallback((doc: 'privacy' | 'terms') => nav.navigate('Legal', { doc }), [nav]);
   const closeSearch = useCallback(() => setSearching(false), []);
   const nearest = list[0]?.km != null ? list[0].name : undefined;
 
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    setTick((n) => n + 1); // rails and the sale grid reload in place
+    const min = new Promise((r) => setTimeout(r, 700));
+    await Promise.all([refresh().catch(() => false), min]);
+    setRefreshing(false);
+  }, [refresh]);
+
+  const railTitle = (r: RailSection) => r.title[lang];
+  const renderSection = (sec: HomeSection): React.ReactNode => {
+    switch (sec.type) {
+      case 'hero': return <HeroCarousel slides={sec.slides} onLink={follow} scrollY={y} />;
+      case 'video': return <SaleBlock section={sec} tick={tick} onLink={follow} onOpen={open} />;
+      case 'tiles': return <CategoryTiles items={sec.items} onLink={follow} />;
+      case 'banner': return <SlimBanner image={sec.image} ratio={sec.ratio} link={sec.link} onLink={follow} />;
+      case 'rail': {
+        const title = railTitle(sec);
+        return <Rail sec={sec} title={title} tick={tick} onOpen={open}
+          onAll={() => follow({ collection: sec.collection }, sec.collection === GAMER_COLLECTION ? t('gamer') : title)} />;
+      }
+      case 'builtin':
+        switch (sec.key) {
+          case 'quickActions': return (
+            <>
+              <QuickActions onGo={quick} />
+              {/* Renders nothing while the spin wheel is off. */}
+              {showSpin && feature('rewards') ? <View style={{ marginHorizontal: GUTTER }}><SpinEntryCard /></View> : null}
+            </>
+          );
+          case 'personal': return <PersonalSections onOpen={open} onResume={resume} onCart={() => nav.navigate('Cart')} extra={<MyLensesCard />} />;
+          case 'promises': return <Promises />;
+          case 'brands': return <Brands onBrand={(h, n) => go({ collection: h, title: n })} />;
+          case 'reviews': return <Reviews />;
+          case 'branches': return hasBranches() ? <BranchesRail list={list} onAll={() => nav.navigate('Tabs', { screen: 'Branches' })} /> : null;
+          case 'eyeTest': return hasBranches() ? <EyeTestBanner onPress={() => nav.navigate('Booking')} nearest={nearest} /> : null;
+          case 'insurance': return feature('insurance') ? <InsuranceBanner onPress={() => nav.navigate('Insurance')} /> : null;
+          default: return null;
+        }
+      default: return null; // unknown section types are skipped
+    }
+  };
+
+  // The first sections paint at once; the rest mount as the user scrolls towards them.
+  const eager = useMemo(() => {
+    let n = 0;
+    for (const s of sections) { n++; if (s.type === 'video') break; }
+    return Math.max(3, Math.min(n, 4));
+  }, [sections]);
+
+  const viewport = useMemo(() => ({ y, top: headerH, bottom: headerH + (bodyH || height - headerH - insets.bottom - 62) }), [y, headerH, bodyH, height, insets.bottom]);
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <TopBar>
+      {focused && <StatusBar style="dark" />}
+      {/* Pinned header: logo, wishlist, cart and search stay on screen (white header, dark status-bar icons). */}
+      <View onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)}>
+        <TopBar compact>
           <SearchField onPress={() => setSearching(true)} />
         </TopBar>
-        <Strap />
+      </View>
+      <ViewportContext.Provider value={viewport}>
+        <Animated.ScrollView onLayout={(e) => setBodyH(e.nativeEvent.layout.height)} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingTop: 10 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.red]} tintColor={colors.red} />}>
+          <Strap />
+          {sections.map((sec, i) => (
+            <React.Fragment key={`${sec.type}-${sec.id}`}>
+              {i < eager ? renderSection(sec) : <Near reach={reach}>{renderSection(sec)}</Near>}
+            </React.Fragment>
+          ))}
 
-        <HeroCarousel onGo={go} scrollY={y} />
-        <PersonalSections onOpen={open} onResume={resume} />
-        <CategoryTiles onGo={go} />
-        <Promises />
-        <Pressable onPress={() => nav.navigate('InsuranceGuide')} accessibilityRole="button" accessibilityLabel={L('تحقق من تغطية تأمينك', 'Check your insurance coverage')}
-          style={{ marginHorizontal: 20, marginTop: 20, padding: 16, borderRadius: radius.lg, backgroundColor: colors.maroon, flexDirection: row, alignItems: 'center', gap: 12 }}>
-          <Ionicons name="shield-checkmark" size={28} color={colors.gold} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.black, fontSize: 15, color: '#fff', textAlign: align }}>{L('تحقق من تغطية تأمينك', 'Check your insurance coverage')}</Text>
-            <Text style={{ fontFamily: font.regular, fontSize: 12, color: '#F3D9DA', textAlign: align, marginTop: 2 }}>{L('اعرف كيف تستخدم تأمينك عند نظارات البركات', 'See how to use your insurance at Barakat Optical')}</Text>
-          </View>
-        </Pressable>
-
-        {RAILS.map((r, i) => (
-          <Later key={r.col} ms={i === 0 ? 0 : 500 * i}><View>
-            {r.col === GAMER_COLLECTION && <Enter><GamerPromo onPress={() => go({ collection: r.col, title: t('gamer') })} /></Enter>}
-            <RailHeading title={t(r.title)} sub={t(r.sub)} onAll={() => go({ collection: r.col, title: t(r.title) })} />
-            <ProductRail q="available_for_sale:true" sort={r.sort ?? 'BEST_SELLING'} reverse={!!r.sort} collection={r.col} onOpen={open} />
-          </View></Later>
-        ))}
-
-        <Later ms={3200}><Enter>
-          <EyeTestBanner onPress={() => nav.navigate('Booking')} nearest={nearest} />
-          <Brands onBrand={(h, n) => go({ collection: h, title: n })} />
-          <Reviews />
-          <BranchesRail list={list} onAll={() => nav.navigate('Tabs', { screen: 'Branches' })} />
-          <Pressable onPress={() => Linking.openURL(`tel:${CONTACT.tollFree}`)} accessibilityRole="button" style={{ alignItems: 'center', marginTop: 22 }}>
-            <Text style={{ fontFamily: font.regular, color: colors.muted, fontSize: 13 }}>{t('tollFree')}: ‎800 124 8882</Text>
-          </Pressable>
-          <SiteFooter />
-        </Enter></Later>
-      </Animated.ScrollView>
+          {showInsuranceGuide && feature('insurance') ? (
+            <Pressable onPress={() => nav.navigate('InsuranceGuide')} accessibilityRole="button" accessibilityLabel={L('تحقق من تغطية تأمينك', 'Check your insurance coverage')}
+              style={{ marginHorizontal: GUTTER, marginTop: 20, padding: 16, minHeight: 64, borderRadius: radius.lg, backgroundColor: colors.black, flexDirection: row, alignItems: 'center', gap: 12 }}>
+              <Ionicons name="shield-checkmark" size={28} color={colors.gold} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: font.black, fontSize: 15, color: colors.onBrand, textAlign: align }}>{L('تحقق من تغطية تأمينك', 'Check your insurance coverage')}</Text>
+                <Text style={{ fontFamily: font.regular, fontSize: 12, color: colors.onBrandSoft, textAlign: align, marginTop: 2 }}>{L('اعرف كيف تستخدم تأمينك عند نظارات البركات', 'See how to use your insurance at Barakat Optical')}</Text>
+              </View>
+            </Pressable>
+          ) : null}
+          <Near reach={reach} min={160}>
+            <Enter>
+              {CONTACT.hotline ? <Pressable onPress={() => Linking.openURL(`tel:${CONTACT.tollFree}`)} accessibilityRole="button" accessibilityLabel={`${t('tollFree')} ${CONTACT.hotlineDisplay}`} hitSlop={8} style={{ alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: 22 }}>
+                <Text style={{ fontFamily: font.regular, color: colors.muted, fontSize: 13 }}>{t('tollFree')}: ‎{CONTACT.hotlineDisplay}</Text>
+              </Pressable> : null}
+              <SiteFooter onLegal={legal} />
+            </Enter>
+          </Near>
+        </Animated.ScrollView>
+      </ViewportContext.Provider>
 
       <SearchOverlay visible={searching} onClose={closeSearch}
         onSubmit={(q) => { setSearching(false); nav.navigate('Tabs', { screen: 'Shop', params: { query: q } }); }}
@@ -137,3 +248,4 @@ export default function HomeScreen() {
     </View>
   );
 }
+

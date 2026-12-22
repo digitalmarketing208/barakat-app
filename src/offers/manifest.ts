@@ -1,11 +1,12 @@
 // Loading, caching and refreshing the offers manifest. Source: Shopify page handle "app-offers" (body = JSON).
-import { SHOPIFY } from '../config';
+import { SHOPIFY, activeCountry, cacheScope } from '../config';
 import { cacheRead, cacheWrite } from '../offline';
 import { clock } from './clock';
 import { defaultOffers, getManifest, setManifest, validateManifest } from './engine';
 import type { OffersManifest } from './types';
 
-const KEY_MANIFEST = 'offers:manifest:v1';
+// Per store: the UAE store has its own app-offers page, so its manifest is saved apart from the Saudi one.
+const keyManifest = () => `${cacheScope()}offers:manifest:v1`;
 const KEY_CLOCK = 'offers:clock:v1';
 type Saved = { manifest: OffersManifest; fetchedAt: number };
 
@@ -29,6 +30,7 @@ export function parseBody(body: string): OffersManifest | null {
 /** First run with nothing saved: the bundled manifest, but a manifest marked `sample` is never shown to customers. */
 function startManifest(): OffersManifest {
   const d = defaultOffers();
+  if (activeCountry() !== 'SA') return { ...d, offers: [] }; // the bundled offers are the Saudi store's
   const dev = typeof __DEV__ !== 'undefined' && __DEV__;
   return d.sample && !dev ? { ...d, offers: [] } : d;
 }
@@ -37,7 +39,7 @@ function startManifest(): OffersManifest {
 export function initOffers() {
   if (inited) return; inited = true;
   clock.restore(cacheRead<Partial<ReturnType<typeof clock.snapshot>>>(KEY_CLOCK));
-  const s = cacheRead<Saved>(KEY_MANIFEST);
+  const s = cacheRead<Saved>(keyManifest());
   const m = s ? validateManifest(s.manifest) : null;
   if (s && m) { setManifest(m); fetchedAt = s.fetchedAt; source = 'cache'; } else { setManifest(startManifest()); }
   emit();
@@ -68,7 +70,7 @@ export async function refreshOffers(timeoutMs = 8000): Promise<boolean> {
     if (!m) return false; // malformed JSON: keep the last good manifest
     fetchedAt = clock.now(); source = 'network';
     setManifest(m);
-    cacheWrite(KEY_MANIFEST, { manifest: m, fetchedAt } satisfies Saved);
+    cacheWrite(keyManifest(), { manifest: m, fetchedAt } satisfies Saved);
     emit();
     return true;
   } catch { return false; } finally { clearTimeout(timer); }

@@ -1,4 +1,5 @@
-import { SHOPIFY } from '../config';
+import { SHOPIFY, activeCountry } from '../config';
+import { visible } from '../catalog/visibility';
 import { Product, Variant, fetchProducts, gql } from '../shopify';
 
 type L = 'AR' | 'EN';
@@ -13,9 +14,12 @@ type RawCard = Omit<Product, 'images' | 'variants' | 'description'> & { variants
 const shape = (p: RawCard): Product => ({ ...p, description: '', images: p.featuredImage ? [p.featuredImage] : [], variants: p.variants.nodes });
 
 export type Suggest = { queries: string[]; collections: { handle: string; title: string }[]; products: Product[] };
+/** Internal collections (lens add-ons for eyeglasses / contact lens only) never show up as suggestions. */
+export const isInternalCollection = (c: { handle: string; title: string }) =>
+  /add-?lens|lens-?add-?on|addon|add-on|lens-?options?/i.test(c.handle) || /add[\s-]?lens|lens[\s-]?add[\s-]?on|lens options?|for eyeglasses and contact lens only|خيارات العدس/i.test(c.title);
 const EMPTY: Suggest = { queries: [], collections: [], products: [] };
 
-const SUGGEST = `query Suggest($q: String!, $language: LanguageCode) @inContext(language: $language) {
+const SUGGEST = `query Suggest($q: String!, $language: LanguageCode, $country: CountryCode) @inContext(language: $language, country: $country) {
   predictiveSearch(query: $q, limit: 6, limitScope: EACH, types: [PRODUCT, COLLECTION, QUERY], unavailableProducts: LAST) {
     queries { text }
     collections { handle title }
@@ -33,7 +37,7 @@ const remember = (k: string, v: Suggest) => { cache.set(k, v); if (cache.size > 
 export async function predictiveSearch(text: string, lang: L, signal?: AbortSignal): Promise<Suggest> {
   const q = text.trim();
   if (q.length < 2 || !SHOPIFY.token) return EMPTY;
-  const key = `${lang}|${q.toLowerCase()}`;
+  const key = `${activeCountry()}|${lang}|${q.toLowerCase()}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const ctl = new AbortController();
@@ -44,7 +48,7 @@ export async function predictiveSearch(text: string, lang: L, signal?: AbortSign
     const res = await fetch(`https://${SHOPIFY.domain}/api/${SHOPIFY.apiVersion}/graphql.json`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Shopify-Storefront-Access-Token': SHOPIFY.token },
-      body: JSON.stringify({ query: SUGGEST, variables: { q, language: lang } }),
+      body: JSON.stringify({ query: SUGGEST, variables: { q, language: lang, country: activeCountry() } }),
       signal: ctl.signal,
     });
     if (!res.ok) throw new Error(`Shopify ${res.status}`);
@@ -53,8 +57,8 @@ export async function predictiveSearch(text: string, lang: L, signal?: AbortSign
     if (!ps) throw new Error('no predictiveSearch');
     return remember(key, {
       queries: ((ps.queries ?? []) as { text: string }[]).map((x) => x.text).filter((x) => x && x.toLowerCase() !== q.toLowerCase()).slice(0, 5),
-      collections: (ps.collections ?? []) as Suggest['collections'],
-      products: ((ps.products ?? []) as RawCard[]).map(shape),
+      collections: ((ps.collections ?? []) as Suggest['collections']).filter((c) => !isInternalCollection(c)),
+      products: visible(((ps.products ?? []) as RawCard[]).map(shape)),
     });
   } catch (e) {
     if (signal?.aborted) throw e;
@@ -67,13 +71,29 @@ export async function predictiveSearch(text: string, lang: L, signal?: AbortSign
   }
 }
 
+/** Arabic users also type English words (and the reverse): ask both languages and merge, the UI language's answer first. */
+export async function predictiveSearchBoth(text: string, lang: L, signal?: AbortSignal): Promise<Suggest> {
+  const other: L = lang === 'AR' ? 'EN' : 'AR';
+  const [a, b] = await Promise.all([
+    predictiveSearch(text, lang, signal).catch((e) => { if (signal?.aborted) throw e; return EMPTY; }),
+    predictiveSearch(text, other, signal).catch((e) => { if (signal?.aborted) throw e; return EMPTY; }),
+  ]);
+  const uniq = <T,>(xs: T[], k: (x: T) => string) => { const m = new Map<string, T>(); for (const x of xs) if (!m.has(k(x))) m.set(k(x), x); return [...m.values()]; };
+  return {
+    queries: uniq([...a.queries, ...b.queries], (x) => x.toLowerCase()).slice(0, 6),
+    collections: uniq([...a.collections, ...b.collections], (x) => x.handle).slice(0, 6),
+    products: uniq([...a.products, ...b.products], (x) => x.id).slice(0, 8),
+  };
+}
+
+// New (WP-B): every list here passes through visible(); fetchByHandles drops internal handles (recently viewed).
 /** Card data for a list of product handles (recently viewed), in the same order. Disk-cached by gql. */
 export async function fetchByHandles(handles: string[], lang: L): Promise<Product[]> {
   const list = handles.filter((h) => !/["\\\s]/.test(h)).slice(0, 12);
   if (!list.length) return [];
   const body = list.map((h, i) => `p${i}: product(handle: "${h}") { ${CARD} }`).join('\n');
   const data = await gql<Record<string, RawCard | null>>(`query Recent { ${body} }`, undefined, lang);
-  return list.map((_, i) => data[`p${i}`]).filter((p): p is RawCard => !!p).map(shape);
+  return list.map((_, i) => data[`p${i}`]).filter((p): p is RawCard => !!p).map(shape).filter((p) => visible([p]).length > 0);
 }
 
 export type Page = { products: Product[]; hasNext: boolean; cursor: string | null; missing?: boolean };
@@ -91,5 +111,5 @@ export async function fetchCollectionPage(handle: string, o: {
     { handle, first: o.first, after: o.after, sk: o.sort, rev: o.reverse, filters: o.filters }, o.lang);
   if (!data.collection) return { products: [], hasNext: false, cursor: null, missing: true };
   const c = data.collection.products;
-  return { products: c.nodes.map(shape), hasNext: c.pageInfo.hasNextPage, cursor: c.pageInfo.endCursor };
+  return { products: visible(c.nodes.map(shape)), hasNext: c.pageInfo.hasNextPage, cursor: c.pageInfo.endCursor };
 }

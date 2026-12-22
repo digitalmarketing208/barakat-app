@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { Product, ShopifyConfigError, SortKey, fetchProducts, sized } from '../shopify';
 import { useI18n } from '../i18n';
 import { CATEGORIES, SORTS } from '../catalog';
+import { visible } from '../catalog/visibility';
 import { Page, fetchCollectionPage } from './api';
 import { Filters, buildColFilters, buildQuery, countActive, matches } from './filters';
 
@@ -42,7 +43,7 @@ export function useCatalog({ text, cat, collection, filters, sortId, pageSize = 
           const r = await fetchCollectionPage(col, { first: pageSize, after: cursor.current, sort: sort.col, reverse: sort.reverse, filters: buildColFilters(filters), lang: l });
           // Unknown or unpublished collection: fall back to the search query so the screen is never a dead end.
           const dead = r.missing || (cursor.current === null && r.products.length === 0 && countActive(filters) === 0);
-          if (!dead) return { ...r, products: r.products.filter((p) => matches(p, filters)) };
+          if (!dead) return { ...r, products: visible(r.products).filter((p) => matches(p, filters)) };
           viaSearch.current = true;
         }
         // "Featured" on a text search means best match first (RELEVANCE is a valid ProductSortKeys value the shared type omits).

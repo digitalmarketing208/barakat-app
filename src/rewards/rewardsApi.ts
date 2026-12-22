@@ -130,6 +130,8 @@ export interface JoinBody {
   consent_program: true;
   consent_marketing: boolean;
   referrer_mobile?: string;
+  /** API v1.3: where the member joined (the app always sends 'app'). */
+  channel?: 'app' | 'web';
 }
 export interface JoinResponse { member: Member; bonus_points: number }
 export interface RedeemRequestResponse extends ChallengeResponse { sar_value: number }

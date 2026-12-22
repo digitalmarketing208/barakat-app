@@ -1,6 +1,6 @@
 // Compact offline catalog snapshot: record types, builders, gzip codec, page hashing and the local query engine.
 // PURE module (no React Native / Expo imports) so plain-Node scripts and tests can load it.
-import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
+import { Gunzip, gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 import type { Collection, Product, SortKey, Variant } from '../shopify';
 
 /** Variant: [numericId, title ('' for the default one), price, available 0/1, optionValues, imageIdx (-1 none), compareAt (0 none)] */
@@ -79,6 +79,35 @@ export function decode(bytes: Uint8Array): Snapshot | null {
   try { const s = JSON.parse(strFromU8(gunzipSync(bytes))) as Snapshot; return s && s.v === 1 && Array.isArray(s.pages) ? s : null; } catch { return null; }
 }
 
+/** Lets the UI thread breathe between chunks of a long job. Callers on React Native may pass an InteractionManager-based one. */
+export type Yield = () => Promise<void>;
+const tick: Yield = () => new Promise((r) => setTimeout(r, 0));
+const GUNZIP_STEP = 256 * 1024;
+
+/**
+ * Same result as decode(), but unzips in slices with a yield between them, so opening a multi-MB snapshot does not
+ * freeze a low-end phone for one long stretch. (The final JSON.parse is still one step; load stays chunked.)
+ */
+export async function decodeAsync(bytes: Uint8Array, yieldFn: Yield = tick): Promise<Snapshot | null> {
+  try {
+    const parts: Uint8Array[] = []; let total = 0;
+    const gz = new Gunzip({}, (chunk) => { parts.push(chunk); total += chunk.length; });
+    for (let o = 0; o < bytes.length; o += GUNZIP_STEP) {
+      const end = Math.min(bytes.length, o + GUNZIP_STEP);
+      gz.push(bytes.subarray(o, end), end === bytes.length);
+      await yieldFn();
+    }
+    const all = new Uint8Array(total);
+    let at = 0;
+    for (const c of parts) { all.set(c, at); at += c.length; }
+    parts.length = 0;
+    const text = strFromU8(all);
+    await yieldFn();
+    const s = JSON.parse(text) as Snapshot;
+    return s && s.v === 1 && Array.isArray(s.pages) ? s : null;
+  } catch { return null; }
+}
+
 // ---------- loaded (indexed) snapshot ----------
 export type Loaded = {
   snap: Snapshot; recs: PRec[]; byHandle: Map<string, number>; hay: string[]; cols: Map<string, { title: string; img: string; items: number[] }>;
@@ -90,14 +119,33 @@ export const norm = (s: string): string => s.toLowerCase()
   .replace(/[ً-ٰٟـ‎‏]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
   .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660));
 
-export function load(snap: Snapshot, currency = CUR): Loaded {
+const hayOf = (r: PRec) => norm(`${r[2]} ${r[3]} ${r[4]} ${r[5].join(' ')} ${r[13].map((v) => v[1]).join(' ')} ${r[1].replace(/-/g, ' ')}`);
+function indexRecs(snap: Snapshot) {
   const recs: PRec[] = [];
   const byHandle = new Map<string, number>();
   for (const pg of snap.pages) for (const r of pg.r) { if (byHandle.has(r[1])) continue; byHandle.set(r[1], recs.length); recs.push(r); }
-  const hay = recs.map((r) => norm(`${r[2]} ${r[3]} ${r[4]} ${r[5].join(' ')} ${r[13].map((v) => v[1]).join(' ')} ${r[1].replace(/-/g, ' ')}`));
+  return { recs, byHandle };
+}
+function colsOf(snap: Snapshot) {
   const cols = new Map<string, { title: string; img: string; items: number[] }>();
   for (const c of snap.cols) cols.set(c[0], { title: c[1], img: c[2], items: c[3] });
-  return { snap, recs, byHandle, hay, cols, currency };
+  return cols;
+}
+
+export function load(snap: Snapshot, currency = CUR): Loaded {
+  const { recs, byHandle } = indexRecs(snap);
+  return { snap, recs, byHandle, hay: recs.map(hayOf), cols: colsOf(snap), currency };
+}
+
+/** Same as load(), but builds the search index in slices with a yield between them (no long UI freeze). */
+export async function loadAsync(snap: Snapshot, currency = CUR, yieldFn: Yield = tick): Promise<Loaded> {
+  const { recs, byHandle } = indexRecs(snap);
+  const hay: string[] = new Array<string>(recs.length);
+  for (let i = 0; i < recs.length; i++) {
+    hay[i] = hayOf(recs[i]);
+    if (i % 250 === 249) await yieldFn();
+  }
+  return { snap, recs, byHandle, hay, cols: colsOf(snap), currency };
 }
 
 export type ImgResolver = (fullUrl: string) => string;

@@ -1,4 +1,9 @@
 // Saudi address model, validators and Shopify MailingAddress mapping. Pure TS (no RN imports) so it is testable in Node.
+// Country-aware: the Saudi National Address fields (building no., postal code) are required only for 'SA';
+// for 'AE' the mobile is +971 and the building / postal code are optional (the UAE has no postal codes).
+import type { CountryCode } from '../config';
+
+const CC: Record<CountryCode, string> = { SA: '966', AE: '971' };
 
 export type SaudiAddress = {
   fullName: string;
@@ -24,18 +29,22 @@ const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 /** Convert Arabic-Indic digits to ASCII and trim. */
 export const asciiDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).trim();
 
-/** Normalise any accepted Saudi mobile input to local form 05xxxxxxxx; returns '' if unrecognised. */
-export function normalizeMobile(raw: string): string {
+/** Normalise any accepted mobile input of the country to local form 05xxxxxxxx; returns '' if unrecognised. */
+export function normalizeMobile(raw: string, country: CountryCode = 'SA'): string {
   let s = asciiDigits(raw).replace(/[\s\-().]/g, '');
   if (s.startsWith('+')) s = s.slice(1);
   if (s.startsWith('00')) s = s.slice(2);
-  if (s.startsWith('966')) s = s.slice(3);
+  if (s.startsWith(CC[country])) s = s.slice(3);
   if (s.startsWith('0')) s = s.slice(1);
   return /^5\d{8}$/.test(s) ? '0' + s : '';
 }
 export const isSaudiMobile = (s: string) => normalizeMobile(s) !== '';
-/** International form 9665xxxxxxxx (for Shopify phone use +966...). */
-export const toInternationalMobile = (s: string) => { const n = normalizeMobile(s); return n ? '966' + n.slice(1) : ''; };
+export const isMobileFor = (country: CountryCode, s: string) => normalizeMobile(s, country) !== '';
+/** International form 9665xxxxxxxx / 9715xxxxxxxx (for Shopify phone use +966... / +971...). */
+export const toInternationalMobile = (s: string, country: CountryCode = 'SA') => {
+  const n = normalizeMobile(s, country);
+  return n ? CC[country] + n.slice(1) : '';
+};
 
 export const isBuildingNo = (s: string) => /^\d{4}$/.test(asciiDigits(s));
 export const isAdditionalNo = (s: string) => /^\d{4}$/.test(asciiDigits(s));
@@ -48,45 +57,46 @@ export type ErrorCode = 'required' | 'invalid';
 export type AddressErrors = Partial<Record<FieldKey, ErrorCode>>;
 
 /** Returns {} when valid. additionalNo and shortAddress are optional but validated when present. */
-export function validateAddress(a: SaudiAddress): AddressErrors {
+export function validateAddress(a: SaudiAddress, country: CountryCode = 'SA'): AddressErrors {
   const e: AddressErrors = {};
   if (a.fullName.trim().length < 2) e.fullName = a.fullName.trim() ? 'invalid' : 'required';
-  if (!a.mobile.trim()) e.mobile = 'required'; else if (!isSaudiMobile(a.mobile)) e.mobile = 'invalid';
+  if (!a.mobile.trim()) e.mobile = 'required'; else if (!isMobileFor(country, a.mobile)) e.mobile = 'invalid';
   if (!a.city.trim()) e.city = 'required';
   if (!a.district.trim()) e.district = 'required';
   if (!a.street.trim()) e.street = 'required';
+  if (country !== 'SA') return e; // Saudi National Address fields below
   if (!a.buildingNo.trim()) e.buildingNo = 'required'; else if (!isBuildingNo(a.buildingNo)) e.buildingNo = 'invalid';
   if (a.additionalNo.trim() && !isAdditionalNo(a.additionalNo)) e.additionalNo = 'invalid';
   if (!a.postalCode.trim()) e.postalCode = 'required'; else if (!isPostalCode(a.postalCode)) e.postalCode = 'invalid';
   if (a.shortAddress.trim() && !isShortAddress(a.shortAddress)) e.shortAddress = 'invalid';
   return e;
 }
-export const isValidAddress = (a: SaudiAddress) => Object.keys(validateAddress(a)).length === 0;
+export const isValidAddress = (a: SaudiAddress, country: CountryCode = 'SA') => Object.keys(validateAddress(a, country)).length === 0;
 
 /** Shopify MailingAddressInput-compatible shape (Storefront/Admin: firstName/lastName optional, name split below). */
 export type ShopifyMailingAddress = {
   firstName: string; lastName: string;
   address1: string; address2: string;
-  city: string; zip: string; country: 'SA'; countryCode: 'SA'; phone: string;
+  city: string; zip: string; country: CountryCode; countryCode: CountryCode; phone: string;
 };
 
 const SEP = ' · ';
-export function toShopifyAddress(a: SaudiAddress): ShopifyMailingAddress {
+export function toShopifyAddress(a: SaudiAddress, country: CountryCode = 'SA'): ShopifyMailingAddress {
   const parts = a.fullName.trim().split(/\s+/);
   const firstName = parts[0] ?? '';
   const lastName = parts.slice(1).join(' ');
   const b = asciiDigits(a.buildingNo);
   const a2: string[] = [a.district.trim()];
-  const sa = normalizeShortAddress(a.shortAddress);
+  const sa = country === 'SA' ? normalizeShortAddress(a.shortAddress) : '';
   if (sa) a2.push(`Short address: ${sa}`);
-  const ad = asciiDigits(a.additionalNo);
+  const ad = country === 'SA' ? asciiDigits(a.additionalNo) : '';
   if (ad) a2.push(`Additional no. ${ad}`);
   return {
     firstName, lastName,
-    address1: `${a.street.trim()}, building ${b}`,
+    address1: b ? `${a.street.trim()}, building ${b}` : a.street.trim(),
     address2: a2.join(SEP),
-    city: a.city.trim(), zip: asciiDigits(a.postalCode), country: 'SA', countryCode: 'SA',
-    phone: '+' + (toInternationalMobile(a.mobile) || asciiDigits(a.mobile)),
+    city: a.city.trim(), zip: asciiDigits(a.postalCode), country, countryCode: country,
+    phone: '+' + (toInternationalMobile(a.mobile, country) || asciiDigits(a.mobile)),
   };
 }
 
@@ -96,7 +106,7 @@ export type ShopifyAddressLike = Partial<{
 }>;
 
 /** Inverse of toShopifyAddress. Lat/lng/notes are not stored by Shopify, so they come back empty. */
-export function fromShopifyAddress(m: ShopifyAddressLike): SaudiAddress {
+export function fromShopifyAddress(m: ShopifyAddressLike, country: CountryCode = 'SA'): SaudiAddress {
   const out = emptyAddress();
   out.fullName = (m.name ?? [m.firstName, m.lastName].filter(Boolean).join(' ')).trim();
   const a1 = (m.address1 ?? '').trim();
@@ -115,7 +125,7 @@ export function fromShopifyAddress(m: ShopifyAddressLike): SaudiAddress {
   out.district = rest.join(SEP);
   out.city = (m.city ?? '').trim();
   out.postalCode = (m.zip ?? '').trim();
-  out.mobile = normalizeMobile(m.phone ?? '') || (m.phone ?? '');
+  out.mobile = normalizeMobile(m.phone ?? '', country) || (m.phone ?? '');
   return out;
 }
 

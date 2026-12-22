@@ -2,7 +2,7 @@
   "expo": {
     "name": "Barakat Optical",
     "slug": "barakat-optical",
-    "version": "1.0.0",
+    "version": "2.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -18,13 +18,53 @@
       "supportsTablet": true,
       "bundleIdentifier": "sa.com.barakatoptical.app",
       "infoPlist": {
-        "NSCameraUsageDescription": "Virtual try-on uses the front camera, and you can photograph your prescription. / تستخدم الكاميرا لتجربة النظارة الافتراضية ولتصوير وصفتك الطبية",
-        "NSPhotoLibraryUsageDescription": "Choose a photo of your prescription to send to us. / اختر صورة وصفتك الطبية لإرسالها إلينا",
-        "NSLocationWhenInUseUsageDescription": "Your location is used to show your nearest branch. / يُستخدم موقعك لعرض أقرب فرع إليك"
+        "NSCameraUsageDescription": "Virtual try-on uses the front camera, and you can photograph your prescription or a receipt.",
+        "NSPhotoLibraryUsageDescription": "Choose a photo of your prescription to send to us.",
+        "NSLocationWhenInUseUsageDescription": "Your location is used to show your nearest branch.",
+        "CFBundleAllowMixedLocalizations": true,
+        "NSAdvertisingAttributionReportEndpoint": "https://go.barakatoptical.com.sa"
       },
       "config": {
         "usesNonExemptEncryption": false
-      }
+      },
+      "associatedDomains": [
+        "applinks:barakatoptical.com.sa",
+        "applinks:www.barakatoptical.com.sa",
+        "applinks:go.barakatoptical.com.sa"
+      ],
+      "privacyManifests": {
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1",
+              "0A2A.1",
+              "3B52.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "E174.1",
+              "85F4.1"
+            ]
+          }
+        ],
+        "NSPrivacyTracking": false
+      },
+      "buildNumber": "240"
     },
     "android": {
       "package": "sa.com.barakatoptical.app",
@@ -44,8 +84,106 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.READ_MEDIA_VIDEO",
-        "android.permission.READ_MEDIA_AUDIO"
-      ]
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.WRITE_SETTINGS",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.ACTIVITY_RECOGNITION"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "barakatoptical.com.sa",
+              "pathPrefix": "/products"
+            },
+            {
+              "scheme": "https",
+              "host": "barakatoptical.com.sa",
+              "pathPrefix": "/collections"
+            },
+            {
+              "scheme": "https",
+              "host": "barakatoptical.com.sa",
+              "pathPrefix": "/cart"
+            },
+            {
+              "scheme": "https",
+              "host": "barakatoptical.com.sa",
+              "pathPrefix": "/pages/rewards"
+            },
+            {
+              "scheme": "https",
+              "host": "barakatoptical.com.sa",
+              "pathPrefix": "/pages/branches"
+            },
+            {
+              "scheme": "https",
+              "host": "barakatoptical.com.sa",
+              "pathPrefix": "/account/orders"
+            },
+            {
+              "scheme": "https",
+              "host": "www.barakatoptical.com.sa",
+              "pathPrefix": "/products"
+            },
+            {
+              "scheme": "https",
+              "host": "www.barakatoptical.com.sa",
+              "pathPrefix": "/collections"
+            },
+            {
+              "scheme": "https",
+              "host": "www.barakatoptical.com.sa",
+              "pathPrefix": "/cart"
+            },
+            {
+              "scheme": "https",
+              "host": "www.barakatoptical.com.sa",
+              "pathPrefix": "/pages/rewards"
+            },
+            {
+              "scheme": "https",
+              "host": "www.barakatoptical.com.sa",
+              "pathPrefix": "/pages/branches"
+            },
+            {
+              "scheme": "https",
+              "host": "www.barakatoptical.com.sa",
+              "pathPrefix": "/account/orders"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        },
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "go.barakatoptical.com.sa",
+              "pathPrefix": "/l/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ],
+      "allowBackup": false,
+      "versionCode": 240
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -66,7 +204,9 @@
               "ar",
               "en"
             ]
-          }
+          },
+          "supportsRTL": false,
+          "forcesRTL": false
         }
       ],
       "expo-sharing",
@@ -75,30 +215,32 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Virtual try-on uses the front camera, and you can photograph your prescription. / تستخدم الكاميرا لتجربة النظارة الافتراضية ولتصوير وصفتك الطبية",
+          "cameraPermission": "Virtual try-on uses the front camera, and you can photograph your prescription or a receipt.",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a photo of your prescription to send to us. / اختر صورة وصفتك الطبية لإرسالها إلينا",
-          "cameraPermission": "Virtual try-on uses the front camera, and you can photograph your prescription. / تستخدم الكاميرا لتجربة النظارة الافتراضية ولتصوير وصفتك الطبية",
+          "photosPermission": "Choose a photo of your prescription to send to us.",
+          "cameraPermission": "Virtual try-on uses the front camera, and you can photograph your prescription or a receipt.",
           "microphonePermission": false
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Your location is used to show your nearest branch. / يُستخدم موقعك لعرض أقرب فرع إليك",
+          "locationWhenInUsePermission": "Your location is used to show your nearest branch.",
           "isAndroidBackgroundLocationEnabled": false,
-          "isIosBackgroundLocationEnabled": false
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
         }
       ],
       [
         "expo-notifications",
         {
-          "color": "#DD1721"
+          "color": "#DD1721",
+          "defaultChannel": "default"
         }
       ],
       [
@@ -114,7 +256,7 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Unlock your Barakat account with Face ID"
+          "faceIDPermission": "Unlock your Barakat account and confirm rewards with Face ID."
         }
       ]
     ],
@@ -124,6 +266,12 @@
     "updates": {
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
+    },
+    "description": "Barakat Optical — eyeglasses, sunglasses, contact lenses, free eye tests and Barakat Rewards.",
+    "primaryColor": "#DD1721",
+    "extra": {
+      "supportsRTL": false,
+      "forcesRTL": false
     }
   }
 }

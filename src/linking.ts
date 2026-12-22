@@ -1,0 +1,63 @@
+// Deep links: barakat://... (push taps, WhatsApp bot, QR posters) and https://barakatoptical.com.sa/... (shared links).
+// Website paths are mapped so a shared product or collection link opens the same page in the app.
+import type { LinkingOptions } from '@react-navigation/native';
+import type { RootParams } from './types';
+import { COUNTRIES, STORES, StoreConfig, CountryCode } from './config';
+
+/** https prefixes (bare + www) of every configured store's domain and website, Saudi first. Pure, exported for tests. */
+export function storePrefixes(stores: Record<CountryCode, Pick<StoreConfig, 'enabled' | 'domain' | 'siteUrl'>> = STORES): string[] {
+  const out: string[] = [];
+  for (const c of COUNTRIES) {
+    const st = stores[c];
+    if (!st.enabled) continue;
+    const hosts = [st.domain, st.siteUrl.replace(/^https?:\/\//, '').replace(/\/.*$/, '')];
+    for (const h of hosts) {
+      const bare = h.trim().toLowerCase().replace(/^www\./, '');
+      if (!bare || bare.endsWith('.myshopify.com')) continue;
+      for (const p of [`https://${bare}`, `https://www.${bare}`]) if (!out.includes(p)) out.push(p);
+    }
+  }
+  return out;
+}
+
+export const linking: LinkingOptions<RootParams> = {
+  // Both stores' website domains (the UAE one only once that store is configured). Universal / app links for a new
+  // domain also need it in app.json associatedDomains + intentFilters (native rebuild).
+  prefixes: ['barakat://', ...storePrefixes()],
+  config: {
+    screens: {
+      Tabs: {
+        screens: {
+          Home: 'home',
+          Shop: { path: 'collections/:collection', parse: { collection: (v: string) => decodeURIComponent(v) } },
+          TryOn: 'try-on/:handle?',
+          Branches: 'pages/branches',
+          More: 'more',
+        },
+      },
+      Product: 'products/:handle',
+      Cart: 'cart',
+      Wishlist: 'wishlist',
+      Finder: 'finder',
+      Prescription: 'prescription',
+      Booking: 'book/:branch?',
+      LensGuide: 'lenses',
+      // Website page path plus the short form used in push payloads (barakat://rewards).
+      Rewards: { path: 'pages/rewards', alias: ['rewards'] },
+      Plans: 'plans',
+      ReceiptScan: 'receipt',
+      Account: 'account',
+      SignIn: 'sign-in',
+      Spin: 'spin',
+      Support: 'support',
+      OrderTrack: 'account/orders/:order?',
+      Insurance: 'pages/insurance-check',
+      RateUs: 'pages/rate-us',
+      Qitaf: 'qitaf',
+      Legal: 'legal/:doc',
+    },
+  },
+};
+
+/** Navigation route for a barakat:// or store URL, used for notification taps. */
+export const isAppUrl = (url: string) => linking.prefixes.some((p) => url.startsWith(p));

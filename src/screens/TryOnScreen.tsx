@@ -7,7 +7,7 @@ import * as Sharing from 'expo-sharing';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { captureRef } from 'react-native-view-shot';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { useRoute, RouteProp, useNavigation, useIsFocused } from '@react-navigation/native';
@@ -15,8 +15,10 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
-import { Button, Chip, T } from '../ui';
+import { Button, Chip, FocusedStatusBar, T } from '../ui';
 import { Product, fetchProduct, sized } from '../shopify';
+import { useStore } from '../store';
+import { quickVariant } from '../product/api';
 import { useProducts } from '../useProducts';
 import { FaceSample, computeFit, speedBoost, stepAngle, stepToward, DEAD_PX } from '../tryon/fit';
 import type { RootParams, TabParams } from '../types';
@@ -26,6 +28,7 @@ type AutoMod = typeof import('../tryon/AutoCamera');
 type Shoot = import('../tryon/AutoCamera').ShootFn;
 let Auto: AutoMod | null = null;
 if (Platform.OS !== 'web') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy/optional module, keeps web and cold start light
   try { Auto = require('../tryon/AutoCamera') as AutoMod; } catch { Auto = null; }
 }
 
@@ -39,9 +42,14 @@ const TINTS = [
 type Perm = { granted: boolean; loading: boolean; request: () => void };
 type Frozen = { uri: string; mirror: boolean; composite: boolean };
 const LOST_MS = 400;
+/** Bottom padding of the tray and result bar: clears the raised centre tab button, not the system bar (the tab bar does that). */
+const TRAY_PAD = 34;
 
 function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   const insets = useSafeAreaInsets();
+  const { addToCart } = useStore();
+  const [addBusy, setAddBusy] = useState(false);
+  const [added, setAdded] = useState(false);
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const route = useRoute<RouteProp<TabParams, 'TryOn'>>();
   const focused = useIsFocused();
@@ -313,23 +321,48 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
     } catch { say(L('تعذر فتح المعرض', 'Could not open the gallery')); }
   };
 
-  if (perm.loading) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
+  if (perm.loading) return <View style={{ flex: 1, backgroundColor: '#000' }}><FocusedStatusBar style="light" /></View>;
   if (!perm.granted) {
     return (
       <View style={[s.center, { paddingTop: insets.top }]}>
         <Ionicons name="camera-outline" size={56} color={colors.red} />
         <T style={{ textAlign: 'center', fontFamily: font.bold, fontSize: 17 }}>{t('camPerm')}</T>
         <Button title={t('grant')} onPress={perm.request} />
-        <Pressable onPress={() => { Linking.openSettings().catch(() => {}); }} accessibilityRole="button" hitSlop={10}>
+        <Pressable accessibilityLabel={L('فتح الإعدادات', 'Open settings')} onPress={() => { Linking.openSettings().catch(() => {}); }} accessibilityRole="button" hitSlop={10} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center' }}>
           <Text style={{ color: colors.red, fontFamily: font.medium, fontSize: 14 }}>{L('فتح الإعدادات', 'Open settings')}</Text>
         </Pressable>
       </View>
     );
   }
 
+  const addPicked = async () => {
+    if (!picked || addBusy) return;
+    const v = quickVariant(picked);
+    if (!v) { nav.navigate('Product', { handle: picked.handle }); return; } // options to choose: the product page does it
+    setAddBusy(true);
+    try { await addToCart(v.id); setAdded(true); setTimeout(() => { if (mounted.current) setAdded(false); }, 2500); } catch { say(L('تعذّرت الإضافة، حاول مرة أخرى', 'Could not add, please try again')); } finally { if (mounted.current) setAddBusy(false); }
+  };
   const tn = TINTS.find((x) => x.id === tint)!;
   const hint = camErr ? L('تعذر تشغيل الكاميرا', 'Camera unavailable') : auto ? (tracking ? t('tryOnAuto') : t('tryOnNoFace')) : t('tryOnHint');
   const plainImg = custom ?? pickedImg;
+  // Clear way from the frame on the face to its product page (and from there to the cart).
+  const viewProduct = picked ? (
+    <View style={{ gap: 8 }}>
+    <Pressable accessibilityLabel={`${L('عرض المنتج', 'View product')}: ${picked.title}`} accessibilityRole="button"
+      onPress={() => nav.navigate('Product', { handle: picked.handle })} style={[s.view, { flexDirection: row }]}>
+      <Ionicons name="glasses-outline" size={18} color={colors.onBrand} />
+      <View style={{ flexShrink: 1 }}>
+        <Text style={s.viewTxt}>{L('عرض المنتج', 'View product')}</Text>
+        <Text numberOfLines={1} style={s.viewSub}>{picked.title}</Text>
+      </View>
+      <Ionicons name={rtl ? 'chevron-back' : 'chevron-forward'} size={16} color={colors.onBrand} />
+    </Pressable>
+    <Pressable testID="tryon-add" accessibilityRole="button" accessibilityLabel={L('أضف للسلة', 'Add to cart')} disabled={addBusy} onPress={addPicked} style={[s.view, { flexDirection: row, backgroundColor: colors.red, marginTop: 0 }]}>
+      <Ionicons name={added ? 'checkmark' : 'bag-add-outline'} size={18} color={colors.onBrand} />
+      <Text style={s.viewTxt}>{added ? L('تمت الإضافة', 'Added') : L('أضف للسلة', 'Add to cart')}</Text>
+    </Pressable>
+    </View>
+  ) : null;
 
   const overlayBody = (
     <>
@@ -348,6 +381,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }} onLayout={onLayout}>
+      <FocusedStatusBar style="light" />
       <View ref={liveRef} collapsable={false} style={StyleSheet.absoluteFill}>
         {auto && Auto
           ? <Auto.AutoCamera facing={facing} active={focused && appActive && !frozen} onFace={onFace} onError={() => { if (mounted.current) setCamErr(true); }} shootRef={shootRef} />
@@ -369,10 +403,10 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
       )}
 
       {cutBusy && !frozen && (
-        <View pointerEvents="none" style={s.spinner}><ActivityIndicator color="#fff" size="large" /></View>
+        <View pointerEvents="none" style={s.spinner}><ActivityIndicator color={colors.onBrand} size="large" /></View>
       )}
       {(busy && !!frozen) && (
-        <View pointerEvents="none" style={s.spinner}><ActivityIndicator color="#fff" size="large" /></View>
+        <View pointerEvents="none" style={s.spinner}><ActivityIndicator color={colors.onBrand} size="large" /></View>
       )}
 
       {!frozen && (
@@ -380,15 +414,15 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
           <View style={s.hintPill}>
             <View style={{ flexDirection: row, alignItems: 'center', gap: 6 }}>
               {auto && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tracking ? colors.success : colors.amber }} />}
-              <Text style={{ color: '#fff', fontFamily: font.medium, fontSize: 13 }}>{hint}</Text>
+              <Text style={{ color: colors.onBrand, fontFamily: font.medium, fontSize: 13 }}>{hint}</Text>
             </View>
           </View>
           <View style={{ flexDirection: row, gap: 8 }}>
             <Pressable style={s.round} onPress={resetAdjust} accessibilityRole="button" accessibilityLabel={t('reset')}>
-              <Ionicons name="refresh" size={20} color="#fff" />
+              <Ionicons name="refresh" size={20} color={colors.onBrand} />
             </Pressable>
             <Pressable style={s.round} onPress={() => { setFacing((f) => (f === 'front' ? 'back' : 'front')); setCamErr(false); lastSeenJs.current = 0; snap.set(true); }} accessibilityRole="button" accessibilityLabel={t('flip')}>
-              <Ionicons name="camera-reverse-outline" size={22} color="#fff" />
+              <Ionicons name="camera-reverse-outline" size={22} color={colors.onBrand} />
             </Pressable>
           </View>
         </View>
@@ -396,34 +430,39 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
 
       {toast ? (
         <View pointerEvents="none" style={[s.toast, { top: insets.top + 64 }]}>
-          <Text style={{ color: '#fff', fontFamily: font.medium, fontSize: 13, textAlign: 'center' }}>{toast}</Text>
+          <Text style={{ color: colors.onBrand, fontFamily: font.medium, fontSize: 13, textAlign: 'center' }}>{toast}</Text>
         </View>
       ) : null}
 
       {frozen ? (
-        <View style={[s.resultBar, { paddingBottom: insets.bottom + 24, flexDirection: row }]}>
-          <Pressable style={[s.pill, { backgroundColor: 'rgba(0,0,0,0.6)' }]} onPress={retake} accessibilityRole="button" accessibilityLabel={L('إعادة التقاط', 'Retake')}>
-            <Ionicons name="refresh" size={18} color="#fff" />
-            <Text style={s.pillTxt}>{L('إعادة التقاط', 'Retake')}</Text>
-          </Pressable>
-          <Pressable style={[s.pill, { backgroundColor: colors.red, opacity: outUri ? 1 : 0.5 }]} disabled={!outUri} onPress={share} accessibilityRole="button" accessibilityLabel={L('مشاركة', 'Share')}>
-            <Ionicons name="share-outline" size={18} color="#fff" />
-            <Text style={s.pillTxt}>{L('مشاركة', 'Share')}</Text>
-          </Pressable>
+        // The screen already sits above the tab bar: only the centre try-on button (about 22dp) needs clearing.
+        <View style={[s.resultBar, { paddingBottom: TRAY_PAD }]}>
+          <View style={{ flexDirection: row, gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Pressable style={[s.pill, { flexDirection: row, backgroundColor: 'rgba(0,0,0,0.6)' }]} onPress={retake} accessibilityRole="button" accessibilityLabel={L('إعادة التقاط', 'Retake')}>
+              <Ionicons name="refresh" size={18} color={colors.onBrand} />
+              <Text style={s.pillTxt}>{L('إعادة التقاط', 'Retake')}</Text>
+            </Pressable>
+            <Pressable style={[s.pill, { flexDirection: row, backgroundColor: colors.red, opacity: outUri ? 1 : 0.5 }]} disabled={!outUri} onPress={share} accessibilityRole="button" accessibilityLabel={L('مشاركة', 'Share')} accessibilityState={{ disabled: !outUri }}>
+              <Ionicons name="share-outline" size={18} color={colors.onBrand} />
+              <Text style={s.pillTxt}>{L('مشاركة', 'Share')}</Text>
+            </Pressable>
+          </View>
+          {picked && !custom && viewProduct}
         </View>
       ) : (
-        <View style={[s.bottom, { paddingBottom: insets.bottom + 90 }]}>
+        <View style={[s.bottom, { paddingBottom: TRAY_PAD }]}>
           <View style={{ alignItems: 'center', marginBottom: 10 }}>
             <Pressable onPress={takePicture} disabled={busy || camErr} accessibilityRole="button" accessibilityLabel={t('snap')}
               style={[s.shutter, (busy || camErr) && { opacity: 0.5 }]}>
               <View style={s.shutterIn} />
             </Pressable>
           </View>
-          <View style={{ flexDirection: row, gap: 8, paddingHorizontal: 16, marginBottom: 10 }}>
-            {TINTS.map((x) => <Chip key={x.id} label={t(x.key)} active={tint === x.id} onPress={() => setTint(x.id)} />)}
-          </View>
+          {/* Scrolls so the four tints never overflow a 320dp screen. */}
+          <FlatList horizontal inverted={rtl} data={TINTS} keyExtractor={(x) => x.id} showsHorizontalScrollIndicator={false}
+            style={{ flexGrow: 0, marginBottom: 10 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}
+            renderItem={({ item: x }) => <Chip label={t(x.key)} active={tint === x.id} onPress={() => setTint(x.id)} />} />
           <FlatList horizontal data={items} keyExtractor={(p) => p.id} showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
-            inverted={lang === 'ar'}
+            inverted={rtl}
             ListHeaderComponent={(
               <Pressable onPress={uploadFrame} accessibilityRole="button" accessibilityLabel={L('رفع صورة إطار', 'Upload a frame photo')}
                 style={[s.thumb, { marginEnd: 10 }, custom ? { borderColor: colors.red } : null]}>
@@ -436,12 +475,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
                 <Image source={sized(item.featuredImage?.url, 200)} style={{ width: 76, height: 50 }} contentFit="contain" />
               </Pressable>
             )} />
-          {picked && (
-            <Pressable onPress={() => nav.navigate('Product', { handle: picked.handle })} style={{ marginTop: 10, marginHorizontal: 20, flexDirection: row, alignSelf: 'center', alignItems: 'center', gap: 4, maxWidth: '100%' }} accessibilityRole="button">
-              <Text numberOfLines={1} style={{ flexShrink: 1, color: '#fff', fontFamily: font.bold, fontSize: 14, lineHeight: 21 }}>{picked.title}</Text>
-              <Ionicons name={rtl ? 'chevron-back' : 'chevron-forward'} size={16} color="#fff" />
-            </Pressable>
-          )}
+          {picked && !custom && viewProduct}
         </View>
       )}
     </View>
@@ -458,7 +492,23 @@ function ManualScreen() {
   return <Shell perm={{ granted: !!perm?.granted, loading: !perm, request: () => { ask(); } }} auto={sim} />;
 }
 
+/** Web has no face tracking and no native camera gate worth showing: say so briefly and link back to the shop. */
+function WebFallback() {
+  const { lang, rtl } = useI18n();
+  const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
+  const ar = lang === 'ar';
+  return (
+    <View testID="tryon-web" style={s.center}>
+      <Ionicons name="phone-portrait-outline" size={40} color={colors.muted} />
+      <T style={{ fontFamily: font.bold, fontSize: 16, textAlign: 'center' }}>{ar ? 'التجربة الافتراضية تشتغل في التطبيق على جوالك' : 'Try-on works in the app on your phone'}</T>
+      <Button title={ar ? 'تصفّح المنتجات' : 'Browse products'} icon={rtl ? 'chevron-forward' : 'chevron-back'} onPress={() => nav.navigate('Tabs', { screen: 'Shop' })} />
+    </View>
+  );
+}
+
 export default function TryOnScreen() {
+  const simulated = Platform.OS === 'web' && !!(globalThis as unknown as { __BARAKAT_SIM__?: unknown }).__BARAKAT_SIM__;
+  if (Platform.OS === 'web' && !simulated) return <WebFallback />;
   return Auto ? <AutoScreen /> : <ManualScreen />;
 }
 
@@ -474,10 +524,14 @@ const s = StyleSheet.create({
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 14, backgroundColor: 'rgba(30,8,10,0.72)' },
   spinner: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   toast: { position: 'absolute', left: 24, right: 24, alignSelf: 'center', backgroundColor: 'rgba(0,0,0,0.75)', borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 10 },
-  resultBar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 16, paddingHorizontal: 20, gap: 12, justifyContent: 'center', backgroundColor: 'rgba(30,8,10,0.55)' },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22, height: 48, borderRadius: radius.pill },
-  pillTxt: { color: '#fff', fontFamily: font.bold, fontSize: 15 },
-  shutter: { width: 68, height: 68, borderRadius: 34, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  shutterIn: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#fff' },
-  thumb: { width: 88, height: 62, borderRadius: radius.sm, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
+  resultBar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 16, paddingHorizontal: 20, backgroundColor: 'rgba(30,8,10,0.55)' },
+  pill: { alignItems: 'center', gap: 8, paddingHorizontal: 22, height: 48, borderRadius: radius.pill },
+  view: { marginTop: 10, marginHorizontal: 20, alignSelf: 'center', alignItems: 'center', gap: 8, minHeight: 44, maxWidth: '90%', paddingHorizontal: 16, paddingVertical: 4,
+    borderRadius: radius.pill, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.7)' },
+  viewTxt: { color: colors.onBrand, fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
+  viewSub: { color: 'rgba(255,255,255,0.8)', fontFamily: font.regular, fontSize: 12, lineHeight: 17 },
+  pillTxt: { color: colors.onBrand, fontFamily: font.bold, fontSize: 15 },
+  shutter: { width: 68, height: 68, borderRadius: 34, borderWidth: 4, borderColor: colors.onBrand, alignItems: 'center', justifyContent: 'center' },
+  shutterIn: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.onBrand },
+  thumb: { width: 88, height: 62, borderRadius: radius.sm, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
 });

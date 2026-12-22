@@ -1,5 +1,5 @@
 // Run: npx tsx src/receipts/zatca.test.ts   (plain Node, no React Native, no test framework)
-import { decodeZatca, parseZatcaStamp, pointsFor, receiptAgeDays, utf8Decode, base64ToBytes } from './zatca';
+import { decodeZatca, isBarakatSeller, parseZatcaStamp, pointsFor, receiptAgeDays, utf8Decode, base64ToBytes } from './zatca';
 
 // tiny assert helpers so the file type-checks without @types/node
 function check(cond: unknown, msg = 'assertion failed'): asserts cond { if (!cond) throw new Error(msg); }
@@ -14,7 +14,7 @@ const tlv = (tag: number, v: string | Uint8Array) => { const b = bytesOf(v); ret
 const qr = (parts: Uint8Array[]) => toB64(cat(parts));
 const VAT = '300123456700003';
 const basic = (o: Partial<Record<'seller' | 'vat' | 'ts' | 'total' | 'vatAmt', string>> = {}) => {
-  const f = { seller: 'مؤسسة البركات للبصريات', vat: VAT, ts: '2026-12-01T08:30:00Z', total: '1150.00', vatAmt: '150.00', ...o };
+  const f = { seller: 'مؤسسة البركات للنظارات', vat: VAT, ts: '2026-12-01T08:30:00Z', total: '1150.00', vatAmt: '150.00', ...o };
   return [tlv(1, f.seller), tlv(2, f.vat), tlv(3, f.ts), tlv(4, f.total), tlv(5, f.vatAmt)];
 };
 
@@ -22,7 +22,7 @@ const basic = (o: Partial<Record<'seller' | 'vat' | 'ts' | 'total' | 'vatAmt', s
 let r = decodeZatca(qr(basic()));
 check(r.ok);
 if (r.ok) {
-  eq(r.receipt.seller, 'مؤسسة البركات للبصريات');
+  eq(r.receipt.seller, 'مؤسسة البركات للنظارات');
   eq(r.receipt.vat, VAT);
   eq(r.receipt.total, 1150);
   eq(r.receipt.vatAmount, 150);
@@ -79,3 +79,9 @@ eq(pointsFor(1150, 7), 8050);
 eq(Math.round(receiptAgeDays('2026-12-01T00:00:00.000Z', Date.parse('2026-12-04T12:00:00Z')) * 10) / 10, 3.5);
 
 console.log('zatca decoder: all checks passed');
+
+// 9. Seller matcher: both Arabic spellings and the English name
+check(isBarakatSeller('مؤسسة البركات للنظارات'));
+check(isBarakatSeller('مؤسسة البركات للبصريات'));
+check(isBarakatSeller('Barakat Optical Co.'));
+check(!isBarakatSeller('مؤسسة النور للنظارات'));

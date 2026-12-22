@@ -1,3 +1,5 @@
+import { activeStore } from '../config';
+import { swapCurrency } from '../country/text';
 import { useCallback } from 'react';
 import { useI18n } from '../i18n';
 
@@ -26,9 +28,27 @@ const S = {
     upsellTitle: 'أكمل طلبك', add: 'أضف', savedTitle: 'محفوظ لوقت لاحق', moveToCart: 'انقل إلى السلة', choose: 'اختر الخيارات', moved: 'تمت الإضافة إلى السلة',
     noteTitle: 'ملاحظة على الطلب', notePh: 'مثال: يرجى الاتصال قبل التوصيل', noteSaved: 'تُرسل مع الطلب', noteFail: 'تعذّر حفظ الملاحظة على الطلب', goOn: 'متابعة بدونها', swipeHint: 'اسحب المنتج جانباً لحذفه',
     promoTitle: 'كود الخصم', promoPh: 'أدخل الكود', apply: 'تطبيق', promoApplied: 'سيُطبّق الكود {c} عند إتمام الشراء', promoRemove: 'إزالة الكود', promoChecking: 'جارٍ التحقق من الكود', promoValid: 'تم تطبيق الكود {c}', promoInvalid: 'الكود غير صالح أو لا ينطبق على سلتك', promoOffline: 'لا يوجد اتصال، سيتم التحقق من الكود {c} عند إتمام الشراء', afterDiscount: 'الإجمالي بعد الخصم', ratingLabel: 'تقييم العملاء',
-    shipFree: 'توصيل مجاني', shipCalc: 'يُحسب الشحن عند إتمام الشراء', secure: 'دفع آمن عبر Shopify', away: 'باقي {n} {cur}', each: 'للقطعة',
-    shareList: 'مشاركة القائمة', shareHead: 'قائمة مفضلتي من بركات للبصريات', removeWish: 'إزالة من المفضلة', wishCount: '{n} منتج', browse: 'تصفّح المنتجات',
+    shipFree: 'توصيل مجاني', shipCalc: 'يُحسب الشحن عند إتمام الشراء', secure: 'دفع آمن ومشفّر', away: 'باقي {n} ر.س', each: 'للقطعة',
+    shareList: 'مشاركة القائمة', shareHead: 'قائمة مفضلتي من نظارات البركات', removeWish: 'إزالة من المفضلة', wishCount: '{n} منتج', browse: 'تصفّح المنتجات',
     wishHint: 'اضغط على القلب في أي منتج ليظهر هنا', addAll: 'أضف الكل إلى السلة',
+    promoInapplicable: 'الكود {c} صحيح لكنه لا ينطبق على المنتجات الحالية في سلتك', promoMin: 'أضف {n} ر.س إلى سلتك لاستخدام الكود {c} وسنطبّقه تلقائياً',
+    promoSaved: 'حفظنا الكود {c} وسيُطبّق تلقائياً عند إضافة منتجات إلى سلتك', promoWaiting: 'بانتظار التطبيق', promoNotNow: 'لا ينطبق على المنتجات الحالية',
+    promoRemoveFail: 'تعذّرت إزالة الكود، تأكد من الاتصال وحاول مرة أخرى', discount: 'الخصم', promoQitaf: 'نقاط البركات أو قطاف، لا يمكن الجمع بينهما في فاتورة واحدة',
+    gamerNote: 'إصدار الجيمرز: عدسات بتلوين برتقالي يحجب الضوء الأزرق',
+    lensTitle: 'العدسات', lensStep1: 'اختر نوع العدسات', lensStep2: 'هل تحتاج عدسات طبية؟', stepN: 'الخطوة {n}', lensOptional: 'اختياري: يمكنك شراء الإطار وحده',
+    lensNeedType: 'اختر نوع العدسات للمتابعة', lensNeedRx: 'هل تريد تفصيل عدسات طبية؟ اختر نعم أو لا', lensPickFirst: 'اختر نوع العدسات أولاً ثم أجب عن هذا السؤال',
+    rxAttach: 'أرفق صورة الوصفة الطبية', rxAttached: 'تم اختيار صورة الوصفة (اضغط للتغيير)', rxViaWa: 'ستُرسل الصورة لفريقنا عبر واتساب بعد الإضافة إلى السلة', rxPlain: 'عدسات عادية بدون وصفة',
+    lensLoadFail: 'تعذّر تحميل العدسات. يمكنك إكمال الطلب من الموقع.', openSite: 'افتح في الموقع', lensPriceNote: 'يتم تعديل السعر تلقائياً حسب اختيارك', photosFail: 'تعذّر فتح الصور',
+    lensAddonFail: 'تعذّر تحميل العدسة، حاول مرة أخرى', rxSendTitle: 'أرسل وصفتك الطبية', rxSendBody: 'أرسل صورة الوصفة لفريقنا عبر واتساب لتجهيز عدساتك', later: 'لاحقاً', sendNow: 'إرسال الآن',
+    addFailTitle: 'تعذّرت الإضافة للسلة', storeReviews: 'آراء عملائنا في فروعنا', storeReviewsSub: 'تقييمات Google لفروع البركات وليست لهذا المنتج تحديداً',
+    earnPoints: 'اكسب {n} نقطة من مكافآت البركات مع هذا الطلب', earnPointsNote: 'تصبح النقاط متاحة بعد {d} يوماً من الشراء',
+    completeLook: 'كمّل طلبك', added: 'تمت الإضافة', notAvailable: 'هذا المنتج غير متوفر حالياً', toShop: 'تصفّح المنتجات',
+    readMore: 'اقرأ المزيد', readLess: 'أقل', deliveryRow: 'التوصيل والاستلام', returnsRow: 'الاسترجاع والضمان', sizeRow: 'دليل المقاسات',
+    linkAsk: 'اسأل عن المنتج على واتساب', linkEyeTest: 'احجز فحص نظر مجاني',
+    lensFrameOnly: 'الإطار فقط (بدون عدسات)', lensFrameOnlySub: 'تشتريه بدون تركيب عدسات', lensPopular: 'الأكثر طلباً', lensDiff: 'وش الفرق؟',
+    needLensBtn: 'اختر نوع العدسات', needRxBtn: 'أجب عن سؤال الوصفة', noRxHelp: 'ما عندك وصفة؟ فحص النظر مجاني في فروعنا', bookTest: 'احجز فحص نظر',
+    askAlt: 'اسأل عن بديل', askAltMsg: 'مرحباً، هذا المنتج خلصت كميته، ممكن تقترحون لي بديل؟', similarOut: 'بدائل متوفرة', ratingCount: '{n} تقييم',
+
   },
   en: {
     back: 'Back', close: 'Close', zoomHint: 'Pinch or double-tap to zoom', photo: 'Photo',
@@ -53,18 +73,43 @@ const S = {
     upsellTitle: 'Complete your order', add: 'Add', savedTitle: 'Saved for later', moveToCart: 'Move to cart', choose: 'Choose options', moved: 'Added to cart',
     noteTitle: 'Order note', notePh: 'e.g. please call before delivery', noteSaved: 'Sent with your order', noteFail: 'Could not save the note on your order', goOn: 'Continue without it', swipeHint: 'Swipe an item sideways to remove it',
     promoTitle: 'Promo code', promoPh: 'Enter code', apply: 'Apply', promoApplied: 'Code {c} will be applied at checkout', promoRemove: 'Remove code', promoChecking: 'Checking code', promoValid: 'Code {c} applied', promoInvalid: 'This code is invalid or does not apply to your cart', promoOffline: 'You are offline: code {c} will be checked at checkout', afterDiscount: 'Total after discount', ratingLabel: 'Customer rating',
-    shipFree: 'Free delivery', shipCalc: 'Shipping calculated at checkout', secure: 'Secure checkout by Shopify', away: '{cur} {n} to go', each: 'each',
+    shipFree: 'Free delivery', shipCalc: 'Shipping calculated at checkout', secure: 'Secure, encrypted payment', away: 'SAR {n} to go', each: 'each',
     shareList: 'Share list', shareHead: 'My Barakat Optical wishlist', removeWish: 'Remove from wishlist', wishCount: '{n} items', browse: 'Browse products',
     wishHint: 'Tap the heart on any product to see it here', addAll: 'Add all to cart',
+    promoInapplicable: 'Code {c} is valid but does not apply to the items in your cart', promoMin: 'Add SAR {n} to your cart to use code {c}; we will apply it automatically',
+    promoSaved: 'We saved code {c}; it applies automatically once your cart has items', promoWaiting: 'Waiting to apply', promoNotNow: 'Does not apply to the current items',
+    promoRemoveFail: 'Could not remove the code, check your connection and try again', discount: 'Discount', promoQitaf: 'Barakat points or Qitaf, never both on one invoice',
+    gamerNote: 'Gamer Edition: lenses with an orange blue-light tint',
+    lensTitle: 'Lenses', lensStep1: 'Choose your lens type', lensStep2: 'Do you need prescription lenses?', stepN: 'Step {n}', lensOptional: 'Optional: you can buy the frame on its own',
+    lensNeedType: 'Please choose a lens type to continue', lensNeedRx: 'Please answer whether you want prescription lenses', lensPickFirst: 'Choose a lens type first, then answer this',
+    rxAttach: 'Attach a photo of your prescription', rxAttached: 'Prescription photo selected (tap to change)', rxViaWa: 'You will send the photo to our team via WhatsApp after adding to cart', rxPlain: 'Plain lenses, no prescription',
+    lensLoadFail: 'Could not load lenses. You can complete this order on the website.', openSite: 'Open on website', lensPriceNote: 'The price adjusts automatically with your choice', photosFail: 'Could not open photos',
+    lensAddonFail: 'This lens could not be loaded, please try again', rxSendTitle: 'Send your prescription', rxSendBody: 'Send the prescription photo to our team via WhatsApp so we can prepare your lenses', later: 'Later', sendNow: 'Send now',
+    addFailTitle: 'Could not add to cart', storeReviews: 'What customers say about our stores', storeReviewsSub: 'Google reviews of Barakat branches, not of this product',
+    earnPoints: 'Earn {n} Barakat Rewards points with this order', earnPointsNote: 'Points become usable {d} days after purchase',
+    completeLook: 'Complete your order', added: 'Added', notAvailable: 'This product is not available right now', toShop: 'Browse products',
+    readMore: 'Read more', readLess: 'Less', deliveryRow: 'Delivery and pickup', returnsRow: 'Returns and warranty', sizeRow: 'Size guide',
+    linkAsk: 'Ask about this product on WhatsApp', linkEyeTest: 'Book a free eye test',
+    lensFrameOnly: 'Frame only (no lenses)', lensFrameOnlySub: 'You buy it without fitted lenses', lensPopular: 'Most popular', lensDiff: 'What is the difference?',
+    needLensBtn: 'Choose your lens type', needRxBtn: 'Answer the prescription question', noRxHelp: 'No prescription? An eye test is free at our branches', bookTest: 'Book an eye test',
+    askAlt: 'Ask for an alternative', askAltMsg: 'Hello, this product is sold out. Can you suggest an alternative?', similarOut: 'Available alternatives', ratingCount: '{n} ratings',
+
   },
 } as const;
 
 export type SKey = keyof typeof S.en;
 
+/** Same lookup outside React (alerts, validators). */
+export function sText(lang: string, k: SKey, vars?: Record<string, string | number>): string {
+  let s: string = swapCurrency((lang === 'ar' ? S.ar : S.en)[k] ?? S.en[k], activeStore().currency);
+  if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, String(b));
+  return s;
+}
+
 export function useS() {
   const { lang } = useI18n();
   return useCallback((k: SKey, vars?: Record<string, string | number>) => {
-    let s: string = S[lang][k] ?? S.en[k];
+    let s: string = swapCurrency(S[lang][k] ?? S.en[k], activeStore().currency); // SAR -> AED in the UAE store
     if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, String(b));
     return s;
   }, [lang]);

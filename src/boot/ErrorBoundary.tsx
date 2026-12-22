@@ -35,10 +35,10 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
         <Text style={[s.body, { writingDirection: rtl ? 'rtl' : 'ltr' }]}>{tr('errBody', lang)}</Text>
         <Text style={[s.alt, { writingDirection: rtl ? 'ltr' : 'rtl' }]}>{tr('errTitle', other)}</Text>
         {/* After a second failure "try again" is unlikely to help: lead with a full restart. */}
-        <Pressable style={s.btn} onPress={this.state.tries > 0 ? this.restart : this.retry} accessibilityRole="button">
+        <Pressable accessibilityLabel={tr(this.state.tries > 0 ? 'errRestart' : 'errRetry', lang)} style={s.btn} onPress={this.state.tries > 0 ? this.restart : this.retry} accessibilityRole="button">
           <Text style={s.btnText}>{tr(this.state.tries > 0 ? 'errRestart' : 'errRetry', lang)}</Text>
         </Pressable>
-        <Pressable style={s.link} onPress={this.state.tries > 0 ? this.retry : this.restart} accessibilityRole="button" hitSlop={8}>
+        <Pressable accessibilityLabel={tr(this.state.tries > 0 ? 'errRetry' : 'errRestart', lang)} style={s.link} onPress={this.state.tries > 0 ? this.retry : this.restart} accessibilityRole="button" hitSlop={8}>
           <Text style={s.linkText}>{tr(this.state.tries > 0 ? 'errRetry' : 'errRestart', lang)}</Text>
         </Pressable>
       </View>
@@ -55,6 +55,6 @@ const s = StyleSheet.create({
   alt: { fontSize: 13, color: colors.muted, textAlign: 'center' },
   btn: { marginTop: 12, backgroundColor: colors.red, paddingHorizontal: 28, paddingVertical: 14, borderRadius: radius.pill, minWidth: 200, alignItems: 'center' },
   btnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  link: { padding: 8 },
-  linkText: { color: colors.maroon, fontSize: 14, fontWeight: '600' },
+  link: { minHeight: 44, padding: 8, justifyContent: 'center' },
+  linkText: { color: colors.black, fontSize: 14, fontWeight: '600' },
 });

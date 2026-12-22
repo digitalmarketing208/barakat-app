@@ -4,7 +4,7 @@ import type { ErrorCode } from '../rewards/rewardsApi';
 export type { ErrorCode };
 
 export interface BranchQty {
-  /** Gateway branch id (maps to a Business Central Location Code / LS Store No.) */
+  /** Shop code, same as src/data/branches.json `code` (B101 optical, C131 hearing). Maps to SL site ID / BC Location Code / LS Store No. */
   branchId: string;
   qty: number;
 }

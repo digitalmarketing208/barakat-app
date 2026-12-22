@@ -1,41 +1,69 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Keyboard, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, FlatList, Keyboard, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, font, radius, shadow } from '../theme';
+import { border, colors, font, hit, radius, shadow } from '../theme';
 import { useI18n, useIsOffline } from '../i18n';
 import { useStore } from '../store';
 import { useAuth } from '../auth';
-import { Button, Empty, T } from '../ui';
-import { Product, money, sized } from '../shopify';
-import { CONTACT } from '../config';
+import { Button, Empty, FocusedStatusBar, T } from '../ui';
+import { CART_GONE, NetworkError, Product, cartGet, fetchProducts, money, sized } from '../shopify';
+import { CONTACT, feature, storeKey } from '../config';
+import { visible } from '../catalog/visibility';
+import { cartTotals, checkoutUrlLang, isYes } from '../cart/logic';
+import { earnFor, useEarnRate } from '../rewards/earn';
+import { PayLater } from '../kit/PayLater';
+import { PaymentMarks } from '../kit/PaymentMarks';
+import { TrustRow } from '../kit/TrustRow';
+import { deliveryDate } from '../kit/policy';
+import { CheckoutHelpCard, CheckoutReturnState, CheckoutThanks, returnState } from '../cart/CheckoutReturn';
+import { RxReminderCard, useRxSent } from '../cart/RxReminderCard';
+import { gapAmount, sortForGap } from '../cart/gap';
+import { useCS } from '../cart/strings';
+import { scheduleLensRefill } from '../features/retention/lensRefill';
 import type { RootParams } from '../types';
 import { Group, attr, groupLines, isLensLine, restoreLines } from '../product/cartGroups';
-import { Upsell, applyPromoCode, checkoutWithCode, fetchCards, fetchUpsells, quickVariant, saveOrderNote } from '../product/api';
+import { Upsell, fetchCards, fetchUpsells, quickVariant, saveOrderNote } from '../product/api';
+import { CodeResult, discountTotal } from '../product/discount';
 import { FreeDeliveryBar, MiniCard, SwipeRow } from '../product/CartParts';
 import { AnimatedNumber, Snack, Snackbar } from '../product/motion';
-import { useS } from '../product/strings';
-import { tint } from '../product/tint';
+import { SKey, useS } from '../product/strings';
 import { checkoutNote, offersMeta, pricesAsOf, useOfferNow } from '../offers';
 
-const NOTE_KEY = 'cartNote', PROMO_KEY = 'cartPromo';
+// Per store: a Saudi cart note must not show up on the UAE cart (Saudi keeps the historical key).
+const noteKey = () => storeKey('cartNote');
+
+/** Message under the code box for one apply result (null = nothing to say). */
+const codeMsg = (r: CodeResult): { k: SKey; ok: boolean; n?: number } | null =>
+  r.status === 'applied' ? null
+    : r.status === 'saved' ? { k: 'promoSaved', ok: true }
+    : r.status === 'offline' ? { k: 'promoOffline', ok: true }
+    : r.status === 'min_order' ? { k: 'promoMin', ok: false, n: r.short }
+    : r.status === 'inapplicable' ? { k: 'promoInvalid', ok: false } // Shopify cannot tell an unknown code from one that does not apply: neutral copy
+    : { k: 'promoInvalid', ok: false };
 
 export default function CartScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const insets = useSafeAreaInsets();
   const { t, row, rtl, lang, align } = useI18n();
   const s = useS();
+  const cs = useCS();
   const offline = useIsOffline();
+  const earn = useEarnRate();
+  const [rxSent, markRxSent] = useRxSent();
+  const [retRaw, setRetRaw] = useState<{ id?: string; v: CheckoutReturnState }>({ v: 'none' });
+  const [promoOpen, setPromoOpen] = useState(false);
+  const launched = useRef(false);
   useOfferNow(); // re-render so the as-of note stays current
-  const { cart, cartBusy, cartPending, setQty, removeLine, addLines, addToCart, wishlist, isWished, toggleWish } = useStore();
+  const { cart, cartBusy, cartPending, setQty, removeLine, addLines, addToCart, wishlist, isWished, toggleWish, discountCodes, pendingCodes, applyDiscountCode, removeDiscountCode } = useStore();
   const L = lang === 'ar' ? 'AR' : 'EN';
-  const [err, setErr] = useState(false);
+  const [err, setErr] = useState<boolean | string>(false); // true = generic error, string = Shopify's own reason
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [snack, setSnack] = useState<Snack | null>(null);
   const [upsells, setUpsells] = useState<Upsell[]>([]);
@@ -43,13 +71,11 @@ export default function CartScreen() {
   const [adding, setAdding] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [promoInput, setPromoInput] = useState('');
-  const [promo, setPromo] = useState<string | null>(null);
-  // Result of checking the code on Shopify: valid (with the discounted total for that subtotal), invalid, or not checkable offline.
-  const [promoCheck, setPromoCheck] = useState<'idle' | 'checking' | 'valid' | 'invalid' | 'offline'>('idle');
-  const [promoTotal, setPromoTotal] = useState<{ total: number; forSubtotal: number } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [promoMsg, setPromoMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [going, setGoing] = useState(false);
   const [kb, setKb] = useState(0);
-  const [barH, setBarH] = useState(150);
+  const [barH, setBarH] = useState(88);
   const scroll = useRef<ScrollView>(null);
   const syncedNote = useRef('');
   const snackId = useRef(0);
@@ -61,22 +87,19 @@ export default function CartScreen() {
   const inCart = useMemo(() => [...new Set(lines.filter((l) => !isLensLine(l)).map((l) => l.merchandise.product.handle))].sort(), [lines]);
   const inCartKey = inCart.join(',');
 
+  // The help card belongs to the cart it was shown for; the thank-you state outlives that cart (it is gone by definition).
+  const ret: CheckoutReturnState = retRaw.v === 'thanks' ? 'thanks' : retRaw.id === cartId ? retRaw.v : 'none';
+  const setRet = useCallback((v: CheckoutReturnState) => setRetRaw({ id: cartId, v }), [cartId]);
+
   const say = useCallback((x: Omit<Snack, 'id'>) => setSnack({ ...x, id: ++snackId.current }), []);
 
-  // Note and promo code are remembered for this cart only, so they can never leak into a later order.
+  // The note is remembered for this cart only, so it can never leak into a later order. Codes live on the Shopify cart (store.tsx).
   useEffect(() => {
     if (!cartId) return;
     let alive = true;
-    AsyncStorage.multiGet([NOTE_KEY, PROMO_KEY]).then((kv) => {
-      if (!alive) return;
-      for (const [k, v] of kv) {
-        if (!v) continue;
-        try {
-          const j = JSON.parse(v) as { cartId: string; value: string };
-          if (j.cartId !== cartId || !j.value) continue;
-          if (k === NOTE_KEY) setNote(j.value); else setPromo(j.value);
-        } catch { /* ignore a corrupt entry */ }
-      }
+    AsyncStorage.getItem(noteKey()).then((v) => {
+      if (!alive || !v) return;
+      try { const j = JSON.parse(v) as { cartId: string; value: string }; if (j.cartId === cartId && j.value) setNote(j.value); } catch { /* ignore a corrupt entry */ }
     }).catch(() => {});
     return () => { alive = false; };
   }, [cartId]);
@@ -105,10 +128,12 @@ export default function CartScreen() {
     fetchCards(savedHandles, L).then((r) => { if (alive) setSaved(r); }).catch(() => {});
     return () => { alive = false; };
   }, [savedKey, L]); // eslint-disable-line react-hooks/exhaustive-deps
-  const upsellsShown = inCartKey ? upsells : [];
+  const upsellsShown = useMemo(() => (inCartKey ? upsells : []), [inCartKey, upsells]);
   const savedShown = useMemo(() => saved.filter((x) => savedHandles.includes(x.handle)), [saved, savedHandles]);
 
-  const act = async (fn: () => Promise<void>) => { setErr(false); try { await fn(); } catch { setErr(true); } };
+  const reason = (e: unknown): boolean | string =>
+    (e instanceof Error && !(e instanceof NetworkError) && e.message && e.message !== CART_GONE && !/^Shopify \d/.test(e.message) ? e.message : true);
+  const act = async (fn: () => Promise<void>) => { setErr(false); try { await fn(); } catch (e) { setErr(reason(e)); } };
 
   const undo = (g: Group) => act(() => addLines(restoreLines(g)));
   const removeGroup = async (g: Group, why: 'remove' | 'save') => {
@@ -137,30 +162,55 @@ export default function CartScreen() {
   };
 
   const applyPromo = async () => {
-    const code = promoInput.trim().replace(/\s+/g, '').toUpperCase();
-    if (!code || !cart || promoCheck === 'checking') return;
+    const code = promoInput.trim();
+    if (!code || checking) return;
     Keyboard.dismiss();
-    setPromoCheck('checking');
-    const r = await applyPromoCode(cart.id, code);
-    if (r.status === 'invalid') { setPromoCheck('invalid'); return; }
-    setPromo(code); setPromoInput(''); remember(PROMO_KEY, code);
-    if (r.status === 'applied') { setPromoCheck('valid'); setPromoTotal({ total: r.total, forSubtotal: subtotal }); }
-    else setPromoCheck('offline');
+    setChecking(true); setPromoMsg(null);
+    const r = await applyDiscountCode(code);
+    setChecking(false);
+    const m = codeMsg(r);
+    if (r.status !== 'invalid' && r.status !== 'inapplicable') setPromoInput('');
+    if (r.status === 'applied') say({ text: s('promoValid', { c: r.code }), icon: 'pricetag' });
+    setPromoMsg(m ? { text: s(m.k, { c: r.code, n: m.n ?? 0 }), ok: m.ok } : null);
   };
-  const clearPromo = () => {
-    setPromo(null); setPromoCheck('idle'); setPromoTotal(null);
-    AsyncStorage.removeItem(PROMO_KEY).catch(() => {});
-    if (cart) applyPromoCode(cart.id, null).catch(() => {});
+  const clearPromo = async (code: string) => {
+    setPromoMsg(null);
+    if (!(await removeDiscountCode(code))) setPromoMsg({ text: s('promoRemoveFail'), ok: false });
   };
-  const discounted = promoCheck === 'valid' && promoTotal && promoTotal.forSubtotal === subtotal && promoTotal.total < subtotal ? promoTotal.total : null;
+  // Shopify's own figures, only while the cart is in sync (an offline edit makes them stale).
+  const discount = cartPending === 0 ? discountTotal(cart) : 0;
+  const totals = cartTotals(cart, discount);
+  const total = totals.total;
+  const codeChips = useMemo(() => [
+    ...discountCodes.map((x) => ({ code: x.code, state: x.applicable ? 'on' as const : 'off' as const })),
+    ...pendingCodes.filter((p) => !discountCodes.some((x) => x.code.toUpperCase() === p.toUpperCase())).map((code) => ({ code, state: 'wait' as const })),
+  ], [discountCodes, pendingCodes]);
 
   const { syncCart } = useAuth();
+  // The browser closed (or the app came back): ask Shopify whether the cart still exists. Read-only; no cart is created.
+  const handleReturn = useCallback(async () => {
+    if (!launched.current) return;
+    launched.current = false;
+    const id = cart?.id;
+    if (!id) return;
+    try { setRet(returnState(await cartGet(id), false)); } catch { setRet(returnState(null, true)); }
+  }, [cart?.id, setRet]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void handleReturn(); });
+    return () => sub.remove();
+  }, [handleReturn]);
+
   const openCheckout = async () => {
     if (!cart || !cart.checkoutUrl) { setErr(true); return; }
-    await syncCart(cart.id).catch(() => {});
-    const url = checkoutWithCode(cart.checkoutUrl, promo);
-    WebBrowser.openBrowserAsync(url, { toolbarColor: colors.maroon, controlsColor: colors.card })
-      .catch(() => Linking.openURL(url).catch(() => setErr(true)));
+    const attached = await syncCart(cart.id).catch(() => false);
+    // Shopify: re-read checkoutUrl after the customer is attached so checkout opens signed in.
+    const fresh = attached ? await cartGet(cart.id).catch(() => null) : null;
+    const url = checkoutUrlLang(fresh?.checkoutUrl || cart.checkoutUrl, lang); // the cart's discount codes travel with the hosted checkout
+    launched.current = true;
+    void scheduleLensRefill(cart.lines, lang);
+    WebBrowser.openBrowserAsync(url, { toolbarColor: colors.card, controlsColor: colors.text })
+      .then((r) => { if (r.type !== 'opened') void handleReturn(); })
+      .catch(() => Linking.openURL(url).catch(() => { launched.current = false; setErr(true); }));
   };
   const checkout = async () => {
     if (!cart || going) return;
@@ -178,13 +228,43 @@ export default function CartScreen() {
   };
 
   const pad = kb > 0 ? kb + 24 : barH + 24;
+  // Problems are shown in a banner at the top of the list (the fixed bar stays one row), so bring it into view.
+  useEffect(() => { if (err) scroll.current?.scrollTo({ y: 0, animated: true }); }, [err]);
+  const warnings = cartPending === 0 ? cart?.warnings ?? [] : [];
+  const hasNotice = !!err || warnings.length > 0 || cartPending > 0 || offline;
+  const freeShip = subtotal >= CONTACT.freeDeliveryOver;
+  const gap = gapAmount(subtotal, CONTACT.freeDeliveryOver);
+  const eta = useMemo(() => deliveryDate(lang), [lang]);
+  const earnPts = earn && feature('rewards') ? earnFor(total, earn.rate) : 0;
+  const blocked = cartPending > 0 || offline;
+  const blockedWhy = offline ? cs('checkoutOffline') : cartPending > 0 ? cs('checkoutWaiting') : '';
   const focusScroll = () => setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 250);
+  const promoShown = promoOpen || codeChips.length > 0;
+  // Fallback when there are no smart add-ons (e.g. an accessory-only cart): best sellers of accessories / sunglasses within the gap.
+  const [fallback, setFallback] = useState<Product[]>([]);
+  const needFallback = gap > 0 && inCartKey !== '' && upsellsShown.length === 0;
+  useEffect(() => {
+    if (!needFallback) return;
+    let alive = true;
+    fetchProducts({ query: '(product_type:Accessories OR product_type:Sunglasses) AND available_for_sale:true', first: 24, sort: 'BEST_SELLING', lang: L })
+      .then((r) => { if (alive) setFallback(r.products); }).catch(() => {});
+    return () => { alive = false; };
+  }, [needFallback, L]);
+  const fallbackShown = useMemo(() => {
+    if (!needFallback) return [] as Product[];
+    const ok = visible(fallback).filter((p) => p.availableForSale && !inCart.includes(p.handle));
+    const price = (p: Product) => Number(p.priceRange.minVariantPrice.amount);
+    const within = ok.filter((p) => price(p) <= gap);
+    return (within.length ? within : ok).slice(0, 8);
+  }, [needFallback, fallback, inCart, gap]);
+  const upsellList = useMemo(() => sortForGap(upsellsShown, (u) => Number(u.product.priceRange.minVariantPrice.amount), gap), [upsellsShown, gap]);
+  const railProducts = useMemo(() => (upsellList.length ? upsellList.map((u) => u.product) : fallbackShown), [upsellList, fallbackShown]);
 
-  const rail = (title: string, data: Product[], cta: string, icon: keyof typeof Ionicons.glyphMap, fromSaved: boolean) => (
-    <Animated.View layout={LinearTransition} entering={FadeIn} style={{ marginTop: 10 }}>
-      <T style={c.h}>{title}</T>
+  const rail = (title: string, data: Product[], cta: string, icon: keyof typeof Ionicons.glyphMap, fromSaved: boolean, testID?: string) => (
+    <Animated.View testID={testID} layout={LinearTransition} entering={FadeIn} style={{ marginTop: 12 }}>
+      <T accessibilityRole="header" style={c.h}>{title}</T>
       <FlatList horizontal inverted={rtl} data={data} keyExtractor={(x) => x.id} showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 16, gap: 10, paddingVertical: 8 }} keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingVertical: 8 }} keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
           <MiniCard product={item} cta={quickVariant(item) ? cta : s('choose')} icon={quickVariant(item) ? icon : 'options-outline'} busy={adding === item.handle}
             onCta={() => quickAdd(item, fromSaved)} onOpen={() => nav.navigate('Product', { handle: item.handle })} />
@@ -194,15 +274,20 @@ export default function CartScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 12, flexDirection: row, alignItems: 'center', gap: 12, backgroundColor: colors.card }}>
+      <FocusedStatusBar style="dark" />
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 12, flexDirection: row, alignItems: 'center', gap: 12, backgroundColor: colors.card, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }}>
         <Pressable onPress={() => nav.goBack()} style={c.back} accessibilityRole="button" accessibilityLabel={s('back')}>
           <Ionicons name={rtl ? 'chevron-forward' : 'chevron-back'} size={22} color={colors.text} />
         </Pressable>
-        <T style={{ fontFamily: font.black, fontSize: 20, flex: 1 }}>{t('cart')}</T>
+        <T accessibilityRole="header" style={{ fontFamily: font.black, fontSize: 20, flex: 1 }}>{t('cart')}</T>
         {!!cart && cart.totalQuantity > 0 && <T style={{ color: colors.muted, fontSize: 13 }}>{s('items', { n: cart.totalQuantity })}</T>}
       </View>
 
-      {groups.length === 0 ? (
+      {ret === 'thanks' ? (
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingBottom: insets.bottom + 24 }}>
+          <CheckoutThanks showPoints={feature('rewards') && !!earn} onTrack={() => nav.navigate('OrderTrack')} onDone={() => { setRet('none'); nav.navigate('Tabs', { screen: 'Shop' }); }} />
+        </ScrollView>
+      ) : groups.length === 0 ? (
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingBottom: insets.bottom + 24 }}>
           <Empty icon="bag-outline" text={t('cartEmpty')} />
           <View style={{ alignItems: 'center', marginBottom: 12 }}>
@@ -212,6 +297,24 @@ export default function CartScreen() {
         </ScrollView>
       ) : (<>
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 14, paddingBottom: pad }}>
+          {ret === 'help' && (
+            <View style={{ paddingHorizontal: 16, marginBottom: 12 }}>
+              <CheckoutHelpCard busy={going} onDismiss={() => setRet('none')} onRetry={() => { setRet('none'); void checkout(); }} />
+            </View>
+          )}
+          {hasNotice && (
+            <Animated.View layout={LinearTransition} entering={FadeIn} style={[c.notice, { marginHorizontal: 16, marginBottom: 12 }]} accessibilityLiveRegion="polite">
+              {!!err && <Notice icon="alert-circle" color={colors.red} text={typeof err === 'string' ? err : t('loadError')} />}
+              {warnings.map((w) => <Notice key={w.code + w.message} icon="warning-outline" color={colors.red} text={w.message} />)}
+              {!offline && cartPending > 0 && <Notice icon="sync-outline" color={colors.muted} text={t('cartPending')} />}
+              {offline && (<>
+                <Notice icon="cloud-offline-outline" color={colors.red} text={t('cartOfflineCheckout')} />
+                <Notice icon="time-outline" color={colors.muted} text={pricesAsOf(offersMeta().fetchedAt, lang)} />
+                <Notice icon="information-circle-outline" color={colors.muted} text={checkoutNote(lang)} />
+                {cartPending > 0 && <Notice icon="sync-outline" color={colors.muted} text={t('cartPending')} />}
+              </>)}
+            </Animated.View>
+          )}
           <View style={{ paddingHorizontal: 16 }}><FreeDeliveryBar subtotal={subtotal} /></View>
 
           <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 12 }}>
@@ -219,102 +322,130 @@ export default function CartScreen() {
               <Animated.View key={g.key} layout={LinearTransition.duration(220)} entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)}>
                 <SwipeRow onRemove={() => removeGroup(g, 'remove')} disabled={cartBusy} label={s('remove')}>
                   <GroupCard g={g} busy={cartBusy} onQty={(q) => changeQty(g, q)} onRemove={() => removeGroup(g, 'remove')} onSave={() => removeGroup(g, 'save')}
-                    onOpen={() => nav.navigate('Product', { handle: g.main.merchandise.product.handle })} onRx={() => nav.navigate('Prescription')} />
+                    onOpen={() => nav.navigate('Product', { handle: g.main.merchandise.product.handle })}
+                    rxPending={!!g.lens && isYes(attr(g.main, 'Prescription')) && !rxSent.has(g.key)} onRxDone={() => markRxSent(g.key)} />
                 </SwipeRow>
               </Animated.View>
             ))}
             <Animated.View layout={LinearTransition} style={{ flexDirection: row, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
               <Ionicons name="swap-horizontal" size={14} color={colors.muted} />
-              <T style={{ color: colors.muted, fontSize: 11.5 }}>{s('swipeHint')}</T>
+              <T style={{ color: colors.muted, fontSize: 12 }}>{s('swipeHint')}</T>
             </Animated.View>
           </View>
 
-          {upsellsShown.length > 0 && rail(s('upsellTitle'), upsellsShown.map((u) => u.product), s('add'), 'add', false)}
+          {railProducts.length > 0 && rail(gap > 0 ? cs('gapTitle', { n: gap }) : s('upsellTitle'), railProducts, s('add'), 'add', false, 'cart-gap-rail')}
           {savedShown.length > 0 && rail(s('savedTitle'), savedShown, s('moveToCart'), 'bag-add-outline', true)}
 
           <Animated.View layout={LinearTransition} style={{ paddingHorizontal: 16, gap: 12, marginTop: 14 }}>
-            <View style={[c.box, shadow]}>
-              <View style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
-                <Ionicons name="pricetag-outline" size={18} color={colors.red} />
-                <T style={{ fontFamily: font.bold, flex: 1 }}>{s('promoTitle')}</T>
-              </View>
-              {promo ? (
-                <View style={[c.applied, { flexDirection: row }]}>
-                  <Ionicons name="checkmark-circle" size={18} color={colors.success} />
-                  <T style={{ flex: 1, fontSize: 13, fontFamily: font.medium }}>{promoCheck === 'valid' ? s('promoValid', { c: promo }) : promoCheck === 'offline' ? s('promoOffline', { c: promo }) : s('promoApplied', { c: promo })}</T>
-                  <Pressable onPress={clearPromo} hitSlop={10} accessibilityRole="button" accessibilityLabel={s('promoRemove')}>
-                    <Ionicons name="close-circle" size={20} color={colors.muted} />
-                  </Pressable>
-                </View>
-              ) : (
+            <View style={c.box}>
+              <Pressable testID="cart-promo-toggle" onPress={() => setPromoOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: promoShown }} accessibilityLabel={cs('promoToggle')}
+                style={{ flexDirection: row, alignItems: 'center', gap: 8, minHeight: hit.min }}>
+                <Ionicons name="pricetag-outline" size={18} color={colors.text} />
+                <T style={{ fontFamily: font.bold, flex: 1 }}>{promoShown ? s('promoTitle') : cs('promoToggle')}</T>
+                <Ionicons name={promoShown ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+              </Pressable>
+              {promoShown && (<>
+                {codeChips.map((x) => (
+                  <View key={x.code} style={[c.applied, { flexDirection: row }, x.state !== 'on' && { backgroundColor: colors.surfaceAlt }]}>
+                    <Ionicons name={x.state === 'on' ? 'checkmark-circle' : x.state === 'wait' ? 'time-outline' : 'alert-circle-outline'} size={18} color={x.state === 'on' ? colors.success : colors.muted} />
+                    <View style={{ flex: 1 }}>
+                      <T style={{ fontSize: 13, fontFamily: font.bold }}>{x.code}</T>
+                      <T style={{ fontSize: 12, color: colors.muted }}>{x.state === 'on' ? s('promoValid', { c: x.code }) : x.state === 'wait' ? s('promoWaiting') : s('promoNotNow')}</T>
+                    </View>
+                    <Pressable onPress={() => { void clearPromo(x.code); }} hitSlop={10} disabled={cartBusy} accessibilityRole="button" accessibilityLabel={`${s('promoRemove')} ${x.code}`} style={c.x}>
+                      <Ionicons name="close-circle" size={22} color={colors.muted} />
+                    </Pressable>
+                  </View>
+                ))}
                 <View style={{ flexDirection: row, gap: 8 }}>
-                  <TextInput value={promoInput} onChangeText={setPromoInput} onSubmitEditing={applyPromo} onFocus={focusScroll} placeholder={s('promoPh')} placeholderTextColor={colors.muted}
+                  <TextInput testID="cart-promo-input" value={promoInput} onChangeText={(v) => { setPromoInput(v); if (promoMsg) setPromoMsg(null); }} onSubmitEditing={applyPromo} onFocus={focusScroll} placeholder={s('promoPh')} placeholderTextColor={colors.muted}
                     autoCapitalize="characters" autoCorrect={false} returnKeyType="done" maxLength={40} accessibilityLabel={s('promoTitle')}
-                    style={[c.input, { flex: 1, textAlign: align, height: 46 }]} />
-                  <Pressable onPress={applyPromo} disabled={!promoInput.trim() || promoCheck === 'checking'} accessibilityRole="button" style={[c.apply, { opacity: promoInput.trim() && promoCheck !== 'checking' ? 1 : 0.45 }]}>
-                    <Text style={{ fontFamily: font.bold, color: colors.card }}>{promoCheck === 'checking' ? s('promoChecking') : s('apply')}</Text>
+                    style={[c.input, { flex: 1, textAlign: align, height: hit.min }]} />
+                  <Pressable testID="cart-promo-apply" onPress={applyPromo} disabled={!promoInput.trim() || checking} accessibilityRole="button" accessibilityLabel={s('apply')} accessibilityState={{ disabled: !promoInput.trim() || checking, busy: checking }}
+                    style={[c.apply, { opacity: promoInput.trim() && !checking ? 1 : 0.45 }]}>
+                    <Text style={{ fontFamily: font.bold, color: colors.onBrand }}>{checking ? s('promoChecking') : s('apply')}</Text>
                   </Pressable>
                 </View>
-              )}
-              {!promo && promoCheck === 'invalid' && <T style={{ color: colors.red, fontSize: 12.5 }}>{s('promoInvalid')}</T>}
+                {!!promoMsg && <T accessibilityLiveRegion="polite" style={{ color: promoMsg.ok ? colors.muted : colors.red, fontSize: 13 }}>{promoMsg.text}</T>}
+                {feature('qitaf') ? <View style={{ flexDirection: row, alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="information-circle-outline" size={14} color={colors.muted} />
+                  <T style={{ flex: 1, color: colors.muted, fontSize: 12 }}>{s('promoQitaf')}</T>
+                </View> : null}
+              </>)}
             </View>
 
-            <View style={[c.box, shadow]}>
+            <View style={c.box}>
               <View style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
-                <Ionicons name="create-outline" size={18} color={colors.red} />
+                <Ionicons name="create-outline" size={18} color={colors.text} />
                 <T style={{ fontFamily: font.bold, flex: 1 }}>{s('noteTitle')}</T>
-                {!!note.trim() && <T style={{ color: colors.muted, fontSize: 11.5 }}>{s('noteSaved')}</T>}
+                {!!note.trim() && <T style={{ color: colors.muted, fontSize: 12 }}>{s('noteSaved')}</T>}
               </View>
-              <TextInput value={note} onChangeText={(v) => { setNote(v); remember(NOTE_KEY, v); }} onFocus={focusScroll} placeholder={s('notePh')} placeholderTextColor={colors.muted}
+              <TextInput value={note} onChangeText={(v) => { setNote(v); remember(noteKey(), v); }} onFocus={focusScroll} placeholder={s('notePh')} placeholderTextColor={colors.muted}
                 multiline maxLength={300} textAlignVertical="top" accessibilityLabel={s('noteTitle')}
                 style={[c.input, { minHeight: 76, paddingTop: 10, textAlign: align, writingDirection: rtl ? 'rtl' : 'ltr' }]} />
             </View>
 
-            <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4 }}>
-              <Ionicons name="shield-checkmark-outline" size={15} color={colors.muted} />
-              <T style={{ color: colors.muted, fontSize: 12 }}>{s('secure')}</T>
+            <View style={[c.box, { gap: 8 }]}>
+              <View style={{ flexDirection: row, justifyContent: 'space-between', alignItems: 'center' }}>
+                <T style={{ fontFamily: font.medium }}>{t('subtotal')}</T>
+                <T style={{ fontFamily: font.bold, fontSize: 15 }}>{money({ amount: String(totals.gross) })} {t('sar')}</T>
+              </View>
+              {discount > 0 && (<>
+                <View style={{ flexDirection: row, justifyContent: 'space-between', alignItems: 'center' }}>
+                  <T style={{ color: colors.success, fontFamily: font.medium, fontSize: 13 }}>{s('discount')}</T>
+                  <T style={{ color: colors.success, fontFamily: font.bold, fontSize: 14 }}>{'‎-'}{money({ amount: String(discount) })} {t('sar')}</T>
+                </View>
+                <View style={{ flexDirection: row, justifyContent: 'space-between', alignItems: 'center' }}>
+                  <T style={{ color: colors.success, fontFamily: font.medium, fontSize: 13 }}>{s('afterDiscount')}</T>
+                  <T style={{ color: colors.success, fontFamily: font.black, fontSize: 16 }}>{money({ amount: String(total) })} {t('sar')}</T>
+                </View>
+              </>)}
+              <View style={{ flexDirection: row, alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <Ionicons name={freeShip ? 'checkmark-circle' : 'cube-outline'} size={16} color={freeShip ? colors.success : colors.muted} />
+                <T style={{ flex: 1, fontSize: 12, color: freeShip ? colors.success : colors.muted }}>{freeShip ? s('shipFree') : s('shipCalc')}</T>
+                {discountCodes.filter((x) => x.applicable).slice(0, 2).map((x) => (
+                  <View key={x.code} style={[c.code, { flexDirection: row }]}>
+                    <Ionicons name="pricetag" size={12} color={colors.success} />
+                    <Text style={{ fontFamily: font.bold, fontSize: 12, color: colors.success }}>{x.code}</Text>
+                  </View>
+                ))}
+              </View>
+              {!!eta && (
+                <View testID="cart-eta" style={{ flexDirection: row, alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="rocket-outline" size={16} color={colors.text} />
+                  <T style={{ flex: 1, fontSize: 13, fontFamily: font.medium }}>{cs('eta', { d: eta })}</T>
+                </View>
+              )}
+              {earnPts > 0 && (
+                <View style={{ flexDirection: row, alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="gift-outline" size={16} color={colors.text} />
+                  <T style={{ flex: 1, fontSize: 13 }}>{cs('points', { n: earnPts })}</T>
+                </View>
+              )}
             </View>
+
+            <PayLater amount={total} />
+            <TrustRow variant="cart" />
+            <PaymentMarks />
           </Animated.View>
         </ScrollView>
 
         {kb === 0 && (
+          // Total and checkout in one row; the reason checkout is paused (if any) sits on a caption line above it.
           <View onLayout={(e) => setBarH(e.nativeEvent.layout.height)} style={[c.bar, { paddingBottom: insets.bottom + 12 }, shadow]}>
-            {err && <T style={{ color: colors.red, textAlign: 'center', marginBottom: 6 }}>{t('loadError')}</T>}
-            {!offline && cartPending > 0 && <T style={{ color: colors.muted, textAlign: 'center', fontSize: 12, marginBottom: 6 }}>{t('cartPending')}</T>}
-            {offline && (
-              <View style={{ marginBottom: 6, gap: 2 }}>
-                <T style={{ color: colors.muted, textAlign: 'center', fontSize: 12 }}>{pricesAsOf(offersMeta().fetchedAt, lang)}</T>
-                <T style={{ color: colors.muted, textAlign: 'center', fontSize: 12 }}>{checkoutNote(lang)}</T>
-                {cartPending > 0 && <T style={{ color: colors.muted, textAlign: 'center', fontSize: 12 }}>{t('cartPending')}</T>}
-                <T style={{ color: colors.red, textAlign: 'center', fontSize: 12 }}>{t('cartOfflineCheckout')}</T>
-              </View>
-            )}
-            <View style={{ flexDirection: row, justifyContent: 'space-between', alignItems: 'center' }}>
-              <T style={{ fontFamily: font.medium }}>{t('subtotal')}</T>
-              <View style={{ flexDirection: row, alignItems: 'baseline', gap: 4 }}>
-                <AnimatedNumber value={subtotal} style={{ fontFamily: font.black, fontSize: 22, lineHeight: 30, color: colors.text }} />
-                <Text style={{ fontFamily: font.bold, fontSize: 13, color: colors.text }}>{t('sar')}</Text>
-              </View>
-            </View>
-            {discounted != null && (
-              <View style={{ flexDirection: row, justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
-                <T style={{ color: colors.success, fontFamily: font.medium, fontSize: 13 }}>{s('afterDiscount')}</T>
-                <T style={{ color: colors.success, fontFamily: font.black, fontSize: 16 }}>{money({ amount: String(discounted) })} {t('sar')}</T>
-              </View>
-            )}
-            <View style={{ flexDirection: row, alignItems: 'center', gap: 6, marginBottom: 10 }}>
-              <Ionicons name={subtotal >= CONTACT.freeDeliveryOver ? 'checkmark-circle' : 'cube-outline'} size={14} color={subtotal >= CONTACT.freeDeliveryOver ? colors.success : colors.muted} />
-              <T style={{ flex: 1, fontSize: 12, color: subtotal >= CONTACT.freeDeliveryOver ? colors.success : colors.muted }}>
-                {subtotal >= CONTACT.freeDeliveryOver ? s('shipFree') : s('shipCalc')}
-              </T>
-              {!!promo && (
-                <View style={[c.code, { flexDirection: row }]}>
-                  <Ionicons name="pricetag" size={11} color={colors.success} />
-                  <Text style={{ fontFamily: font.bold, fontSize: 11.5, color: colors.success }}>{promo}</Text>
+            {!!blockedWhy && <T testID="cart-checkout-why" accessibilityLiveRegion="polite" style={{ color: colors.muted, fontSize: 12, textAlign: 'center' }}>{blockedWhy}</T>}
+            <View style={{ flexDirection: row, alignItems: 'center', gap: 12 }}>
+              <View style={{ minWidth: 96, flexShrink: 1 }} accessible accessibilityLabel={`${discount > 0 ? s('afterDiscount') : cs('total')} ${money({ amount: String(total) })} ${t('sar')}`}>
+                <T testID="cart-total-label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: discount > 0 ? colors.success : colors.muted, fontSize: 12 }}>{discount > 0 ? s('afterDiscount') : cs('total')}</T>
+                <View testID="cart-total" style={{ flexDirection: row, alignItems: 'baseline', gap: 4 }}>
+                  <AnimatedNumber value={total} style={{ fontFamily: font.black, fontSize: 22, lineHeight: 32, color: colors.text }} />
+                  <Text style={{ fontFamily: font.bold, fontSize: 13, color: colors.text }}>{t('sar')}</Text>
                 </View>
-              )}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button testID="cart-checkout" title={t('checkout')} icon="lock-closed-outline" loading={cartBusy || going} disabled={blocked} onPress={checkout} />
+              </View>
             </View>
-            <Button title={t('checkout')} icon="lock-closed-outline" loading={cartBusy || going} onPress={checkout} />
           </View>
         )}
       </>)}
@@ -324,9 +455,20 @@ export default function CartScreen() {
   );
 }
 
+/** One line in the notices banner at the top of the cart. */
+function Notice({ icon, color, text }: { icon: keyof typeof Ionicons.glyphMap; color: string; text: string }) {
+  const { row } = useI18n();
+  return (
+    <View style={{ flexDirection: row, alignItems: 'flex-start', gap: 8 }}>
+      <Ionicons name={icon} size={16} color={color} style={{ marginTop: 2 }} />
+      <T style={{ flex: 1, color, fontSize: 13 }}>{text}</T>
+    </View>
+  );
+}
+
 /** One cart row: a product, and the lens add-on paired with it shown as part of the same card. */
-function GroupCard({ g, busy, onQty, onRemove, onSave, onOpen, onRx }: {
-  g: Group; busy: boolean; onQty: (q: number) => void; onRemove: () => void; onSave: () => void; onOpen: () => void; onRx: () => void;
+const GroupCard = memo(function GroupCard({ g, busy, onQty, onRemove, onSave, onOpen, rxPending, onRxDone }: {
+  g: Group; busy: boolean; onQty: (q: number) => void; onRemove: () => void; onSave: () => void; onOpen: () => void; rxPending: boolean; onRxDone: () => void;
 }) {
   const { t, row, rtl } = useI18n();
   const s = useS();
@@ -337,11 +479,11 @@ function GroupCard({ g, busy, onQty, onRemove, onSave, onOpen, onRx }: {
   const price = (m: { amount: string }) => `${money(m)} ${t('sar')}`;
   const extra = (l.attributes ?? []).filter((a) => !a.key.startsWith('_') && a.value && !['Lens', 'Prescription', 'For frame'].includes(a.key));
   return (
-    <View style={[c.card, shadow]}>
+    <View testID="cart-line" style={c.card}>
       {!!g.lens && (
         <View style={[c.pairTag, { flexDirection: row, alignSelf: rtl ? 'flex-end' : 'flex-start' }]}>
-          <Ionicons name="glasses" size={13} color={colors.maroon} />
-          <Text style={{ fontFamily: font.bold, fontSize: 11.5, color: colors.maroon }}>{s('pair')}</Text>
+          <Ionicons name="glasses" size={14} color={colors.text} />
+          <Text style={{ fontFamily: font.bold, fontSize: 12, color: colors.text }}>{s('pair')}</Text>
         </View>
       )}
       <View style={{ flexDirection: row, gap: 12 }}>
@@ -353,7 +495,7 @@ function GroupCard({ g, busy, onQty, onRemove, onSave, onOpen, onRx }: {
           {l.merchandise.title !== 'Default Title' && <T style={{ color: colors.muted, fontSize: 12 }}>{l.merchandise.title}</T>}
           {orphanLens && <T style={{ color: colors.muted, fontSize: 12 }}>{s('forFrame')}: {attr(l, 'For frame')}</T>}
           {extra.map((a) => <T key={a.key} style={{ color: colors.muted, fontSize: 12 }}>{a.key}: {a.value}</T>)}
-          <T style={{ fontFamily: font.bold, fontSize: 13.5, color: g.lens ? colors.text : colors.red }}>{price(l.merchandise.price)}</T>
+          <T style={{ fontFamily: font.bold, fontSize: 14, color: colors.price }}>{price(l.merchandise.price)}</T>
         </View>
       </View>
 
@@ -362,9 +504,9 @@ function GroupCard({ g, busy, onQty, onRemove, onSave, onOpen, onRx }: {
           <View style={c.lensIcon}><Ionicons name="add" size={16} color={colors.red} /></View>
           <View style={{ flex: 1 }}>
             <T numberOfLines={2} style={{ fontFamily: font.bold, fontSize: 13 }}>{s('lens')}: {lensName}</T>
-            {!!rx && <T style={{ color: colors.muted, fontSize: 12 }}>{s('rx')}: {rx === 'Yes' ? s('rxYes') : s('rxNo')}</T>}
+            {!!rx && <T style={{ color: colors.muted, fontSize: 12 }}>{s('rx')}: {isYes(rx) ? s('rxYes') : s('rxNo')}</T>}
           </View>
-          <T style={{ fontFamily: font.bold, fontSize: 13.5 }}>{price(g.lens.merchandise.price)}</T>
+          <T style={{ fontFamily: font.bold, fontSize: 14 }}>{price(g.lens.merchandise.price)}</T>
         </View>
       )}
       {!g.lens && !orphanLens && !!lensName && (
@@ -377,63 +519,60 @@ function GroupCard({ g, busy, onQty, onRemove, onSave, onOpen, onRx }: {
           <T style={{ fontFamily: font.bold, fontSize: 13, color: colors.success }}>{s('included')}</T>
         </View>
       )}
-      {!orphanLens && rx === 'Yes' && (
-        <Pressable onPress={onRx} accessibilityRole="button" style={{ flexDirection: row, alignItems: 'center', gap: 6 }}>
-          <Ionicons name="document-text-outline" size={15} color={colors.red} />
-          <Text style={{ fontFamily: font.bold, fontSize: 12.5, color: colors.red }}>{s('sendRx')}</Text>
-        </Pressable>
-      )}
+      {rxPending && <RxReminderCard onDone={onRxDone} />}
 
       <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between' }}>
         {orphanLens ? <Text style={{ fontFamily: font.bold, color: colors.muted }}>×{l.quantity}</Text> : (
           <View style={[c.stepper, { flexDirection: row }]}>
-            <Pressable style={c.qty} disabled={busy} onPress={() => onQty(l.quantity - 1)} hitSlop={6} accessibilityRole="button" accessibilityLabel={l.quantity === 1 ? s('remove') : 'decrease'}>
+            <Pressable testID={l.quantity === 1 ? 'cart-remove' : 'cart-qty-minus'} style={c.qty} disabled={busy} onPress={() => onQty(l.quantity - 1)} accessibilityRole="button" accessibilityLabel={l.quantity === 1 ? s('remove') : t('a11yDecrease')}>
               <Ionicons name={l.quantity === 1 ? 'trash-outline' : 'remove'} size={16} color={colors.text} />
             </Pressable>
             <Text style={{ fontFamily: font.bold, minWidth: 22, textAlign: 'center', color: colors.text }} accessibilityLabel={`${l.quantity}`}>{l.quantity}</Text>
-            <Pressable style={c.qty} disabled={busy} onPress={() => onQty(l.quantity + 1)} hitSlop={6} accessibilityRole="button" accessibilityLabel="increase">
+            <Pressable testID="cart-qty-plus" style={c.qty} disabled={busy} onPress={() => onQty(l.quantity + 1)} accessibilityRole="button" accessibilityLabel={t('a11yIncrease')}>
               <Ionicons name="add" size={16} color={colors.text} />
             </Pressable>
           </View>
         )}
         <View style={{ alignItems: rtl ? 'flex-start' : 'flex-end' }}>
-          {!!g.lens && <T style={{ color: colors.muted, fontSize: 11.5 }}>{s('pairTotal')}</T>}
-          <Text style={{ fontFamily: font.black, fontSize: 17, color: colors.red }}>{price({ amount: String(g.total) })}</Text>
+          {!!g.lens && <T style={{ color: colors.muted, fontSize: 12 }}>{s('pairTotal')}</T>}
+          <Text style={{ fontFamily: font.black, fontSize: 17, color: colors.price }}>{price({ amount: String(g.total) })}</Text>
         </View>
       </View>
 
       <View style={[c.actions, { flexDirection: row }]}>
         {!orphanLens && (
-          <Pressable onPress={onSave} disabled={busy} hitSlop={6} accessibilityRole="button" style={{ flexDirection: row, alignItems: 'center', gap: 5 }}>
-            <Ionicons name="heart-outline" size={15} color={colors.maroon} />
-            <Text style={{ fontFamily: font.medium, fontSize: 12.5, color: colors.maroon }}>{s('saveLater')}</Text>
+          <Pressable accessibilityLabel={s('saveLater')} onPress={onSave} disabled={busy} accessibilityRole="button" style={{ flexDirection: row, alignItems: 'center', gap: 5, minHeight: 44 }}>
+            <Ionicons name="heart-outline" size={16} color={colors.text} />
+            <Text style={{ fontFamily: font.medium, fontSize: 13, color: colors.text }}>{s('saveLater')}</Text>
           </Pressable>
         )}
         <View style={{ flex: 1 }} />
-        <Pressable onPress={onRemove} disabled={busy} hitSlop={6} accessibilityRole="button" style={{ flexDirection: row, alignItems: 'center', gap: 5 }}>
-          <Ionicons name="trash-outline" size={15} color={colors.muted} />
-          <Text style={{ fontFamily: font.medium, fontSize: 12.5, color: colors.muted }}>{s('remove')}</Text>
+        <Pressable testID="cart-remove" accessibilityLabel={s('remove')} onPress={onRemove} disabled={busy} accessibilityRole="button" style={{ flexDirection: row, alignItems: 'center', gap: 5, minHeight: 44 }}>
+          <Ionicons name="trash-outline" size={16} color={colors.muted} />
+          <Text style={{ fontFamily: font.medium, fontSize: 13, color: colors.muted }}>{s('remove')}</Text>
         </Pressable>
       </View>
     </View>
   );
-}
+});
 
 const c = StyleSheet.create({
-  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
-  h: { fontFamily: font.black, fontSize: 17, paddingHorizontal: 16 },
-  card: { backgroundColor: colors.card, borderRadius: radius.md, padding: 12, gap: 10 },
-  pairTag: { alignItems: 'center', gap: 5, backgroundColor: colors.beige, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
-  img: { width: 84, height: 84, borderRadius: radius.sm, backgroundColor: colors.card },
-  lens: { alignItems: 'center', gap: 10, backgroundColor: tint.redSoft, borderRadius: radius.sm, padding: 10, borderWidth: 1, borderColor: tint.redLine, borderStyle: 'dashed' },
+  back: { width: hit.min, height: hit.min, borderRadius: hit.min / 2, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+  h: { fontFamily: font.black, fontSize: 18, paddingHorizontal: 16 },
+  card: { ...border, backgroundColor: colors.card, borderRadius: radius.md, padding: 12, gap: 10 },
+  pairTag: { alignItems: 'center', gap: 5, backgroundColor: colors.surfaceAlt, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  img: { width: 84, height: 84, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt },
+  lens: { alignItems: 'center', gap: 10, backgroundColor: colors.surfaceAlt, borderRadius: radius.sm, padding: 10 },
   lensIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
-  stepper: { alignItems: 'center', gap: 6, backgroundColor: colors.bg, borderRadius: radius.pill, padding: 4 },
-  qty: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
-  actions: { alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: 10 },
-  box: { backgroundColor: colors.card, borderRadius: radius.md, padding: 14, gap: 10 },
-  input: { backgroundColor: colors.bg, borderRadius: radius.sm, paddingHorizontal: 12, fontFamily: font.regular, fontSize: 14, color: colors.text, borderWidth: 1, borderColor: colors.line },
-  apply: { height: 46, paddingHorizontal: 18, borderRadius: radius.sm, backgroundColor: colors.maroon, alignItems: 'center', justifyContent: 'center' },
-  applied: { alignItems: 'center', gap: 8, backgroundColor: tint.successSoft, borderRadius: radius.sm, padding: 10 },
-  code: { alignItems: 'center', gap: 4, backgroundColor: tint.successSoft, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 },
-  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.card, padding: 16, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
+  stepper: { alignItems: 'center', gap: 4, backgroundColor: colors.surfaceAlt, borderRadius: radius.pill, padding: 2 },
+  qty: { width: hit.min, height: hit.min, borderRadius: hit.min / 2, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  actions: { alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: 2 },
+  box: { ...border, backgroundColor: colors.card, borderRadius: radius.md, padding: 14, gap: 10 },
+  input: { backgroundColor: colors.surfaceAlt, borderRadius: radius.sm, paddingHorizontal: 12, fontFamily: font.regular, fontSize: 14, color: colors.text, borderWidth: 1, borderColor: colors.line },
+  apply: { height: hit.min, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
+  applied: { alignItems: 'center', gap: 8, backgroundColor: colors.surfaceAlt, borderRadius: radius.sm, padding: 10 },
+  x: { minWidth: hit.min, minHeight: hit.min, alignItems: 'center', justifyContent: 'center' },
+  code: { alignItems: 'center', gap: 4, backgroundColor: colors.surfaceAlt, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.card, paddingTop: 12, paddingHorizontal: 16, gap: 8, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
+  notice: { backgroundColor: colors.redSoft, borderRadius: radius.md, padding: 12, gap: 8 },
 });

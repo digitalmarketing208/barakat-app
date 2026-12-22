@@ -16,6 +16,7 @@ const S = {
   sortTitle: ['الترتيب حسب', 'Sort by'],
   gender: ['الفئة', 'Gender'],
   shape: ['شكل الإطار', 'Frame shape'],
+  sizeTitle: ['المقاس', 'Frame size'],
   priceRange: ['السعر', 'Price range'],
   brand: ['العلامة', 'Brand'],
   availability: ['التوفر', 'Availability'],
@@ -47,9 +48,35 @@ const S = {
   gamerTitle: ['نظارات القيمرز بعدسات برتقالية', 'Gaming glasses with orange lenses'],
   gamerSub: ['فلتر الضوء الأزرق وراحة أطول أمام الشاشة', 'Blue-light filter and longer comfort at the screen'],
   gamerCta: ['تسوّق القيمرز', 'Shop gamer'],
+  saleEyebrow: ['لفترة محدودة', 'Limited time'],
+  saleEndsIn: ['ينتهي العرض خلال', 'Offer ends in'],
+  saleEndsOn: ['العرض لين {d}', 'Offer ends {d}'],
+  saleLastDay: ['آخر يوم للعرض', 'Last day of the offer'],
+  unitDays: ['يوم', 'days'],
+  unitHours: ['ساعة', 'hrs'],
+  unitMins: ['دقيقة', 'min'],
+  saleShop: ['تسوّق التخفيضات', 'Shop the sale'],
+  saleTabs: ['فئات التخفيضات', 'Sale categories'],
+  showMore: ['عرض المزيد', 'Show more'],
+  playVideo: ['تشغيل الفيديو', 'Play video'],
+  videoLabel: ['فيديو العرض', 'Campaign video'],
+  insEyebrow: ['تأمين طبي', 'Medical insurance'],
+  insTitle: ['عندك تأمين طبي؟ تحقق من تغطية نظارتك', 'Have medical insurance? Check your eyewear cover'],
+  insSub: ['نتحقق من تغطيتك ونرسل لك النتيجة', 'We check your cover and send you the answer'],
+  insCta: ['تحقق الآن', 'Check now'],
   search: ['بحث', 'Search'],
   remove: ['إزالة', 'Remove'],
   close: ['إغلاق', 'Close'],
+  missingTitle: ['هذي المجموعة غير متوفرة حالياً', 'This collection is not available right now'],
+  missingCta: ['تصفّح كل المنتجات', 'Browse all products'],
+  searchGo: ['بحث', 'Search'],
+  cartReminder: ['سلتك تنتظرك', 'Your cart is waiting'],
+  cartReminderSub: ['{n} في السلة، كمّل طلبك', '{n} in your cart, finish your order'],
+  cartGo: ['افتح السلة', 'Open cart'],
+  dropsTitle: ['نزل سعرها', 'Price drops'],
+  dropsSub: ['منتجات في مفضلتك صار سعرها أقل', 'Saved items that got cheaper'],
+  compare: ['قارن', 'Compare'],
+  compareOn: ['وضع المقارنة', 'Compare mode'],
 } as const;
 
 export type DKey = keyof typeof S;
@@ -58,7 +85,7 @@ export function useD() {
   const { lang } = useI18n();
   return useCallback((k: DKey, vars?: Record<string, string | number>) => {
     let s: string = S[k][lang === 'ar' ? 0 : 1];
-    if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, String(b));
+    if (vars) for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(String(b));
     return s;
   }, [lang]);
 }

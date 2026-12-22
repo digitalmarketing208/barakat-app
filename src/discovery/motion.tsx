@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Dimensions, Pressable, PressableProps, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { Pressable, PressableProps, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing, FadeInDown, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming,
 } from 'react-native-reanimated';
@@ -43,13 +43,13 @@ export function Enter({ children, delay = 0, style, on = true }: { children: Rea
   return <Animated.View style={style} entering={reduce || !on ? undefined : FadeInDown.delay(delay).duration(380)}>{children}</Animated.View>;
 }
 
-const W = Dimensions.get('window').width;
 const BAND = 140;
 
 /** Shimmer placeholder: a soft highlight sweeps across in the reading direction. Static with reduce-motion. */
 export function Shimmer({ style }: { style?: StyleProp<ViewStyle> }) {
   const reduce = useReducedMotion();
   const { rtl } = useI18n();
+  const W = useWindowDimensions().width;
   const x = useSharedValue(-1);
   useEffect(() => {
     if (reduce) return;
@@ -71,6 +71,6 @@ export function Shimmer({ style }: { style?: StyleProp<ViewStyle> }) {
 }
 
 const s = StyleSheet.create({
-  base: { backgroundColor: colors.line, borderRadius: radius.md, overflow: 'hidden' },
+  base: { backgroundColor: colors.surfaceAlt, borderRadius: radius.md, overflow: 'hidden' },
   band: { position: 'absolute', top: 0, bottom: 0, left: 0, width: BAND, pointerEvents: 'none' },
 });

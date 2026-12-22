@@ -1,11 +1,12 @@
 import { I18nManager } from 'react-native';
 import { useI18n } from '../i18n';
 
-// The app picks its language itself. React Native mirrors rows and left/right on its own when the
-// device runs right-to-left, so we only flip by hand when the app direction differs from the native one.
+// The app picks its language itself and native RTL mirroring is disabled (index.ts + app.json), so
+// I18nManager.isRTL is normally false and Arabic flips by hand. Comparing with isRTL keeps it correct
+// even if a build ever ships with native RTL on. isRTL is undefined on web -> treated as false.
 export function useDir() {
   const { rtl, lang } = useI18n();
-  const flip = rtl !== I18nManager.isRTL;
+  const flip = rtl !== !!I18nManager.isRTL;
   return {
     lang, rtl, flip,
     row: (flip ? 'row-reverse' : 'row') as 'row' | 'row-reverse',

@@ -34,7 +34,7 @@ export interface Metal {
 }
 
 export function metalFor(kind: MetalKind): Metal {
-  const { dark, maroon, red, text, muted, beige, amber, card } = colors;
+  const { dark, text, muted, beige, amber, card } = colors;
   switch (kind) {
     case 'silver':
     case 'plus': // silver tone: graphite to brushed steel
@@ -48,10 +48,10 @@ export function metalFor(kind: MetalKind): Metal {
         stops: [mix(text, dark, 0.5), mix(text, amber, 0.16), mix(text, amber, 0.34), mix(dark, amber, 0.42)],
         edge: mix(amber, dark, 0.2), accent: amber, text: card, textSoft: mix(card, amber, 0.3), emboss: mix(dark, text, 0.5),
       };
-    default: // member: Barakat maroon
+    default: // member: black with a thin gold edge (brand black and gold)
       return {
-        stops: [dark, mix(dark, maroon, 0.6), maroon, mix(maroon, red, 0.4)],
-        edge: mix(maroon, beige, 0.4), accent: beige, text: card, textSoft: mix(card, beige, 0.3), emboss: mix(dark, text, 0.4),
+        stops: [dark, mix(dark, text, 0.55), text, mix(text, amber, 0.14)],
+        edge: mix(amber, dark, 0.35), accent: amber, text: card, textSoft: mix(card, amber, 0.3), emboss: mix(dark, text, 0.4),
       };
   }
 }

@@ -2,22 +2,31 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Product, ShopifyConfigError, SortKey, fetchCollectionProducts, fetchProducts, sized } from './shopify';
 import { useI18n } from './i18n';
+import { isStrictCollection, loadListPage } from './catalog/strict';
 import { isOffline, netState, onReconnect } from './net/status';
 
 export type Err = 'config' | 'network' | null;
 type Page = { products: Product[]; hasNext: boolean; cursor: string | null };
 
 /**
+ * New (WP-B): `opts?: { strict?: boolean }` and a returned `empty: boolean`.
+ * With strict and a collection the list never falls back to the store-wide search; a missing or empty
+ * collection ends with items [], hasNext false, error null and empty true (UI should hide the section).
+ * Without strict behaviour is unchanged (`empty` is then always false).
+ *
  * Product list with offline-first loading: the saved copy paints instantly, then the network refreshes it
  * (stale-while-revalidate). A failed refresh or failed "load more" never clears a list that is already showing.
  */
-export function useProducts(query: string, sort: SortKey = 'BEST_SELLING', reverse = false, pageSize = 20, collection?: string) {
+export function useProducts(query: string, sort: SortKey = 'BEST_SELLING', reverse = false, pageSize = 20, collection?: string, opts?: { strict?: boolean }) {
+  const strict = isStrictCollection(collection, opts?.strict);
   const { lang } = useI18n();
   const [items, setItems] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [more, setMore] = useState(false);
   const [hasNext, setHasNext] = useState(false);
   const [error, setError] = useState<Err>(null);
+  /** Strict lists only: the collection is missing or has no products (loading finished, no error). */
+  const [empty, setEmpty] = useState(false);
   /** True while the list on screen is a saved copy that could not be refreshed. */
   const [saved, setSaved] = useState(false);
   const cursor = useRef<string | null>(null);
@@ -31,17 +40,13 @@ export function useProducts(query: string, sort: SortKey = 'BEST_SELLING', rever
   const l = lang === 'ar' ? 'AR' : 'EN';
   // One page, from the network (saved copy on failure) or from the saved copy only.
   const fetchPage = useCallback(async (reset: boolean, cacheOnly: boolean): Promise<{ page: Page; fb: boolean }> => {
-    const after = reset ? null : cursor.current;
-    const useCol = !!collection && collection !== 'products' && !(fallback.current && !reset);
-    let fb = reset ? false : fallback.current;
-    let page: Page | null = useCol ? await fetchCollectionProducts(collection!, { first: pageSize, after, lang: l, cacheOnly, offset: reset ? undefined : count.current }) : null;
-    // No such collection (or an empty one): fall back to the product search.
-    if (!page || (reset && page.products.length === 0)) {
-      if (reset) fb = true;
-      page = await fetchProducts({ query: query || undefined, first: pageSize, after, sort, reverse, lang: l, cacheOnly, offset: reset ? undefined : count.current });
-    }
-    return { page, fb };
-  }, [query, sort, reverse, pageSize, l, collection]);
+    return loadListPage(
+      { query, collection, strict, reset, fallback: fallback.current, after: reset ? null : cursor.current, offset: count.current, first: pageSize, cacheOnly },
+      {
+        fetchCollection: (h, o) => fetchCollectionProducts(h, { ...o, lang: l }),
+        fetchSearch: (o) => fetchProducts({ ...o, sort, reverse, lang: l }),
+      });
+  }, [query, sort, reverse, pageSize, l, collection, strict]);
 
   const load = useCallback(async (reset: boolean, silent = false) => {
     const id = ++seq.current;
@@ -56,6 +61,7 @@ export function useProducts(query: string, sort: SortKey = 'BEST_SELLING', rever
         return next;
       });
       setHasNext(page.hasNext);
+      setEmpty(strict && page.products.length === 0 && replace);
     };
     let painted = silent && count.current > 0;
     if (reset) { moreFailed.current = false; if (!painted) { setLoading(true); count.current = 0; } } else setMore(true);
@@ -78,11 +84,11 @@ export function useProducts(query: string, sort: SortKey = 'BEST_SELLING', rever
       if (e instanceof ShopifyConfigError) setError('config');
       else if (!reset) moreFailed.current = true;      // keep the list; retried on reconnect or pull-to-refresh
       else if (painted) { stale.current = true; setSaved(true); } // keep showing the saved copy
-      else { setItems([]); count.current = 0; setError('network'); }
+      else { setItems([]); count.current = 0; setEmpty(false); setError('network'); }
     } finally {
       if (id === seq.current) { setLoading(false); setMore(false); }
     }
-  }, [fetchPage]);
+  }, [fetchPage, strict]);
 
   // fetch on mount / whenever the query changes; load() raises the loading flag, then waits on the network
   // eslint-disable-next-line react-hooks/set-state-in-effect -- standard fetch-on-change; no cascading render beyond the loading flag
@@ -103,5 +109,5 @@ export function useProducts(query: string, sort: SortKey = 'BEST_SELLING', rever
   const loadMore = useCallback(() => { if (hasNext && !more && !loading && !moreFailed.current) load(false); }, [hasNext, more, loading, load]);
   /** Pull-to-refresh / retry: keeps the current list on screen while reloading. */
   const reload = useCallback(() => load(true, true), [load]);
-  return { items, loading, more, error, hasNext, loadMore, reload, saved };
+  return { items, loading, more, error, hasNext, loadMore, reload, saved, empty: empty && !loading && !error };
 }

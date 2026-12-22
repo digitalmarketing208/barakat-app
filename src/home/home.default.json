@@ -1,0 +1,343 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-30T09:00:00+03:00",
+  "sections": [
+    {
+      "type": "hero",
+      "id": "hero",
+      "slides": [
+        {
+          "id": "sale",
+          "image": {
+            "ar": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/eoy-sale-2026-hero-mobile-ar-v3.png?width=1080",
+            "en": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/eoy-sale-2026-hero-mobile-en-v3.png?v=1795606156&width=1080"
+          },
+          "ratio": 1.25,
+          "link": {
+            "collection": "end-of-year-sale"
+          },
+          "label": {
+            "ar": "تخفيضات نهاية العام حتى 70%",
+            "en": "End of Year Sale up to 70% off"
+          },
+          "endsAt": "2027-01-10T23:59:59+03:00"
+        },
+        {
+          "id": "new",
+          "image": {
+            "ar": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/barakat-ar-new-arrivals-mobile.jpg?width=1080",
+            "en": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/barakat-en-new-arrivals-mobile-v2.jpg?v=1791460264&width=1080"
+          },
+          "ratio": 1.25,
+          "link": {
+            "collection": "new-arrivals-all-collections"
+          },
+          "label": {
+            "ar": "وصل حديثًا",
+            "en": "Just Arrived"
+          }
+        },
+        {
+          "id": "eye",
+          "image": {
+            "ar": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/barakat-ar-eye-test-mobile.jpg?width=1080",
+            "en": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/barakat-en-eye-test-mobile-v2.jpg?v=1791460264&width=1080"
+          },
+          "ratio": 1.25,
+          "link": {
+            "screen": "Booking"
+          },
+          "label": {
+            "ar": "فحص نظر مجاني",
+            "en": "Free Eye Test"
+          }
+        },
+        {
+          "id": "gamer",
+          "image": {
+            "ar": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/barakat-ar-gamer-mobile.jpg?width=1080",
+            "en": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/barakat-en-gamer-mobile-v2.jpg?v=1791460264&width=1080"
+          },
+          "ratio": 1.25,
+          "link": {
+            "collection": "gamer-vision-blue-light-gaming-glasses"
+          },
+          "label": {
+            "ar": "نظارات اللاعبين",
+            "en": "Your vision is ready for the next round"
+          }
+        }
+      ]
+    },
+    {
+      "type": "video",
+      "id": "sale-video",
+      "video": {
+        "ar": "https://cdn.shopify.com/videos/c/vp/dc59c453f0b04b768c035158e0ec8566/dc59c453f0b04b768c035158e0ec8566.HD-720p-1.6Mbps-103100697.mp4",
+        "en": "https://cdn.shopify.com/videos/c/vp/dc59c453f0b04b768c035158e0ec8566/dc59c453f0b04b768c035158e0ec8566.HD-720p-1.6Mbps-103100697.mp4"
+      },
+      "videoLow": {
+        "ar": "https://cdn.shopify.com/videos/c/vp/dc59c453f0b04b768c035158e0ec8566/dc59c453f0b04b768c035158e0ec8566.SD-480p-0.9Mbps-103100697.mp4",
+        "en": "https://cdn.shopify.com/videos/c/vp/dc59c453f0b04b768c035158e0ec8566/dc59c453f0b04b768c035158e0ec8566.SD-480p-0.9Mbps-103100697.mp4"
+      },
+      "poster": {
+        "ar": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/eoy-sale-2026-hero-mobile-ar-v3.png?width=1080",
+        "en": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/eoy-sale-2026-hero-mobile-en-v3.png?v=1795606156&width=1080"
+      },
+      "posterFit": "cover",
+      "ratio": 1.25,
+      "heading": {
+        "ar": "تخفيضات نهاية العام حتى 70%",
+        "en": "End of Year Sale up to 70% off"
+      },
+      "sub": {
+        "ar": "خصومات تلقاها ما تتكرر على أحلى النظارات، سارع قبل ما تخلص الكمية، والعرض لين ١٠ يناير",
+        "en": "Premium sunglasses and eyeglasses at prices you will not see again. Grab yours before it sells out. Offer ends 10 January."
+      },
+      "cta": {
+        "label": {
+          "ar": "تسوّق التخفيضات",
+          "en": "Shop the sale"
+        },
+        "link": {
+          "collection": "end-of-year-sale"
+        }
+      },
+      "tabs": [
+        {
+          "label": {
+            "ar": "الكل",
+            "en": "All"
+          },
+          "collection": "eoy-sale-featured"
+        },
+        {
+          "label": {
+            "ar": "شمسية رجالي",
+            "en": "Men sunglasses"
+          },
+          "collection": "mens-sunglasses"
+        },
+        {
+          "label": {
+            "ar": "شمسية نسائي",
+            "en": "Women sunglasses"
+          },
+          "collection": "womens-sunglasses"
+        },
+        {
+          "label": {
+            "ar": "نظارات طبية",
+            "en": "Eyeglasses"
+          },
+          "collection": "sale-eyeglasses"
+        },
+        {
+          "label": {
+            "ar": "أطفال",
+            "en": "Kids"
+          },
+          "collection": "boys-sunglasses-all-brands"
+        },
+        {
+          "label": {
+            "ar": "ماركات البركات",
+            "en": "Barakat brands"
+          },
+          "collection": "barakat-brand-sunglasses"
+        }
+      ],
+      "count": 20,
+      "endsAt": "2027-01-10T23:59:59+03:00"
+    },
+    {
+      "type": "tiles",
+      "id": "tiles",
+      "items": [
+        {
+          "key": "eyeglasses",
+          "label": {
+            "ar": "نظارات طبية",
+            "en": "Eyeglasses"
+          },
+          "image": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/barakat-home-optical-model.jpg?v=1791277860&width=600",
+          "link": {
+            "collection": "eyeglasses-all-brands"
+          }
+        },
+        {
+          "key": "sunglasses",
+          "label": {
+            "ar": "نظارات شمسية",
+            "en": "Sunglasses"
+          },
+          "image": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/barakat-home-sunglasses-model.jpg?v=1791277866&width=600",
+          "link": {
+            "collection": "sunglasses-all-brands"
+          }
+        },
+        {
+          "key": "gamer",
+          "label": {
+            "ar": "نظارات اللاعبين",
+            "en": "Gamer glasses"
+          },
+          "image": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/barakat-gamer-homepage-mobile.png?v=1791284532&width=600",
+          "link": {
+            "collection": "gamer-vision-blue-light-gaming-glasses"
+          }
+        },
+        {
+          "key": "kids",
+          "label": {
+            "ar": "أطفال",
+            "en": "Kids"
+          },
+          "image": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/barakat-home-kids-model.jpg?v=1791277872&width=600",
+          "link": {
+            "collection": "kids-collections-all-eyeglasses-and-sunglasses"
+          }
+        },
+        {
+          "key": "contactLenses",
+          "label": {
+            "ar": "عدسات لاصقة",
+            "en": "Contact lenses"
+          },
+          "image": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/barakat-home-contacts-model.jpg?v=1791277877&width=600",
+          "link": {
+            "collection": "contact-lenses"
+          }
+        }
+      ]
+    },
+    {
+      "type": "builtin",
+      "id": "quick-actions",
+      "key": "quickActions"
+    },
+    {
+      "type": "builtin",
+      "id": "personal",
+      "key": "personal"
+    },
+    {
+      "type": "rail",
+      "id": "rail-sunglasses-all-brands",
+      "collection": "sunglasses-all-brands",
+      "title": {
+        "ar": "نظارات شمسية حضورك تحت الشمس",
+        "en": "Sunglasses for your presence in the sun"
+      },
+      "sub": {
+        "ar": "تصفّح إطارات شمسية مختارة من أشهر العلامات",
+        "en": "Browse selected sunglasses from top brands"
+      }
+    },
+    {
+      "type": "rail",
+      "id": "rail-eyeglasses-all-brands",
+      "collection": "eyeglasses-all-brands",
+      "title": {
+        "ar": "نظارات طبية بإطلالة تناسبك",
+        "en": "Eyeglasses that suit your look"
+      },
+      "sub": {
+        "ar": "إطارات مختارة تجمع الراحة والأناقة لكل يوم",
+        "en": "Selected frames that combine comfort and style for every day"
+      }
+    },
+    {
+      "type": "rail",
+      "id": "rail-new-arrivals-all-collections",
+      "collection": "new-arrivals-all-collections",
+      "title": {
+        "ar": "وصل حديثًا",
+        "en": "New arrivals"
+      },
+      "sub": {
+        "ar": "اكتشف اختيارات الموسم الجديدة من نظارات البركات",
+        "en": "Discover the new season picks from Barakat"
+      },
+      "sort": "new"
+    },
+    {
+      "type": "rail",
+      "id": "rail-kids-collections-all-eyeglasses-and-sunglasses",
+      "collection": "kids-collections-all-eyeglasses-and-sunglasses",
+      "title": {
+        "ar": "إطارات مميزة للصغار",
+        "en": "Standout frames for little ones"
+      },
+      "sub": {
+        "ar": "راحة وثبات وتصاميم مرحة لأيام مليئة بالحركة",
+        "en": "Comfort, stability and playful designs for active days"
+      }
+    },
+    {
+      "type": "rail",
+      "id": "rail-gamer-vision-blue-light-gaming-glasses",
+      "collection": "gamer-vision-blue-light-gaming-glasses",
+      "title": {
+        "ar": "جهّز نظرتك للجولة القادمة",
+        "en": "Get ready for the next round"
+      },
+      "sub": {
+        "ar": "عدسات برتقالية مصممة لتعكس الضوء الأزرق",
+        "en": "Orange lenses designed to reflect blue light"
+      }
+    },
+    {
+      "type": "rail",
+      "id": "rail-accessories-1",
+      "collection": "accessories-1",
+      "title": {
+        "ar": "إكسسوارات تكمل أناقتك",
+        "en": "Accessories that complete your style"
+      },
+      "sub": {
+        "ar": "تفاصيل عملية تضيف لمسة من الأناقة إلى إطاراتك",
+        "en": "Practical details that add a touch of style to your frames"
+      }
+    },
+    {
+      "type": "banner",
+      "id": "banner-RBfdh8",
+      "image": {
+        "ar": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/d61cd30140262670ce2897c507553ce4_0e1cbd87-130d-4707-a0a2-62a9086fce14.png?width=1080",
+        "en": "https://cdn.shopify.com/s/files/1/0620/6888/3755/files/d61cd30140262670ce2897c507553ce4_0e1cbd87-130d-4707-a0a2-62a9086fce14.png?width=1080"
+      },
+      "ratio": 7.97
+    },
+    {
+      "type": "builtin",
+      "id": "promises",
+      "key": "promises"
+    },
+    {
+      "type": "builtin",
+      "id": "brands",
+      "key": "brands"
+    },
+    {
+      "type": "builtin",
+      "id": "reviews",
+      "key": "reviews"
+    },
+    {
+      "type": "builtin",
+      "id": "branches",
+      "key": "branches"
+    },
+    {
+      "type": "builtin",
+      "id": "eye-test",
+      "key": "eyeTest"
+    },
+    {
+      "type": "builtin",
+      "id": "insurance",
+      "key": "insurance"
+    }
+  ]
+}

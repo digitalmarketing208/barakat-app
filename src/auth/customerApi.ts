@@ -44,19 +44,24 @@ type GqlError = { message: string; extensions?: { code?: string } };
 
 async function post<T>(query: string, variables: Record<string, unknown> | undefined, token: string): Promise<{ status: number; data?: T; errors?: GqlError[] }> {
   const d = await getDiscovery();
-  let signal: AbortSignal | undefined;
-  try { signal = AbortSignal.timeout(15000); } catch { signal = undefined; }
-  const res = await fetch(d.graphqlApi, {
-    method: 'POST',
-    // The Customer Account API takes the raw access token, without a "Bearer" prefix.
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: token, 'User-Agent': 'BarakatOpticalApp' },
-    body: JSON.stringify({ query, variables }),
-    signal,
-  });
-  if (res.status === 401) return { status: 401 };
-  let json: { data?: T; errors?: GqlError[] } = {};
-  try { json = await res.json(); } catch { /* handled below */ }
-  return { status: res.status, data: json.data, errors: json.errors };
+  // React Native has no AbortSignal.timeout(): AbortController + setTimeout, cleared once the body is read.
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const res = await fetch(d.graphqlApi, {
+      method: 'POST',
+      // The Customer Account API takes the raw access token, without a "Bearer" prefix.
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: token, 'User-Agent': 'BarakatOpticalApp' },
+      body: JSON.stringify({ query, variables }),
+      signal: ctl.signal,
+    });
+    if (res.status === 401) return { status: 401 };
+    let json: { data?: T; errors?: GqlError[] } = {};
+    try { json = await res.json(); } catch { /* handled below */ }
+    return { status: res.status, data: json.data, errors: json.errors };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function customerGql<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
