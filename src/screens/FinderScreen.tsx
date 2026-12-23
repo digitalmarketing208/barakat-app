@@ -193,7 +193,7 @@ export default function FinderScreen() {
             <FadeIn index={3} style={{ gap: 12 }}>
               <Button title={t('seeFrames')} icon="glasses-outline"
                 onPress={() => nav.navigate('Tabs', { screen: 'Shop', params: { categoryId: kid ? 'kids' : 'eyeglasses', shapeIds: result.picks } })} />
-              <Button title={t('tryOn')} variant="ghost" icon="camera-outline" onPress={() => nav.navigate('Tabs', { screen: 'TryOn' })} />
+              <Button title={t('tryOn')} variant="ghost" icon="camera-outline" onPress={() => nav.navigate('TryOn')} />
               <Button title={t('quizAgain')} variant="ghost" icon="refresh-outline" onPress={reset} />
             </FadeIn>
           </>)}

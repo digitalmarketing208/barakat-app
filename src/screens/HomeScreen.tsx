@@ -13,10 +13,7 @@ import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { TopBar } from '../TopBar';
 import { ErrorState, ProductCard, ProductCardSkeleton } from '../ui';
-import {
-  BranchesRail, Brands, CategoryTiles, EyeTestBanner, GUTTER, GamerPromo, HeroCarousel, InsuranceBanner, Promises, QuickActions,
-  RailHeading, Reviews, SiteFooter, SlimBanner, Strap,
-} from '../HomeSections';
+import { BranchesRail, GUTTER, GamerPromo, HeroCarousel, InsuranceBanner, RailHeading, Reviews, SiteFooter, SlimBanner } from '../HomeSections';
 import { GAMER_COLLECTION, Go } from '../siteData';
 import { useProducts } from '../useProducts';
 import { useNearest } from '../useNearest';
@@ -34,6 +31,7 @@ import { useHomeFeed } from '../home/feed';
 import type { HomeSection, Link, RailSection } from '../home/types';
 import { SaleBlock } from '../home/SaleBlock';
 import { ViewportContext } from '../home/HomeVideo';
+import { CategoryCircles, DesignRail, EyeTestCard, GenderTiles, HouseBrands, LensPriceBanner, PriceChips, TryOnCard } from '../home/Design';
 
 type Nav = NativeStackNavigationProp<RootParams>;
 const CARD_W = 165;
@@ -129,8 +127,8 @@ export default function HomeScreen() {
       case 'Booking': if (hasBranches()) nav.navigate('Booking'); return;
       case 'Insurance': if (feature('insurance')) nav.navigate('Insurance'); return;
       case 'Rewards': if (feature('rewards')) nav.navigate('Rewards'); return;
-      case 'Branches': nav.navigate('Tabs', { screen: 'Branches' }); return;
-      case 'TryOn': nav.navigate('Tabs', { screen: 'TryOn' }); return;
+      case 'Branches': nav.navigate('Branches'); return;
+      case 'TryOn': nav.navigate('TryOn'); return;
       case 'Finder': nav.navigate('Finder'); return;
       default: return;
     }
@@ -161,7 +159,7 @@ export default function HomeScreen() {
     switch (sec.type) {
       case 'hero': return <HeroCarousel slides={sec.slides} onLink={follow} scrollY={y} />;
       case 'video': return <SaleBlock section={sec} tick={tick} onLink={follow} onOpen={open} />;
-      case 'tiles': return <CategoryTiles items={sec.items} onLink={follow} />;
+      case 'tiles': return null; // replaced by the category circles
       case 'banner': return <SlimBanner image={sec.image} ratio={sec.ratio} link={sec.link} onLink={follow} />;
       case 'rail': {
         const title = railTitle(sec);
@@ -172,17 +170,16 @@ export default function HomeScreen() {
         switch (sec.key) {
           case 'quickActions': return (
             <>
-              <QuickActions onGo={quick} />
               {/* Renders nothing while the spin wheel is off. */}
               {showSpin && feature('rewards') ? <View style={{ marginHorizontal: GUTTER }}><SpinEntryCard /></View> : null}
             </>
           );
           case 'personal': return <PersonalSections onOpen={open} onResume={resume} onCart={() => nav.navigate('Cart')} extra={<MyLensesCard />} />;
-          case 'promises': return <Promises />;
-          case 'brands': return <Brands onBrand={(h, n) => go({ collection: h, title: n })} />;
+          case 'promises': return null; // 2.6.0: the design home has no promises strip
+          case 'brands': return null;   // replaced by "Barakat brands" chips + rail
           case 'reviews': return <Reviews />;
-          case 'branches': return hasBranches() ? <BranchesRail list={list} onAll={() => nav.navigate('Tabs', { screen: 'Branches' })} /> : null;
-          case 'eyeTest': return hasBranches() ? <EyeTestBanner onPress={() => nav.navigate('Booking')} nearest={nearest} /> : null;
+          case 'branches': return hasBranches() ? <BranchesRail list={list} onAll={() => nav.navigate('Branches')} /> : null;
+          case 'eyeTest': return null; // the eye-test card sits under the hero
           case 'insurance': return feature('insurance') ? <InsuranceBanner onPress={() => nav.navigate('Insurance')} /> : null;
           default: return null;
         }
@@ -197,6 +194,9 @@ export default function HomeScreen() {
     return Math.max(3, Math.min(n, 4));
   }, [sections]);
 
+  const hero = sections.find((x) => x.type === 'hero');
+  const rest = sections.filter((x) => x !== hero && !(x.type === 'rail' && x.collection === 'selfie'));
+  void eager;
   const viewport = useMemo(() => ({ y, top: headerH, bottom: headerH + (bodyH || height - headerH - insets.bottom - 62) }), [y, headerH, bodyH, height, insets.bottom]);
 
   return (
@@ -210,12 +210,22 @@ export default function HomeScreen() {
       </View>
       <ViewportContext.Provider value={viewport}>
         <Animated.ScrollView onLayout={(e) => setBodyH(e.nativeEvent.layout.height)} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingTop: 10 }}
+          contentContainerStyle={{ paddingTop: 4, paddingBottom: 24 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.red]} tintColor={colors.red} />}>
-          <Strap />
-          {sections.map((sec, i) => (
+          <CategoryCircles onCategory={(id) => nav.navigate('Tabs', { screen: 'Shop', params: { categoryId: id } })} />
+          {hero ? <View style={{ marginTop: 14 }}>{renderSection(hero)}</View> : null}
+          <EyeTestCard nearest={nearest} km={list[0]?.km} onPress={() => nav.navigate('Booking')} />
+          <TryOnCard />
+          <DesignRail testID="home-rail" title={L('الأكثر طلباً من Selfie', 'Most wanted from Selfie')} query="available_for_sale:true" collection="selfie"
+            onOpen={open} onAll={() => go({ collection: 'selfie', title: 'Selfie' })} />
+          <LensPriceBanner onPress={() => nav.navigate('LensGuide')} />
+          <GenderTiles onGender={(g) => nav.navigate('Tabs', { screen: 'Shop', params: { gender: g, title: g === 'men' ? L('رجالي', 'Men') : L('نسائي', 'Women') } })} />
+          <PriceChips onPrice={(id) => nav.navigate('Tabs', { screen: 'Shop', params: { price: id } })} />
+          <HouseBrands onOpen={open} onAll={(h, n) => go({ collection: h, title: n })} />
+          <View style={{ marginHorizontal: GUTTER, marginTop: 24 }}><MyLensesCard /></View>
+          {rest.map((sec, i) => (
             <React.Fragment key={`${sec.type}-${sec.id}`}>
-              {i < eager ? renderSection(sec) : <Near reach={reach}>{renderSection(sec)}</Near>}
+              {i < 1 ? renderSection(sec) : <Near reach={reach}>{renderSection(sec)}</Near>}
             </React.Fragment>
           ))}
 

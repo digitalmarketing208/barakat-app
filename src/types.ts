@@ -2,15 +2,16 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 
 export type TabParams = {
   Home: undefined;
-  Shop: { query?: string; categoryId?: string; shapeIds?: string[]; title?: string; collection?: string } | undefined;
-  TryOn: { handle?: string } | undefined;
-  Branches: undefined;
+  Shop: { query?: string; categoryId?: string; shapeIds?: string[]; title?: string; collection?: string; /** 2.6.0 home tiles: preset gender ('men' | 'women') and price band id. */ gender?: string; price?: string } | undefined;
   More: undefined;
 };
 
 export type RootParams = {
   Tabs: NavigatorScreenParams<TabParams>;
   Product: { handle: string };
+  /** Virtual frame try-on (a tab until 2.5; a full-screen route from 2.6.0). */
+  TryOn: { handle?: string } | undefined;
+  Branches: undefined;
   Cart: undefined;
   Wishlist: undefined;
   Finder: undefined;

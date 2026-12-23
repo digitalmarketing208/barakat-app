@@ -115,7 +115,7 @@ export default function PhotoSearchScreen() {
         <T style={{ fontFamily: font.black, fontSize: 18 }}>{L(`نتائج البحث بالصورة · ${cards.length} نظارة مشابهة`, `Photo search results · ${cards.length} similar frames`)}</T>
         <T style={{ color: colors.muted, fontSize: 12 }}>{L('حُذفت الصورة من عندنا بعد البحث', 'The photo was deleted after the search')}</T>
         <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 12 }}>{cards.map((p) => <ProductCard key={p.id} p={p} width={160} onPress={() => nav.navigate('Product', { handle: p.handle })} />)}</View>
-        <Help L={L} row={row} onAssistant={toAssistant} onBranches={() => nav.navigate('Tabs', { screen: 'Branches' })} />
+        <Help L={L} row={row} onAssistant={toAssistant} onBranches={() => nav.navigate('Branches')} />
       </ScrollView>
     );
   } else {

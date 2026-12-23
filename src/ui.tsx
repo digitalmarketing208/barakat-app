@@ -356,7 +356,7 @@ export const ProductCard = memo(function ProductCard({ p, onPress, onOpen, onTry
     <PressableScale onPress={() => { haptic.tap(); if (onOpen) onOpen(p.handle); else onPress?.(); }}
       testID="product-card" style={[width ? { width } : { flex: 1 }, { gap: 8 }]} accessibilityRole="button" accessibilityLabel={p.title}>
       <View style={styles.cardImg}>
-        {!!p.featuredImage?.url && <Image source={sized(p.featuredImage.url, 480)} style={styles.cardPhoto} contentFit="contain" transition={200} cachePolicy="memory-disk" recyclingKey={p.id} />}
+        {!!p.featuredImage?.url && <View style={styles.cardPhoto}><Image source={sized(p.featuredImage.url, 480)} style={styles.fill} contentFit="contain" transition={200} cachePolicy="memory-disk" recyclingKey={p.id} /></View>}
         {!p.availableForSale && (
           <View style={[styles.soldTag, start(8)]}><Tag label={t('soldOut')} tone="quiet" /></View>
         )}
@@ -382,7 +382,7 @@ export const ProductRow = memo(function ProductRow({ p, onOpen }: { p: Product; 
     <PressableScale onPress={() => { haptic.tap(); onOpen(p.handle); }} to={0.98}
       testID="product-card" style={[styles.rowCard, { flexDirection: row }]} accessibilityRole="button" accessibilityLabel={p.title}>
       <View style={styles.rowImg}>
-        {!!p.featuredImage?.url && <Image source={sized(p.featuredImage.url, 320)} style={styles.cardPhoto} contentFit="contain" transition={200} cachePolicy="memory-disk" recyclingKey={p.id} />}
+        {!!p.featuredImage?.url && <View style={styles.cardPhoto}><Image source={sized(p.featuredImage.url, 320)} style={styles.fill} contentFit="contain" transition={200} cachePolicy="memory-disk" recyclingKey={p.id} /></View>}
         {!!badge && <View style={[{ position: 'absolute', top: 6 }, start(6)]}><Tag label={badge} tone="sale" /></View>}
       </View>
       <View style={{ flex: 1, gap: 3, justifyContent: 'center' }}>
@@ -422,7 +422,8 @@ const styles = StyleSheet.create({
   chipHit: { minHeight: hit.min, alignItems: 'center', justifyContent: 'center' },
   chip: { height: 36, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line2, alignItems: 'center', justifyContent: 'center', gap: 6 },
   cardImg: { aspectRatio: 4 / 3, backgroundColor: colors.stage, borderRadius: radius.md, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  cardPhoto: { width: '86%', height: '74%', mixBlendMode: 'multiply' },
+  cardPhoto: { width: '96%', height: '90%', mixBlendMode: 'multiply' },
+  fill: { width: '100%', height: '100%' },
   tryBtn: { position: 'absolute', bottom: 8, width: 36, height: 36, borderRadius: 18, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   size: { height: 26, paddingHorizontal: 9, borderRadius: radius.pill, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center' },
   sw: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(0,0,0,0.14)' },

@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
 import { useStore } from '../store';
-import { Button, ErrorState, FocusedStatusBar, ProductCard, SectionHeader, Skeleton, T } from '../ui';
+import { Button, ErrorState, FocusedStatusBar, ProductCard, SectionHeader, Skeleton, T, Tag } from '../ui';
 import { useDir } from '../discovery/dir';
 import { NetworkError, NewLine, Product, ShopifyConfigError, Variant, fetchProduct, money, sized } from '../shopify';
 import { saveRx } from '../account/rxStore';
@@ -21,6 +21,10 @@ import { onReconnect } from '../net/status';
 import { EMPTY_LENS, allLenses, LensPicker, LensState, isBasic, lensError, lensName, useLensAddons } from '../LensPicker';
 import { whatsapp } from '../links';
 import { LENS_TRYON, SITE, UPSELL, sitePage } from '../config';
+import { hasTryOn, tryOnKnown, useTryOnIndex } from '../tryon/index';
+import { swatchOf } from '../kit/swatch';
+import { Icon } from '../kit/Icon';
+import { hasBranches } from '../branches';
 import { BranchStockBlock } from '../branchStock/BranchStock';
 import { useProductStock } from '../branchStock/api';
 import { AddonTicks, LensNudge, PairsRail, PostAddSheet, Tick } from '../upsell/Slots';
@@ -107,6 +111,9 @@ export default function ProductScreen() {
   const needsLens = kind === 'eyeglasses';
   const isContact = isContactKind(kind);
   const addons = useLensAddons(needsLens);
+  useTryOnIndex();
+  // Cheapest lens package, live from Shopify (for the "lenses from" banner).
+  const lensFrom = addons ? Math.min(...Object.values(addons).filter((a): a is NonNullable<typeof a> => !!a && a.price > 0).map((a) => a.price)) : 0;
   const { stock: branchStock, loading: stockLoading } = useProductStock(state === 'ok' ? handle : undefined);
   const earn = useEarnRate();
 
@@ -225,7 +232,7 @@ export default function ProductScreen() {
 
   const closeViewer = useCallback(() => setViewer(null), []);
   const closeGuide = useCallback(() => setGuide(false), []);
-  const openBranches = useCallback(() => nav.navigate('Tabs', { screen: 'Branches' }), [nav]);
+  const openBranches = useCallback(() => nav.navigate('Branches'), [nav]);
 
   // White header and gallery: dark status-bar icons while this screen is in front.
   const statusBar = <FocusedStatusBar style="dark" />;
@@ -374,7 +381,11 @@ export default function ProductScreen() {
   const openUrl = (u: string) => { WebBrowser.openBrowserAsync(u).catch(() => {}); };
   const productUrl = `${SITE.base}/products/${p.handle}`;
   const variantLabel = variant && !isDefaultTitle(variant.title) ? ` (${variant.title})` : '';
-  const tryOn = () => nav.navigate('Tabs', { screen: 'TryOn', params: { handle: p.handle } });
+  const tryOn = () => nav.navigate('TryOn', { handle: p.handle });
+  // Frame try-on only where the product has a prepared asset (manifest on Shopify Files); otherwise the pill offers "try in branch".
+  const frameTry = isFrame && hasTryOn(p.handle);
+  const tryKnown = tryOnKnown();
+  const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   // Coloured lenses: eye-colour try-on (off unless EXPO_PUBLIC_LENS_TRYON=1; prepared textures exist for Lensme).
   const lensTryOn = LENS_TRYON && kind === 'colored' && /^colored-contact-lenses-lensme-/.test(p.handle) ? () => nav.navigate('LensTryOn', { handle: p.handle }) : undefined;
   const ask = (intro: string) => whatsapp(`${intro}\n${p.title}${variantLabel}\n${productUrl}`).catch(() => {});
@@ -383,21 +394,39 @@ export default function ProductScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {statusBar}
       <Animated.ScrollView ref={scrollRef as never} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: barH + 28 }} showsVerticalScrollIndicator={false}>
-        <View style={{ backgroundColor: colors.card, paddingTop: insets.top }}>
+        <View style={{ backgroundColor: colors.stage, paddingTop: insets.top + 44 }}>
           <Gallery images={images} index={Math.min(idx, Math.max(0, images.length - 1))} onIndex={setIdx} height={GALLERY_H} quiet={!!viewer} onOpen={setViewer}
-            onTryOn={isFrame ? tryOn : lensTryOn} tryOnLabel={isFrame ? t('tryOn') : (lang === 'ar' ? 'جرّب لون العدسة' : 'Try this colour')} />
+            saleTag={was && pct > 0 ? `-${pct}%` : null}
+            onTryOn={frameTry ? tryOn : isFrame ? (tryKnown && hasBranches() ? () => nav.navigate('TryInBranch', { handle: p.handle }) : undefined) : lensTryOn}
+            beta={frameTry || (!isFrame && !!lensTryOn)}
+            tryOnIcon={frameTry ? 'face' : isFrame ? 'store' : 'eye'}
+            tryOnLabel={frameTry ? L('جرّبها على وجهك', 'Try it on your face') : isFrame ? L('جرّبها في الفرع', 'Try it in a branch') : L('جرّب اللون على عينك', 'Try the colour on your eye')}
+            tryOnSub={frameTry ? L('بالحجم الحقيقي', 'True size') : isFrame ? L('التجربة الافتراضية غير متاحة لهذا الإطار بعد', 'No virtual try-on for this frame yet') : L('معاينة بالكاميرا', 'Camera preview')} />
         </View>
 
         <View style={{ padding: 16, gap: 12 }} onLayout={(e) => { innerY.current = e.nativeEvent.layout.y; }}>
-          {typeText ? <T style={{ color: colors.muted, fontSize: 12 }}>{typeText}</T> : null}
-          <T testID="pdp-title" accessibilityRole="header" style={{ fontFamily: font.black, fontSize: 22, lineHeight: 34 }}>{p.title}</T>
+          <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.bold, fontSize: 12, lineHeight: 16, letterSpacing: 1, color: colors.muted, textTransform: 'uppercase' }}>{p.vendor || typeText}</Text>
+            <Tag testID="pdp-stock" label={!canBuy ? t('soldOut') : qty != null && qty <= 5 ? t('lowStock') : t('inStock')} tone={!canBuy ? 'quiet' : qty != null && qty <= 5 ? 'warn' : 'ok'} icon={canBuy ? 'check' : undefined} />
+          </View>
+          <T testID="pdp-title" accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, lineHeight: 34, color: colors.ink }}>{p.title}</T>
+          {typeText && p.vendor ? <T style={{ color: colors.muted, fontSize: 15, marginTop: -8 }}>{typeText}</T> : null}
           <RatingLine rating={extras?.rating} onPress={() => scrollRef.current?.scrollTo({ y: Math.max(0, reviewsY.current - 80), animated: true })} />
-          <View style={{ flexDirection: row, alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <Text testID="pdp-price" style={{ fontFamily: font.black, fontSize: 26, lineHeight: 38, color: was ? colors.red : colors.text }}>{money(price)} {t('sar')}</Text>
-            {was && <Text style={{ fontFamily: font.regular, fontSize: 14, color: colors.muted, textDecorationLine: 'line-through' }}>{money(was)}</Text>}
-            {was && pct > 0 && <View style={st.off}><Text style={{ fontFamily: font.black, fontSize: 12, color: colors.card }}>{rtl ? `‏${pct}%-` : `-${pct}%`}</Text></View>}
+          <View style={{ flexDirection: row, alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+            <Text testID="pdp-price" style={{ fontFamily: font.bold, fontSize: 32, lineHeight: 40, color: was ? colors.red : colors.ink }}>{money(price)}<Text style={{ fontFamily: font.regular, fontSize: 20 }}> {t('sar')}</Text></Text>
+            {was && <Text style={{ fontFamily: font.regular, fontSize: 15, color: colors.muted, textDecorationLine: 'line-through' }}>{money(was)}</Text>}
           </View>
           {canBuy && <PayLater amount={Number(price.amount) + lensPrice} />}
+          {needsLens && lensFrom ? (
+            <Pressable testID="pdp-lens-banner" onPress={() => scrollRef.current?.scrollTo({ y: Math.max(0, innerY.current + lensY.current - 90), animated: true })} accessibilityRole="button"
+              style={{ flexDirection: row, gap: 10, alignItems: 'flex-start', padding: 14, borderRadius: 12, backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.goldLine }}>
+              <Icon name="glasses" size={22} color={colors.goldInk} />
+              <View style={{ flex: 1, gap: 6 }}>
+                <T style={{ fontSize: 13.5, lineHeight: 21, color: colors.goldInk }}>{L(`هذا سعر الإطار. أضف عدساتك الطبية من ${lensFrom} ${t('sar')}`, `This is the frame price. Add prescription lenses from ${lensFrom} ${t('sar')}`)}</T>
+                <View style={{ alignSelf: rtl ? 'flex-end' : 'flex-start' }}><Tag label={L('حصري أونلاين', 'Online only')} tone="web" /></View>
+              </View>
+            </Pressable>
+          ) : null}
           <TrustRow variant="product" />
           {!!live && (
             <View style={{ flexDirection: row, alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -421,10 +450,6 @@ export default function ProductScreen() {
               <T style={{ flex: 1, fontSize: 14, fontFamily: font.medium }}>{s('gamerNote')}</T>
             </View>
           )}
-          <View style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: !canBuy ? colors.muted : qty != null && qty <= 5 ? colors.warn : colors.success }} />
-            <T style={{ fontSize: 14, color: !canBuy ? colors.muted : qty != null && qty <= 5 ? colors.warn : colors.muted }}>{!canBuy ? t('soldOut') : qty != null && qty <= 5 ? t('lowStock') : t('inStock')}</T>
-          </View>
 
           {isContact && (
             <Pressable accessibilityRole="button" accessibilityLabel={lang === 'ar' ? 'ذكّرني بإعادة الطلب' : 'Remind me to reorder'}
@@ -455,6 +480,17 @@ export default function ProductScreen() {
                   const inf = optInfo[o.name]?.[v];
                   const out = !inf || !inf.avail;
                   const on = sel[o.name] === v;
+                  const hex = /colou?r|لون/i.test(o.name) ? swatchOf(v) : null;
+                  if (hex) {
+                    return (
+                      <Pressable key={v} testID="pdp-option" onPress={() => setOpt(o.name, v)} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: out }}
+                        accessibilityLabel={out ? `${v}, ${t('soldOut')}` : v} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                        <View style={[{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }, on && { borderWidth: 2, borderColor: colors.ink }]}>
+                          <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: hex, borderWidth: 1, borderColor: 'rgba(0,0,0,0.14)', opacity: out ? 0.35 : 1 }} />
+                        </View>
+                      </Pressable>
+                    );
+                  }
                   return (
                     <Pressable key={v} testID="pdp-option" onPress={() => setOpt(o.name, v)} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: out }}
                       accessibilityLabel={out ? `${v}, ${t('soldOut')}` : v}
@@ -543,7 +579,7 @@ export default function ProductScreen() {
       <View pointerEvents="box-none" style={[st.head, { paddingTop: insets.top + 8, flexDirection: row }]}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, st.headBg, shadow, headBg]} />
         <Pressable style={[st.round, shadow]} onPress={() => nav.goBack()} accessibilityRole="button" accessibilityLabel={s('back')}>
-          <Ionicons name={rtl ? 'chevron-forward' : 'chevron-back'} size={22} color={colors.text} />
+          <Ionicons name={rtl ? 'arrow-forward' : 'arrow-back'} size={24} color={colors.ink} />
         </Pressable>
         <Animated.View pointerEvents="none" style={[{ flex: 1 }, headBg]}>
           <T numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 15 }}>{p.title}</T>
@@ -624,7 +660,7 @@ const st = StyleSheet.create({
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
   off: { paddingHorizontal: 8, height: 24, borderRadius: 12, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
-  opt: { paddingHorizontal: 16, minHeight: 44, minWidth: 44, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  opt: { paddingHorizontal: 16, minHeight: 44, minWidth: 44, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line2, alignItems: 'center', justifyContent: 'center' },
   earn: { alignItems: 'center', gap: 8, backgroundColor: colors.surfaceAlt, borderRadius: radius.sm, paddingHorizontal: 12, paddingVertical: 8 },
   fly: { position: 'absolute', top: 0, left: 0, zIndex: 30, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: tint.redLine, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });

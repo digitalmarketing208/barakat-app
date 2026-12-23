@@ -135,7 +135,7 @@ export default function MoreScreen() {
 
           <Section title={L('الفروع والحجز', 'Branches and booking')}>
           {hasBranches() ? <Row icon="calendar-outline" title={t('bookExam')} sub={t('bookExamSub')} onPress={() => nav.navigate('Booking')} /> : null}
-          {hasBranches() ? <Row icon="location-outline" title={L('فروعنا', 'Our branches')} onPress={() => nav.navigate('Tabs', { screen: 'Branches' })} /> : null}
+          {hasBranches() ? <Row icon="location-outline" title={L('فروعنا', 'Our branches')} onPress={() => nav.navigate('Branches')} /> : null}
           {hasBranches() ? <Row testID="more-try-in-branch" icon="storefront-outline" title={L('جرّبها في الفرع', 'Try it in branch')} sub={L('موديلات الفروع الأكثر مبيعاً، احجزها وجرّبها', 'Branch best sellers: reserve and try')} onPress={() => nav.navigate('TryInBranch')} /> : null}
           {feature('insurance') && showInsuranceCheck ? <Row icon="shield-checkmark-outline" title={L('التحقق من التأمين', 'Insurance check')} sub={L('اعرف تغطية تأمينك للنظارات', 'Check your eyewear insurance cover')} onPress={() => nav.navigate('Insurance')} /> : null}
           {showInsuranceGuide && feature('insurance') ? <Row icon="book-outline" title={L('دليل استخدام التأمين', 'Using your insurance')} sub={L('خطوات الاستفادة من تأمينك', 'Steps to use your insurance')} onPress={() => nav.navigate('InsuranceGuide')} /> : null}

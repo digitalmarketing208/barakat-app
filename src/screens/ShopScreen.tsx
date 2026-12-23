@@ -47,7 +47,7 @@ export default function ShopScreen() {
 
   const [text, setText] = useState(route.params?.query ?? '');
   const [cat, setCat] = useState<string | null>(route.params?.categoryId ?? null);
-  const [filters, setFilters] = useState<Filters>({ ...NO_FILTERS, shapes: route.params?.shapeIds ?? [] });
+  const [filters, setFilters] = useState<Filters>({ ...NO_FILTERS, shapes: route.params?.shapeIds ?? [], gender: route.params?.gender ?? 'all', price: route.params?.price ?? null });
   const [sortId, setSortId] = useState('web');
   const [col, setCol] = useState<string | null>(route.params?.collection ?? null);
   const [colTitle, setColTitle] = useState(route.params?.title ?? '');
@@ -78,7 +78,7 @@ export default function ShopScreen() {
       setSortId('web');
       setCol(p.collection ?? null); setColTitle(p.collection ? p.title ?? '' : '');
       setText(p.collection ? '' : p.query ?? ''); setCat(p.collection ? null : p.categoryId ?? null);
-      setFilters(p.collection ? NO_FILTERS : { ...NO_FILTERS, shapes: p.shapeIds ?? [] });
+      setFilters(p.collection ? NO_FILTERS : { ...NO_FILTERS, shapes: p.shapeIds ?? [], gender: p.gender ?? 'all', price: p.price ?? null });
     }
   }
 

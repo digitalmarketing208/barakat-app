@@ -75,12 +75,12 @@ export function StickyBar({ framePrice, lensPrice, extraPrice = 0, extraLabel, c
             {/* Notify takes all the free width (full button); "ask for an alternative" is the round WhatsApp button, as when in stock. */}
             <View testID="pdp-notify" style={{ flex: 1, minWidth: 0 }}>{notify}</View>
             <Bouncy onPress={onAlternative ?? onWhatsApp} style={b.wa} accessibilityRole="button" accessibilityLabel={s('askAlt')}>
-              <Ionicons name="logo-whatsapp" size={22} color={colors.card} />
+              <Ionicons name="logo-whatsapp" size={22} color={colors.ink} />
             </Bouncy>
           </View>
         )}
         {canBuy && <Bouncy onPress={onWhatsApp} style={b.wa} accessibilityRole="button" accessibilityLabel={t('whatsapp')}>
-          <Ionicons name="logo-whatsapp" size={22} color={colors.card} />
+          <Ionicons name="logo-whatsapp" size={22} color={colors.ink} />
         </Bouncy>}
       </View>
     </Animated.View>
@@ -88,9 +88,9 @@ export function StickyBar({ framePrice, lensPrice, extraPrice = 0, extraLabel, c
 }
 
 const b = StyleSheet.create({
-  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, backgroundColor: colors.card, paddingTop: 12, paddingHorizontal: 16, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
-  total: { fontFamily: font.black, fontSize: 22, lineHeight: 30, color: colors.text },
-  btn: { flex: 1, height: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, backgroundColor: colors.card, paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: colors.line },
+  total: { fontFamily: font.bold, fontSize: 22, lineHeight: 28, color: colors.ink },
+  btn: { flex: 1, height: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
   label: { color: colors.card, fontFamily: font.bold, fontSize: 16, flexShrink: 1 },
-  wa: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.maroon, alignItems: 'center', justifyContent: 'center' },
+  wa: { width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
 });

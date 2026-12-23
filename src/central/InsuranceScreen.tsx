@@ -136,7 +136,7 @@ export default function InsuranceScreen() {
               {v !== 'info' && !!res?.note && <T style={{ textAlign: 'center' }}>{res.note}</T>}
             </View>
           </Card>
-          {(v === 'covered' || v === 'copay') && <Button title={L('كل الفروع', 'All branches')} icon="location-outline" variant="secondary" onPress={() => nav.navigate('Tabs', { screen: 'Branches' })} />}
+          {(v === 'covered' || v === 'copay') && <Button title={L('كل الفروع', 'All branches')} icon="location-outline" variant="secondary" onPress={() => nav.navigate('Branches')} />}
           {v === 'not' && <Button title={L('تسوق عروضنا', 'Shop our offers')} icon="bag-handle-outline" variant="secondary" onPress={() => nav.navigate('Tabs', { screen: 'Shop' } as never)} />}
           <Button title={L('واتساب', 'WhatsApp')} icon="logo-whatsapp" variant="ghost" onPress={() => { whatsapp(`${L('رقم الطلب', 'Request number')} ${req.ref}`).catch(() => {}); }} />
           <LinkButton title={L('طلب جديد', 'New request')} icon="refresh-outline" onPress={reset} />

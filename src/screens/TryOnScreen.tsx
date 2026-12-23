@@ -27,7 +27,7 @@ import { ResolvedFrame, resolveFrame } from '../tryon/frameMeta';
 import { IrisCalibrator, ScaleMode, measureStill, modeLabel, pdFor } from '../tryon/iris';
 import type { RawMeta } from '../product/fit';
 import { TRYON_TEST, TRYON_V2 } from '../config';
-import type { RootParams, TabParams } from '../types';
+import type { RootParams } from '../types';
 
 // Real-time tracking is a native module: it is absent in Expo Go and on web, so load it defensively.
 type AutoMod = typeof import('../tryon/AutoCamera');
@@ -65,7 +65,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   const [addBusy, setAddBusy] = useState(false);
   const [added, setAdded] = useState(false);
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
-  const route = useRoute<RouteProp<TabParams, 'TryOn'>>();
+  const route = useRoute<RouteProp<RootParams, 'TryOn'>>();
   const focused = useIsFocused();
   const { t, row, lang, rtl } = useI18n();
   const L = useCallback((ar: string, en: string) => (lang === 'ar' ? ar : en), [lang]);

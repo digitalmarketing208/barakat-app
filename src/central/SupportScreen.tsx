@@ -71,7 +71,7 @@ export default function SupportScreen() {
         {hasBranches() ? <ListRow icon="calendar-outline" title={c('bookTitle')} sub={c('bookSub')} onPress={() => nav.navigate('Booking')} /> : null}
         {feature('insurance') ? <ListRow icon="shield-checkmark-outline" title={c('insTitle')} sub={c('insSub')} onPress={() => nav.navigate('Insurance')} /> : null}
         {feature('qitaf') ? <ListRow icon="gift-outline" tone={colors.maroon} title={c('qitafTitle')} sub={c('qitafSub')} onPress={() => nav.navigate('Qitaf')} /> : null}
-        {hasBranches() ? <ListRow icon="location-outline" title={c('branchesTitle')} sub={c('branchesSub')} onPress={() => nav.navigate('Tabs', { screen: 'Branches' })} /> : null}
+        {hasBranches() ? <ListRow icon="location-outline" title={c('branchesTitle')} sub={c('branchesSub')} onPress={() => nav.navigate('Branches')} /> : null}
         <ListRow icon="star-outline" tone={colors.goldInk} title={c('rateTitle')} sub={c('rateSub')} onPress={() => { openRateUs(lang); }} />
         <ListRow icon="help-circle-outline" title={c('faqTitle')} sub={c('faqSub')} onPress={() => { openFaqs(lang); }} />
         <ListRow icon="mail-outline" title={c('emailTitle')} sub={CONTACT.email} onPress={() => { emailUs(c('emailSubject')).catch(() => {}); }} />

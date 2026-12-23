@@ -8,7 +8,9 @@ import Animated, {
   Easing, Extrapolation, SharedValue, cancelAnimation, interpolate, runOnJS, useAnimatedStyle, useSharedValue, withDecay, withSpring, withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, font, radius, shadow } from '../theme';
+import { colors, e1, font, radius, shadow } from '../theme';
+import { Icon } from '../kit/Icon';
+import { BetaTag, Tag } from '../ui';
 import { useI18n } from '../i18n';
 import { T } from '../ui';
 import { sized } from '../shopify';
@@ -34,12 +36,16 @@ const prefetchAround = (images: Img[], i: number, w: number) => {
  * tapped photo (shared-element style), with pinch / double-tap zoom, swipe between photos and drag to close.
  * `index` is always the logical image index; in Arabic the pages are laid out right-to-left.
  */
-function GalleryImpl({ images, index, onIndex, height = 330, quiet, onOpen, onTryOn, tryOnLabel }: {
+function GalleryImpl({ images, index, onIndex, height = 330, quiet, onOpen, onTryOn, tryOnLabel, tryOnSub, tryOnIcon = 'face', beta, saleTag }: {
   images: Img[]; index: number; onIndex: (i: number) => void; height?: number;
   /** true while the full-screen viewer covers the page: follow its index without animating */
   quiet?: boolean; onOpen: (origin: Rect) => void;
   /** Frames only: a floating "Try on" pill on the photo. */
   onTryOn?: () => void; tryOnLabel?: string;
+  /** Second line of the try-on pill and its icon ('face' frames, 'eye' lenses, 'store' try in branch); `beta` adds the Beta tag. */
+  tryOnSub?: string; tryOnIcon?: 'face' | 'eye' | 'store'; beta?: boolean;
+  /** Sale tag next to the counter (e.g. -20%). */
+  saleTag?: string | null;
 }) {
   const { rtl, row } = useI18n();
   const s = useS();
@@ -70,11 +76,18 @@ function GalleryImpl({ images, index, onIndex, height = 330, quiet, onOpen, onTr
     frameRef.current?.measureInWindow((x, y, w, h) => onOpen({ x, y, w, h }));
   };
 
+  // Design 06-pdp: white pill on the reading-end corner of the stage, red disc icon, two lines.
   const tryPill = onTryOn ? (
-    <View pointerEvents="box-none" style={g.tryWrap}>
-      <Pressable onPress={onTryOn} style={[g.try, shadow, { flexDirection: row }]} accessibilityRole="button" accessibilityLabel={tryOnLabel}>
-        <Ionicons name="camera-outline" size={18} color={colors.card} />
-        <Text numberOfLines={1} style={g.tryTxt}>{tryOnLabel}</Text>
+    <View pointerEvents="box-none" style={[g.tryWrap, { alignItems: rtl ? 'flex-start' : 'flex-end' }]}>
+      <Pressable testID="pdp-tryon" onPress={onTryOn} style={[g.try, e1, { flexDirection: row }]} accessibilityRole="button" accessibilityLabel={tryOnLabel}>
+        <View style={g.tryDisc}><Icon name={tryOnIcon} size={22} color={colors.onBrand} /></View>
+        <View style={{ flexShrink: 1 }}>
+          <View style={{ flexDirection: row, alignItems: 'center', gap: 6 }}>
+            <Text numberOfLines={1} style={g.tryTxt}>{tryOnLabel}</Text>
+            {beta ? <BetaTag /> : null}
+          </View>
+          {tryOnSub ? <Text numberOfLines={1} style={[g.trySub, { textAlign: rtl ? 'right' : 'left' }]}>{tryOnSub}</Text> : null}
+        </View>
       </Pressable>
     </View>
   ) : null;
@@ -99,20 +112,19 @@ function GalleryImpl({ images, index, onIndex, height = 330, quiet, onOpen, onTr
             if (i !== index) onIndex(i);
           }}
           renderItem={({ item }) => (
-            <Pressable onPress={open} accessibilityRole="imagebutton" accessibilityLabel={s('zoomHint')}>
-              <Image source={sized(item.url, INLINE_W)} placeholder={sized(item.url, 120)} placeholderContentFit="contain" cachePolicy="memory-disk"
-                style={{ width, height }} contentFit="contain" transition={150} priority="high" />
+            <Pressable onPress={open} accessibilityRole="imagebutton" accessibilityLabel={s('zoomHint')} style={{ width, height, backgroundColor: colors.stage }}>
+              {/* The stage colour sits inside the cell so the photo's white background multiplies into it. */}
+              <View style={{ width, height, mixBlendMode: 'multiply' }}>
+                <Image source={sized(item.url, INLINE_W)} placeholder={sized(item.url, 120)} placeholderContentFit="contain" cachePolicy="memory-disk"
+                  style={{ width, height }} contentFit="contain" transition={150} priority="high" />
+              </View>
             </Pressable>
           )} />
-        <Pressable onPress={open} style={[g.expand, rtl ? { left: 12 } : { right: 12 }]} accessibilityRole="button" accessibilityLabel={s('zoomHint')}>
-          <View style={[g.expandIn, shadow]}><Ionicons name="expand-outline" size={18} color={colors.text} /></View>
-        </Pressable>
         {tryPill}
-        {n > 1 && (
-          <View style={[g.count, rtl ? { right: 16 } : { left: 16 }]}>
-            <T style={{ fontFamily: font.bold, fontSize: 12, color: colors.card }}>{index + 1} / {n}</T>
-          </View>
-        )}
+        <View pointerEvents="none" style={[{ position: 'absolute', bottom: 22, flexDirection: row, gap: 8, alignItems: 'center' }, rtl ? { right: 16 } : { left: 16 }]}>
+          {saleTag ? <Tag label={saleTag} tone="sale" /> : null}
+          {n > 1 ? <View style={g.count}><T style={{ fontFamily: font.bold, fontSize: 12, lineHeight: 16, color: colors.ink }}>{index + 1} / {n}</T></View> : null}
+        </View>
       </View>
       {n > 1 && (
         <ScrollView ref={thumbsRef} horizontal showsHorizontalScrollIndicator={false} onContentSizeChange={() => syncThumbs(false)}
@@ -327,10 +339,12 @@ const g = StyleSheet.create({
   // 44dp touch box around a 36dp visual button.
   expand: { position: 'absolute', bottom: 6, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   expandIn: { width: 36, height: 36, borderRadius: 18, backgroundColor: tint.glass, alignItems: 'center', justifyContent: 'center' },
-  tryWrap: { position: 'absolute', bottom: 6, left: 0, right: 0, alignItems: 'center' },
-  try: { minHeight: 44, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: colors.maroon, alignItems: 'center', gap: 8, maxWidth: '50%' },
-  tryTxt: { fontFamily: font.bold, fontSize: 14, color: colors.card, flexShrink: 1 },
-  count: { position: 'absolute', bottom: 14, paddingHorizontal: 10, height: 24, borderRadius: 12, backgroundColor: tint.scrim, alignItems: 'center', justifyContent: 'center' },
+  tryWrap: { position: 'absolute', bottom: 14, left: 16, right: 16 },
+  tryDisc: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
+  trySub: { fontFamily: font.regular, fontSize: 12, lineHeight: 16, color: colors.muted },
+  try: { minHeight: 52, paddingVertical: 6, paddingHorizontal: 8, borderRadius: radius.pill, backgroundColor: colors.card, alignItems: 'center', gap: 10, maxWidth: '78%' },
+  tryTxt: { fontFamily: font.bold, fontSize: 14, lineHeight: 20, color: colors.ink, flexShrink: 1 },
+  count: { paddingHorizontal: 8, height: 22, borderRadius: 6, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   pill: { paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: tint.scrim, alignItems: 'center', justifyContent: 'center' },
 });

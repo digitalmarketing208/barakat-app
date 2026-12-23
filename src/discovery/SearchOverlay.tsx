@@ -112,7 +112,7 @@ export function SearchOverlay({ visible, initial = '', onClose, onSubmit, onProd
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <View style={[s.head, { paddingTop: insets.top + 10, flexDirection: row }]}>
           <Pressable onPress={onClose} hitSlop={10} style={s.back} accessibilityRole="button" accessibilityLabel={d('cancel')}>
-            <Ionicons name={back} size={22} color={colors.card} />
+            <Ionicons name={back} size={22} color={colors.ink} />
           </Pressable>
           <View style={[s.field, { flexDirection: row }]}>
             <Ionicons name="search" size={19} color={colors.muted} style={{ marginHorizontal: 8 }} />
@@ -238,8 +238,9 @@ export function SearchField({ value, onPress, onClear }: { value?: string; onPre
   return (
     <PressableScale to={0.98} onPress={() => { haptic.tap(); onPress(); }} accessibilityRole="search" accessibilityLabel={value || t('searchPh')}
       style={[s.pill, { flexDirection: row }]}>
-      <Ionicons name="search" size={20} color={colors.muted} />
-      <T numberOfLines={1} style={{ flex: 1, fontSize: 15, color: value ? colors.text : colors.muted }}>{value || t('searchPh')}</T>
+      <Ionicons name="search" size={24} color={colors.muted} />
+      <T numberOfLines={1} style={{ flex: 1, fontSize: 16, color: value ? colors.ink : colors.muted }}>{value || t('searchPh')}</T>
+      {!value && PHOTO_SEARCH ? <Ionicons name="camera-outline" size={24} color={colors.muted} /> : null}
       {!!value && onClear && (
         <Pressable onPress={onClear} hitSlop={10} accessibilityRole="button" accessibilityLabel={d('clear')}>
           <Ionicons name="close-circle" size={20} color={colors.muted} />
@@ -253,14 +254,14 @@ export function SearchField({ value, onPress, onClear }: { value?: string; onPre
 const noOutline = (Platform.OS === 'web' ? { outlineStyle: 'none', outlineWidth: 0, boxShadow: 'none' } : {}) as object;
 
 const s = StyleSheet.create({
-  head: { backgroundColor: colors.maroon, paddingHorizontal: 14, paddingBottom: 14, alignItems: 'center', gap: 8, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
+  head: { backgroundColor: colors.bg, paddingHorizontal: 10, paddingBottom: 10, alignItems: 'center', gap: 6 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  go: { height: 44, minWidth: 56, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
+  go: { height: 44, minWidth: 56, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
   hit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  field: { flex: 1, height: 46, borderRadius: radius.pill, backgroundColor: colors.card, alignItems: 'center', paddingHorizontal: 6, gap: 6 },
+  field: { flex: 1, height: 48, borderRadius: radius.pill, backgroundColor: colors.stage, alignItems: 'center', paddingHorizontal: 6, gap: 6 },
   all: { alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 16, paddingHorizontal: 16, height: 48, borderRadius: radius.md, backgroundColor: colors.stage },
   prod: { alignItems: 'center', gap: 12, marginHorizontal: 16, marginBottom: 10, padding: 8, borderRadius: radius.md, backgroundColor: colors.card },
   thumb: { width: 60, height: 60, borderRadius: radius.sm, backgroundColor: colors.card, overflow: 'hidden' },
-  pill: { marginTop: 14, backgroundColor: colors.card, borderRadius: radius.pill, height: 48, alignItems: 'center', paddingHorizontal: 18, gap: 10 },
+  pill: { backgroundColor: colors.stage, borderRadius: radius.pill, height: 48, alignItems: 'center', paddingHorizontal: 14, gap: 10 },
   emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: alpha(colors.muted, 0.1), alignItems: 'center', justifyContent: 'center' },
 });

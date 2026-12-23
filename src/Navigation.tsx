@@ -1,15 +1,16 @@
 import React from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
-import Ionicons from './kit/Ion';
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Icon, IconName } from './kit/Icon';
 import { NavigationContainer, DefaultTheme, createNavigationContainerRef, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import { notifTarget } from './account/notifRoute';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { colors, font, shadow } from './theme';
+import { colors, font } from './theme';
 import { useI18n } from './i18n';
 import type { RootParams, TabParams } from './types';
 import HomeScreen from './screens/HomeScreen';
@@ -53,56 +54,65 @@ import { hasBranches } from './branches';
 import { UnavailableScreen } from './country/Unavailable';
 
 const Tab = createBottomTabNavigator<TabParams>();
-const TAB_IDS: Record<keyof TabParams, string> = { Home: 'tab-home', Shop: 'tab-shop', TryOn: 'tab-tryon', Branches: 'tab-branches', More: 'tab-account' };
 const Stack = createNativeStackNavigator<RootParams>();
 
-function Tabs() {
+/**
+ * Tab bar as designed (v2.6.0): Home · Shop · Eye test (raised red lens) · Cart (count badge) · Account.
+ * Home, Shop and Account are tabs; Eye test and Cart open their own screens on top (they have their own flows).
+ * Arabic reverses the order so Home sits on the right.
+ */
+function BarakatTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const { t, rtl } = useI18n();
-  // No Branches tab in a country without a branch list (UAE until EXPO_PUBLIC_AE_BRANCHES_URL is set).
-  const order: (keyof TabParams)[] = hasBranches() ? ['Home', 'Shop', 'TryOn', 'Branches', 'More'] : ['Home', 'Shop', 'TryOn', 'More'];
-  const icons: Record<keyof TabParams, [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap]> = {
-    Home: ['home', 'home-outline'], Shop: ['glasses', 'glasses-outline'], TryOn: ['camera', 'camera-outline'],
-    Branches: ['location', 'location-outline'], More: ['person', 'person-outline'],
+  const { t, rtl, lang } = useI18n();
+  const { cart } = useStore();
+  const root = useNavigation<NativeStackNavigationProp<RootParams>>();
+  const count = cart?.totalQuantity ?? 0;
+  const current = state.routes[state.index]?.name;
+  const tab = (name: keyof TabParams) => () => {
+    const r = state.routes.find((x) => x.name === name);
+    if (!r) return;
+    const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true });
+    if (current !== name && !e.defaultPrevented) navigation.navigate(name);
   };
-  const labels: Record<keyof TabParams, string> = {
-    Home: t('tabHome'), Shop: t('tabShop'), TryOn: t('tabTryOn'), Branches: t('tabBranches'), More: t('tabAccount'),
-  };
-  const screens: Record<keyof TabParams, React.ComponentType> = { Home: HomeScreen, Shop: ShopScreen, TryOn: TryOnScreen, Branches: BranchesScreen, More: MoreScreen };
-  // Tab order is reversed for Arabic so Home sits on the right.
-  const list = rtl ? [...order].reverse() : order;
+  const items: { id: string; label: string; icon: IconName; on?: boolean; press: () => void; mid?: boolean; badge?: number }[] = [
+    { id: 'tab-home', label: t('tabHome'), icon: 'home', on: current === 'Home', press: tab('Home') },
+    { id: 'tab-shop', label: t('tabShop'), icon: 'grid', on: current === 'Shop', press: tab('Shop') },
+    ...(hasBranches() ? [{ id: 'tab-eyetest', label: lang === 'ar' ? 'فحص النظر' : 'Eye test', icon: 'eye' as IconName, mid: true, press: () => root.navigate('Booking') }] : []),
+    { id: 'tab-cart', label: t('cart'), icon: 'bag', press: () => root.navigate('Cart'), badge: count },
+    { id: 'tab-account', label: t('tabAccount'), icon: 'user', on: current === 'More', press: tab('More') },
+  ];
+  const list = rtl ? [...items].reverse() : items;
+  return (
+    <View style={[s.bar, { paddingBottom: insets.bottom, height: 64 + insets.bottom }]}>
+      {list.map((it) => {
+        const c = it.mid ? colors.ink : it.on ? colors.red : colors.muted;
+        return (
+          <Pressable key={it.id} testID={it.id} onPress={it.press} accessibilityRole="tab" accessibilityLabel={it.label} accessibilityState={{ selected: !!it.on }}
+            style={[s.item, it.mid && { justifyContent: 'flex-end', paddingBottom: 9 }]}>
+            {it.mid ? (
+              <View style={s.fab}><Icon name="eye" size={28} color={colors.onBrand} /></View>
+            ) : (
+              <View>
+                <Icon name={it.icon} size={24} color={c} />
+                {it.badge ? <View testID="tab-cart-badge" style={s.badge}><Text style={s.badgeTxt}>{it.badge > 99 ? '99+' : it.badge}</Text></View> : null}
+              </View>
+            )}
+            <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 11, lineHeight: 14, color: c }}>{it.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function Tabs() {
+  const { t } = useI18n();
   return (
     // No `key` here: remounting on a language switch reset every tab (Shop filters, scroll position).
-    // Changing the order of the screens is enough; the tab router keeps each route's key and state.
-    <Tab.Navigator
-      initialRouteName="Home"
-      // Back goes to the tab you came from (More -> Our branches -> back lands on More), not always Home.
-      backBehavior="history"
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: colors.red,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontFamily: font.regular, fontSize: 12, lineHeight: 20, marginTop: 4, marginBottom: 0 },
-        // Android draws edge-to-edge: add the system navigation bar (3-button or gesture) inset so it never covers the tabs.
-        // White bar with a hairline on top; the bottom padding is always at least the safe-area inset.
-        tabBarStyle: { height: 72 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 6, backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.line, elevation: 0, shadowOpacity: 0 },
-        tabBarButtonTestID: TAB_IDS[route.name],
-        // Every tab item is at least 44dp tall (the bar's content area is 48dp or more).
-        tabBarItemStyle: { minHeight: 44 },
-        tabBarIcon: ({ focused, color }) => {
-          if (route.name === 'TryOn') {
-            return (
-              // Raised 4dp more than before so the circle ends where the icon slot ends and the label under it stays clear.
-              <View style={s.slot}><View style={s.fab}><Ionicons name={focused ? 'camera' : 'camera-outline'} size={26} color={colors.onBrand} /></View></View>
-            );
-          }
-          return <View style={s.slot}><Ionicons name={icons[route.name][focused ? 0 : 1]} size={22} color={color} /></View>;
-        },
-        // The try-on button is a raised circle; its label sits under it like the other tabs.
-        tabBarLabel: labels[route.name],
-        tabBarAccessibilityLabel: labels[route.name],
-      })}>
-      {list.map((n) => <Tab.Screen key={n} name={n} component={screens[n]} options={{ title: labels[n] }} />)}
+    <Tab.Navigator initialRouteName="Home" backBehavior="history" tabBar={(p) => <BarakatTabBar {...p} />} screenOptions={{ headerShown: false }}>
+      <Tab.Screen name="Home" component={HomeScreen} options={{ title: t('tabHome') }} />
+      <Tab.Screen name="Shop" component={ShopScreen} options={{ title: t('tabShop') }} />
+      <Tab.Screen name="More" component={MoreScreen} options={{ title: t('tabAccount') }} />
     </Tab.Navigator>
   );
 }
@@ -172,6 +182,8 @@ export default function Navigation() {
       <Stack.Navigator screenOptions={{ headerShown: false, animation: rtl ? 'slide_from_left' : 'slide_from_right', gestureEnabled: !(rtl && Platform.OS === 'ios') }}>
         <Stack.Screen name="Tabs" component={Tabs} />
         <Stack.Screen name="Product" component={ProductScreen} />
+        <Stack.Screen name="TryOn" component={TryOnScreen} options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="Branches" component={hasBranches() ? BranchesScreen : UnavailableScreen} />
         <Stack.Screen name="Cart" component={CartScreen} options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="Wishlist" component={WishlistScreen} />
         <Stack.Screen name="Finder" component={FinderScreen} />
@@ -205,7 +217,11 @@ export default function Navigation() {
 }
 
 const s = StyleSheet.create({
-  // 30dp icon slot: the try-on circle is absolutely placed so it rises above the slot and ends exactly at its bottom edge (never over the label).
-  slot: { width: 54, height: 30, alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
-  fab: { position: 'absolute', top: -30, width: 54, height: 54, borderRadius: 27, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', ...shadow },
+  bar: { flexDirection: 'row', alignItems: 'stretch', backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.line, paddingHorizontal: 6, overflow: 'visible' },
+  item: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  // Raised red lens: 54dp with a 5dp white ring, 18dp above the bar (spec .nav a.mid .lens).
+  fab: { position: 'absolute', top: -18, width: 54, height: 54, borderRadius: 27, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', borderWidth: 0,
+    shadowColor: colors.red, shadowOpacity: 0.28, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6, outlineWidth: 5, outlineColor: colors.card, outlineStyle: 'solid' },
+  badge: { position: 'absolute', top: -5, right: -9, minWidth: 16, height: 16, borderRadius: 9, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1.5, borderColor: colors.card, boxSizing: 'content-box' },
+  badgeTxt: { color: colors.onBrand, fontFamily: font.bold, fontSize: 10.5, lineHeight: 14 },
 });

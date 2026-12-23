@@ -178,7 +178,7 @@ export default function AssistantScreen() {
             <Text style={st.primaryTxt}>{say('priceOnPage', lang)}</Text>
           </Pressable>
           <View style={{ flexDirection: row, gap: 8, flexWrap: 'wrap' }}>
-            {frame && <Chip label={lang === 'ar' ? 'جرّبها على وجهك' : 'Try it on'} onPress={() => nav.navigate('Tabs', { screen: 'TryOn', params: { handle: p.handle } })} />}
+            {frame && <Chip label={lang === 'ar' ? 'جرّبها على وجهك' : 'Try it on'} onPress={() => nav.navigate('TryOn', { handle: p.handle })} />}
             <Chip label={lang === 'ar' ? 'التوفر في الفروع' : 'Branch availability'} onPress={() => send(lang === 'ar' ? 'التوفر في الفروع' : 'Branch availability', 'branches')} />
             <Chip label={lang === 'ar' ? 'نظارات مشابهة' : 'Similar frames'} onPress={() => nav.navigate('Tabs', { screen: 'Shop', params: { query: p.productType } })} />
           </View>
@@ -231,7 +231,7 @@ export default function AssistantScreen() {
           <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 8 }}>
             <Chip label={lang === 'ar' ? 'حالة طلبي' : 'My order status'} onPress={() => nav.navigate('OrderTrack')} />
             <Chip label={lang === 'ar' ? 'سجّل طلبي للفريق' : 'Log my request'} onPress={() => openWa(`${WA_TEXT.log[lang]}\n${handoverText({ lang, topic: topicOf(), lastShown: last.current?.title, history: history.current })}`)} />
-            <Chip label={lang === 'ar' ? 'الفروع القريبة' : 'Nearby branches'} onPress={() => nav.navigate('Tabs', { screen: 'Branches' })} />
+            <Chip label={lang === 'ar' ? 'الفروع القريبة' : 'Nearby branches'} onPress={() => nav.navigate('Branches')} />
           </View>
           <T style={{ color: colors.muted, fontSize: 13 }}>{say('offNo', lang)}</T>
         </View>
