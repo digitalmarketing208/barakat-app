@@ -12,6 +12,7 @@ import { Chip, Empty, T } from '../ui';
 import { branchAddr, branchName, cityName } from '../branches';
 import { callBranch, directions, whatsapp } from '../links';
 import { Located, useNearest } from '../useNearest';
+import { HEARING } from '../config';
 import type { RootParams } from '../types';
 import { alpha, onBrand } from '../account/kit';
 import { fmt12, hoursLabel, openState } from '../central/hours';
@@ -119,7 +120,7 @@ const BranchCard = React.memo(function BranchCard({ b, nearest, now }: { b: Loca
 export default function BranchesScreen() {
   const { row, align, rtl } = useI18n();
   const c = useC();
-  const { list, status } = useNearest('all');
+  const { list, status } = useNearest(HEARING ? 'all' : 'optical');
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [openOnly, setOpenOnly] = useState(false);
@@ -162,11 +163,11 @@ export default function BranchesScreen() {
         renderItem={({ item }) => <BranchCard b={item} now={now} nearest={item.code === nearestCode} />}
         ListHeaderComponent={(
           <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: row, gap: 8, flexWrap: 'wrap' }}>
+            {HEARING && <View style={{ flexDirection: row, gap: 8, flexWrap: 'wrap' }}>
               <Chip label={`${c('fAll')} (${counts.all})`} active={filter === 'all'} onPress={() => setFilter('all')} />
               <Chip label={`${c('fOptical')} (${counts.optical})`} icon="glasses-outline" active={filter === 'optical'} onPress={() => setFilter('optical')} />
-              <Chip label={`${c('fHearing')} (${counts.hearing})`} icon="ear-outline" active={filter === 'hearing'} onPress={() => setFilter('hearing')} />
-            </View>
+              {HEARING && <Chip label={`${c('fHearing')} (${counts.hearing})`} icon="ear-outline" active={filter === 'hearing'} onPress={() => setFilter('hearing')} />}
+            </View>}
             <View style={{ flexDirection: row }}>
               <Chip label={c('openCount', { n: openCount })} icon="time-outline" active={openOnly} onPress={() => setOpenOnly((x) => !x)} />
             </View>

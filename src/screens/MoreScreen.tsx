@@ -14,7 +14,7 @@ import { useI18n } from '../i18n';
 import { TopBar } from '../TopBar';
 import { T } from '../ui';
 import { whatsapp } from '../links';
-import { ASSISTANT, PHOTO_SEARCH, CONTACT, SITE, TRYON_TEST, feature, multiCountry, showAdman, showInsuranceCheck, showInsuranceGuide, showPaidPlans } from '../config';
+import { ASSISTANT, HEARING, PHOTO_SEARCH, CONTACT, SITE, TRYON_TEST, feature, multiCountry, showAdman, showInsuranceCheck, showInsuranceGuide, showPaidPlans } from '../config';
 import { hasBranches } from '../branches';
 import { activeCountry, countryFlag, countryName } from '../country';
 import { askCountry } from '../country/CountryPicker';
@@ -157,7 +157,7 @@ export default function MoreScreen() {
             right={<T style={{ fontFamily: font.bold, color: colors.text }}>{lang === 'ar' ? 'English' : 'العربية'}</T>} />
           {multiCountry() ? <Row icon="flag-outline" title={L('الدولة', 'Country')} onPress={() => askCountry(lang)}
             right={<T style={{ fontFamily: font.bold, color: colors.text }}>{`${countryFlag(activeCountry())} ${countryName(activeCountry(), lang)}`}</T>} /> : null}
-          <Row icon="ear-outline" title={t('hearing')} sub={t('hearingSub')} onPress={() => Linking.openURL('https://linktr.ee/barakatha')} />
+          {HEARING && <Row icon="ear-outline" title={t('hearing')} sub={t('hearingSub')} onPress={() => Linking.openURL('https://linktr.ee/barakatha')} />}
           <Row icon="globe-outline" title={SITE.base.replace(/^https?:\/\//, '')} onPress={() => Linking.openURL(SITE.base)} />
           <Row icon="lock-closed-outline" title={L('سياسة الخصوصية', 'Privacy policy')} onPress={() => nav.navigate('Legal', { doc: 'privacy' })} />
           <Row icon="document-outline" title={L('الشروط والأحكام', 'Terms and conditions')} onPress={() => nav.navigate('Legal', { doc: 'terms' })} />

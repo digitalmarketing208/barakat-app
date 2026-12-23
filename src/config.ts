@@ -291,6 +291,8 @@ export const PHOTO_SEARCH = flag(process.env.EXPO_PUBLIC_PHOTO_SEARCH, false);
 /** On-device image embedding for photo search [OFF] (needs a catalogue embedding file at EXPO_PUBLIC_PHOTO_SEARCH_INDEX_URL). */
 export const PHOTO_SEARCH_ENGINE = PHOTO_SEARCH && flag(process.env.EXPO_PUBLIC_PHOTO_SEARCH_ENGINE, false) && /^https:\/\//.test(process.env.EXPO_PUBLIC_PHOTO_SEARCH_INDEX_URL ?? '');
 /** Up-sell / cross-sell (lens nudge, add-on ticks, pairs well with, post-add sheet) [ON]. */
+/** Hearing care (booking a hearing test, hearing centres in Branches, the More row): OFF in the optical app unless EXPO_PUBLIC_HEARING=1. */
+export const HEARING = flag(process.env.EXPO_PUBLIC_HEARING, false);
 export const UPSELL = flag(process.env.EXPO_PUBLIC_UPSELL, true);
 /** Branch stock data older than this is not shown (same as the website). */
 export const BRANCH_STOCK_STALE_DAYS = 10;

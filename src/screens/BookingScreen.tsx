@@ -21,7 +21,7 @@ import { BranchPicker } from '../central/BranchPicker';
 import { fmt12, ksaDate, ksaNow, slotsFor } from '../central/hours';
 import { Card, Field, Note, Success } from '../central/parts';
 import { displayMobile, validName } from '../central/phone';
-import { activeCountry } from '../config';
+import { HEARING, activeCountry } from '../config';
 import { normalizeMobileFor } from '../country/phone';
 import { DAYS, useC } from '../central/strings';
 
@@ -50,9 +50,9 @@ export default function BookingScreen() {
   const kb = useKbHeight();
   const bottomPad = kb > 0 ? kb + 24 : insets.bottom + 24;
   const initial = findBranch(route.params?.branch);
-  const [type, setType] = useState<BranchType>(initial?.type ?? 'optical');
+  const [type, setType] = useState<BranchType>(HEARING ? initial?.type ?? 'optical' : 'optical');
   const { list } = useNearest(type);
-  const [code, setCode] = useState<string | null>(initial?.code ?? null);
+  const [code, setCode] = useState<string | null>(initial && (HEARING || initial.type === 'optical') ? initial.code : null);
   const [offset, setOffset] = useState(0);
   const [slot, setSlot] = useState<string | null>(null);
   const p = auth.profile;
@@ -133,7 +133,7 @@ export default function BookingScreen() {
         <T style={{ fontFamily: font.bold }} accessibilityRole="header">{c('bkType')}</T>
         <View style={{ flexDirection: row, gap: 8 }}>
           <Chip label={c('bkOptical')} icon="eye-outline" active={type === 'optical'} onPress={() => pickType('optical')} />
-          <Chip label={c('bkHearing')} icon="ear-outline" active={type === 'hearing'} onPress={() => pickType('hearing')} />
+          {HEARING && <Chip label={c('bkHearing')} icon="ear-outline" active={type === 'hearing'} onPress={() => pickType('hearing')} />}
         </View>
 
         <T style={{ fontFamily: font.bold }} accessibilityRole="header">{t('bookBranch')}</T>
