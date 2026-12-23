@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { activeStore } from './config';
+import { activeStore, setContentLang } from './config';
 import { countryText } from './country/text';
 
 export type Lang = 'ar' | 'en';
@@ -142,6 +142,7 @@ export type Key = keyof typeof dict.en;
 let currentLang: Lang = 'ar';
 const applyLang = (l: Lang) => {
   currentLang = l;
+  setContentLang(l);
   // Web: keep <html lang dir> in step with the app language (screen readers, hyphenation, native form widgets).
   if (Platform.OS === 'web' && typeof document !== 'undefined') {
     document.documentElement.lang = l;

@@ -103,8 +103,10 @@ export default function ProductScreen() {
   // productType is translated per language (and the English translation is unreliable), so the tags count too (catalog.ts).
   const kind = p ? productKind(p) : 'other';
   const isFrame = isFrameKind(kind);
+  // Lens packages + prescription step: eyeglasses only, as on the website (bo-pc-meta is_frame). Sunglasses are sold as they are.
+  const needsLens = kind === 'eyeglasses';
   const isContact = isContactKind(kind);
-  const addons = useLensAddons(isFrame);
+  const addons = useLensAddons(needsLens);
   const { stock: branchStock, loading: stockLoading } = useProductStock(state === 'ok' ? handle : undefined);
   const earn = useEarnRate();
 
@@ -279,14 +281,14 @@ export default function ProductScreen() {
   // Every frame order carries a lens package (website lens selector item, online-exclusive price from Shopify).
   const paidLens = !isBasic(lensState.lens);
   const addon = paidLens && lensState.lens ? addons?.[lensState.lens.handle] ?? null : null;
-  const lensPrice = isFrame && paidLens && lensState.lens ? addon?.price ?? 0 : 0;
+  const lensPrice = needsLens && paidLens && lensState.lens ? addon?.price ?? 0 : 0;
   const recentOthers = recent.filter((h) => h !== handle);
   const wished = isWished(p.handle);
   const cartCount = cart?.totalQuantity ?? 0;
   const earnPts = earn && canBuy ? earnFor(Number(price.amount) + lensPrice, earn.rate) : 0;
   const gamer = isGamerEdition(p);
 
-  const incompleteNow = isFrame ? lensError(lensState, lang) : null;
+  const incompleteNow = needsLens ? lensError(lensState, lang) : null;
   const stickyLabel = powerOpt && !clCfg ? cl('pickPower') : incompleteNow ? (lensState.lens ? s('needRxBtn') : s('needLensBtn')) : undefined;
   const showLensErr = (m: string) => {
     setLensErr(m); setErrTick((n) => n + 1);
@@ -329,9 +331,9 @@ export default function ProductScreen() {
       await addContact(clCfg);
       return;
     }
-    const incomplete = isFrame ? lensError(lensState, lang) : null;
+    const incomplete = needsLens ? lensError(lensState, lang) : null;
     if (incomplete) { showLensErr(incomplete); return; }
-    const lens = isFrame && paidLens ? lensState.lens : null;
+    const lens = needsLens && paidLens ? lensState.lens : null;
     if (lens && !addon) { showLensErr(s('lensAddonFail')); return; }
     setAdding(true);
     try {
@@ -349,7 +351,7 @@ export default function ProductScreen() {
             { key: '_group', value: group }] },
         ];
         await addLines(lines);
-      } else if (isFrame) {
+      } else if (needsLens) {
         // Basic lenses are included in the frame price: no extra line, just the choice recorded on the frame.
         await addLines([{ variantId: variant.id, quantity: 1, attributes: [
           { key: 'Lens', value: lensState.lens ? lensName(lensState.lens, lang) : '-' },
@@ -358,7 +360,7 @@ export default function ProductScreen() {
         await addToCart(variant.id);
       }
       // Keep the picked prescription photo in "My prescriptions" so it is ready to send.
-      if (isFrame && lensState.rx === 'yes' && lensState.rxUri) saveRx(lensState.rxUri).catch(() => {});
+      if (needsLens && lensState.rx === 'yes' && lensState.rxUri) saveRx(lensState.rxUri).catch(() => {});
       flashAdded();
     } catch (e) {
       setAddErr(true);
@@ -475,13 +477,13 @@ export default function ProductScreen() {
           {isFrame && <FitAnswer fit={fit} onGuide={() => setGuide(true)} />}
           <ProductNotes promo={extras?.promo} />
 
-          {isFrame && (
+          {needsLens && (
             <View onLayout={(e) => { lensY.current = e.nativeEvent.layout.y; }}>
               <LensPicker addons={addons} value={lensState} onChange={(v) => { setLensErr(null); setLensState(v); }} productHandle={p.handle} error={lensErr} errorTick={errTick} />
             </View>
           )}
 
-          {isFrame && UPSELL && <LensNudge current={lensState.lens} addons={addons} onSwitch={(l) => setLensState((v) => ({ ...v, lens: l }))} />}
+          {needsLens && UPSELL && <LensNudge current={lensState.lens} addons={addons} onSwitch={(l) => setLensState((v) => ({ ...v, lens: l }))} />}
 
           {UPSELL && (isFrame || isContact) && canBuy && <AddonTicks product={p} kind={isFrame ? 'frame' : 'contact'} onChange={setTicks} />}
 

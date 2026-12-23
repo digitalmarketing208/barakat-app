@@ -296,3 +296,8 @@ export const UPSELL = flag(process.env.EXPO_PUBLIC_UPSELL, true);
 export const BRANCH_STOCK_STALE_DAYS = 10;
 /** Customer support hours (Sat–Thu 9am–6pm, Riyadh). */
 export const SUPPORT_HOURS = { days: [6, 0, 1, 2, 3, 4], open: 9, close: 18 };
+
+/** UI language for Shopify content outside React (cart titles follow the app language). Kept in sync by I18nProvider (applyLang). */
+let uiLang: 'ar' | 'en' = 'ar';
+export const setContentLang = (l: 'ar' | 'en') => { uiLang = l; };
+export const contentLang = (): 'AR' | 'EN' => (uiLang === 'ar' ? 'AR' : 'EN');

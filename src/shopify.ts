@@ -1,4 +1,4 @@
-import { SHOPIFY, activeCountry, cacheScope } from './config';
+import { SHOPIFY, activeCountry, cacheScope, contentLang } from './config';
 import { productCacheKey, queryCacheKey } from './country/keys';
 import { ThrottleError, isThrottled, parseRetryAfter, withBackoff } from './net/backoff';
 import { logError } from './boot/errorLog';
@@ -374,13 +374,13 @@ const fromMut = (m: Mut, goneIfNull = false): Cart => {
 export async function cartCreate(variantId: string, quantity = 1): Promise<Cart> {
   const d = await gql<{ cartCreate: Mut }>(
     `mutation Create($lines: [CartLineInput!], $buyer: CartBuyerIdentityInput) { cartCreate(input: { lines: $lines, buyerIdentity: $buyer }) { cart { ${CART_FIELDS} } ${ERRS} } }`,
-    { lines: [{ merchandiseId: variantId, quantity }], buyer: { countryCode: activeCountry() } });
+    { lines: [{ merchandiseId: variantId, quantity }], buyer: { countryCode: activeCountry() } }, contentLang());
   return fromMut(d.cartCreate);
 }
 export async function cartAdd(cartId: string, variantId: string, quantity = 1): Promise<Cart> {
   const d = await gql<{ cartLinesAdd: Mut }>(
     `mutation Add($cartId: ID!, $lines: [CartLineInput!]!) { cartLinesAdd(cartId: $cartId, lines: $lines) { cart { ${CART_FIELDS} } ${ERRS} } }`,
-    { cartId, lines: [{ merchandiseId: variantId, quantity }] });
+    { cartId, lines: [{ merchandiseId: variantId, quantity }] }, contentLang());
   return fromMut(d.cartLinesAdd);
 }
 export type NewLine = { variantId: string; quantity: number; attributes?: { key: string; value: string }[] };
@@ -388,13 +388,13 @@ const toInput = (l: NewLine) => ({ merchandiseId: l.variantId, quantity: l.quant
 export async function cartCreateLines(lines: NewLine[]): Promise<Cart> {
   const d = await gql<{ cartCreate: Mut }>(
     `mutation Create($lines: [CartLineInput!], $buyer: CartBuyerIdentityInput) { cartCreate(input: { lines: $lines, buyerIdentity: $buyer }) { cart { ${CART_FIELDS} } ${ERRS} } }`,
-    { lines: lines.map(toInput), buyer: { countryCode: activeCountry() } });
+    { lines: lines.map(toInput), buyer: { countryCode: activeCountry() } }, contentLang());
   return fromMut(d.cartCreate);
 }
 export async function cartAddLines(cartId: string, lines: NewLine[]): Promise<Cart> {
   const d = await gql<{ cartLinesAdd: Mut }>(
     `mutation Add($cartId: ID!, $lines: [CartLineInput!]!) { cartLinesAdd(cartId: $cartId, lines: $lines) { cart { ${CART_FIELDS} } ${ERRS} } }`,
-    { cartId, lines: lines.map(toInput) });
+    { cartId, lines: lines.map(toInput) }, contentLang());
   return fromMut(d.cartLinesAdd);
 }
 /** Message thrown when Shopify no longer has the cart (net/cartOps treats it as an empty cart). */
@@ -402,13 +402,13 @@ export const CART_GONE = 'cart does not exist';
 export async function cartUpdate(cartId: string, lineId: string, quantity: number): Promise<Cart> {
   const d = await gql<{ cartLinesUpdate: Mut }>(
     `mutation Upd($cartId: ID!, $lines: [CartLineUpdateInput!]!) { cartLinesUpdate(cartId: $cartId, lines: $lines) { cart { ${CART_FIELDS} } ${ERRS} } }`,
-    { cartId, lines: [{ id: lineId, quantity }] });
+    { cartId, lines: [{ id: lineId, quantity }] }, contentLang());
   return fromMut(d.cartLinesUpdate, true);
 }
 export async function cartRemove(cartId: string, lineId: string): Promise<Cart> {
   const d = await gql<{ cartLinesRemove: Mut }>(
     `mutation Rem($cartId: ID!, $lineIds: [ID!]!) { cartLinesRemove(cartId: $cartId, lineIds: $lineIds) { cart { ${CART_FIELDS} } ${ERRS} } }`,
-    { cartId, lineIds: [lineId] });
+    { cartId, lineIds: [lineId] }, contentLang());
   return fromMut(d.cartLinesRemove, true);
 }
 /**
@@ -419,7 +419,7 @@ export async function cartCodesUpdate(cartId: string, codes: string[]): Promise<
   const d = await gql<{ cartDiscountCodesUpdate: { cart: RawCart | null; userErrors: { message: string }[] } }>(
     `mutation CodesUpdate($cartId: ID!, $codes: [String!]!) { cartDiscountCodesUpdate(cartId: $cartId, discountCodes: $codes) {
       cart { ${CART_FIELDS} } ${ERRS} } }`,
-    { cartId, codes });
+    { cartId, codes }, contentLang());
   const r = d.cartDiscountCodesUpdate;
   if (!r.cart) throw new Error(r.userErrors.length ? r.userErrors[0].message : CART_GONE);
   return { cart: shapeCart(r.cart), errors: r.userErrors.length };
@@ -428,18 +428,18 @@ export async function cartCodesUpdate(cartId: string, codes: string[]): Promise<
 export async function cartAttributesUpdate(cartId: string, attributes: { key: string; value: string }[]): Promise<Cart> {
   const d = await gql<{ cartAttributesUpdate: Mut }>(
     `mutation AttrUpdate($cartId: ID!, $attributes: [AttributeInput!]!) { cartAttributesUpdate(cartId: $cartId, attributes: $attributes) { cart { ${CART_FIELDS} } ${ERRS} } }`,
-    { cartId, attributes });
+    { cartId, attributes }, contentLang());
   return fromMut(d.cartAttributesUpdate, true);
 }
 /** Sets a line's attributes (the list REPLACES the line's old attributes). */
 export async function cartLineAttrs(cartId: string, lineId: string, quantity: number, attributes: { key: string; value: string }[]): Promise<Cart> {
   const d = await gql<{ cartLinesUpdate: Mut }>(
     `mutation LineAttrs($cartId: ID!, $lines: [CartLineUpdateInput!]!) { cartLinesUpdate(cartId: $cartId, lines: $lines) { cart { ${CART_FIELDS} } ${ERRS} } }`,
-    { cartId, lines: [{ id: lineId, quantity, attributes }] });
+    { cartId, lines: [{ id: lineId, quantity, attributes }] }, contentLang());
   return fromMut(d.cartLinesUpdate, true);
 }
 export async function cartGet(cartId: string): Promise<Cart | null> {
-  const d = await gql<{ cart: RawCart | null }>(`query GetCart($cartId: ID!) { cart(id: $cartId) { ${CART_FIELDS} } }`, { cartId }, 'EN', { cache: 'none' });
+  const d = await gql<{ cart: RawCart | null }>(`query GetCart($cartId: ID!) { cart(id: $cartId) { ${CART_FIELDS} } }`, { cartId }, contentLang(), { cache: 'none' });
   return d.cart ? shapeCart(d.cart) : null;
 }
 

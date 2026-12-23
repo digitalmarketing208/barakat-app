@@ -59,12 +59,12 @@ export function StickyBar({ framePrice, lensPrice, extraPrice = 0, extraLabel, c
           accessibilityLabel={added ? s('viewCart') : label ?? t('addToCart')} accessibilityState={{ disabled: busy, busy }}
           style={[b.btn, { flexDirection: row }, btn]}>
           {busy ? <ActivityIndicator color={colors.card} /> : added ? (
-            <Animated.View key="ok" entering={ZoomIn.springify().damping(12)} style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
+            <Animated.View key="ok" entering={ZoomIn.springify().damping(12)} style={{ flexDirection: row, alignItems: 'center', gap: 8, flexShrink: 1, maxWidth: '100%' }}>
               <Ionicons name="checkmark-circle" size={20} color={colors.card} />
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={b.label}>{s('addedView')}</Text>
             </Animated.View>
           ) : (
-            <Animated.View key="add" entering={FadeIn.duration(160)} style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
+            <Animated.View key="add" entering={FadeIn.duration(160)} style={{ flexDirection: row, alignItems: 'center', gap: 8, flexShrink: 1, maxWidth: '100%' }}>
               <Ionicons name="bag-add-outline" size={20} color={colors.card} />
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={b.label}>{label ?? t('addToCart')}</Text>
             </Animated.View>
@@ -91,6 +91,6 @@ const b = StyleSheet.create({
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, backgroundColor: colors.card, paddingTop: 12, paddingHorizontal: 16, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
   total: { fontFamily: font.black, fontSize: 22, lineHeight: 30, color: colors.text },
   btn: { flex: 1, height: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
-  label: { color: colors.card, fontFamily: font.bold, fontSize: 16 },
+  label: { color: colors.card, fontFamily: font.bold, fontSize: 16, flexShrink: 1 },
   wa: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.maroon, alignItems: 'center', justifyContent: 'center' },
 });
