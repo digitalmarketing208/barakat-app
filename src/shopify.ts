@@ -11,6 +11,8 @@ import { isLocalCursor, localCollectionProducts, localCollections, localProduct,
 export type Money = { amount: string; currencyCode: string };
 export type Variant = {
   id: string; title: string; availableForSale: boolean; quantityAvailable?: number | null;
+  /** SL item code (used in the branch reserve message). */
+  sku?: string | null;
   price: Money; compareAtPrice?: Money | null;
   selectedOptions: { name: string; value: string }[];
   image?: { url: string } | null;
@@ -28,6 +30,8 @@ export type Product = {
 export type Collection = { id: string; handle: string; title: string; image?: { url: string } | null };
 export type Cart = {
   id: string; checkoutUrl: string; totalQuantity: number;
+  /** Cart attributes (pickup choice: "Delivery method", "pickup_branch", "Pickup branch", "Branch service"). */
+  attributes?: { key: string; value: string }[];
   cost: { subtotalAmount: Money; totalAmount: Money };
   /** Codes on the cart; `applicable` false = Shopify keeps it but it gives no discount on these items. */
   discountCodes?: { code: string; applicable: boolean }[];
@@ -193,7 +197,7 @@ const remember = (p: Product): Product => {
 export const variantInfo = (variantId: string): VariantInfo | undefined => variantIndex.get(variantId);
 
 const VARIANT_FIELDS = `
-    id title availableForSale quantityAvailable
+    id title sku availableForSale quantityAvailable
     price { amount currencyCode } compareAtPrice { amount currencyCode }
     selectedOptions { name value } image { url }`;
 const PRODUCT_FIELDS = `
@@ -349,7 +353,7 @@ async function fetchCollectionsNet(lang?: 'AR' | 'EN', opts: { cacheOnly?: boole
 }
 
 const CART_FIELDS = `
-  id checkoutUrl totalQuantity
+  id checkoutUrl totalQuantity attributes { key value }
   cost { subtotalAmount { amount currencyCode } totalAmount { amount currencyCode } }
   discountCodes { code applicable }
   discountAllocations { discountedAmount { amount currencyCode } }
@@ -419,6 +423,20 @@ export async function cartCodesUpdate(cartId: string, codes: string[]): Promise<
   const r = d.cartDiscountCodesUpdate;
   if (!r.cart) throw new Error(r.userErrors.length ? r.userErrors[0].message : CART_GONE);
   return { cart: shapeCart(r.cart), errors: r.userErrors.length };
+}
+/** Replaces the cart's attributes (Storefront cartAttributesUpdate: the list given REPLACES the old one). */
+export async function cartAttributesUpdate(cartId: string, attributes: { key: string; value: string }[]): Promise<Cart> {
+  const d = await gql<{ cartAttributesUpdate: Mut }>(
+    `mutation AttrUpdate($cartId: ID!, $attributes: [AttributeInput!]!) { cartAttributesUpdate(cartId: $cartId, attributes: $attributes) { cart { ${CART_FIELDS} } ${ERRS} } }`,
+    { cartId, attributes });
+  return fromMut(d.cartAttributesUpdate, true);
+}
+/** Sets a line's attributes (the list REPLACES the line's old attributes). */
+export async function cartLineAttrs(cartId: string, lineId: string, quantity: number, attributes: { key: string; value: string }[]): Promise<Cart> {
+  const d = await gql<{ cartLinesUpdate: Mut }>(
+    `mutation LineAttrs($cartId: ID!, $lines: [CartLineUpdateInput!]!) { cartLinesUpdate(cartId: $cartId, lines: $lines) { cart { ${CART_FIELDS} } ${ERRS} } }`,
+    { cartId, lines: [{ id: lineId, quantity, attributes }] });
+  return fromMut(d.cartLinesUpdate, true);
 }
 export async function cartGet(cartId: string): Promise<Cart | null> {
   const d = await gql<{ cart: RawCart | null }>(`query GetCart($cartId: ID!) { cart(id: $cartId) { ${CART_FIELDS} } }`, { cartId }, 'EN', { cache: 'none' });

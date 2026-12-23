@@ -1,6 +1,6 @@
 {
   "name": "barakat-app",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/almarai": "^0.4.1",

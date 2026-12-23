@@ -33,7 +33,7 @@ export function countryText(store: StoreConfig, lang: Lang, key: string): string
     case 'freeShipNote': return ar ? `شحن مجاني عند الطلب بـ${n} ${word} أو أكثر` : `Free shipping on orders of ${cur} ${n} or more`;
     case 'p2s': return uae ? (ar ? 'داخل الإمارات العربية المتحدة' : 'Across the UAE') : undefined;
     case 'shipReturnsBody': return uae
-      ? (ar ? 'الإرجاع خلال 7 أيام عمل · ضمان 12 شهراً · توصيل داخل الإمارات' : 'Returns within 7 working days · 12-month warranty · delivery across the UAE')
+      ? (ar ? 'الإرجاع خلال 7 أيام · ضمان 12 شهراً · توصيل داخل الإمارات' : '7-day returns · 12-month warranty · delivery across the UAE')
       : undefined;
     default: return undefined;
   }

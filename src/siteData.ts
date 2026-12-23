@@ -10,8 +10,8 @@ export const GAMER_COLLECTION = 'gamer-vision-blue-light-gaming-glasses';
 export type Go = { collection?: string; booking?: boolean; title?: string };
 
 export const STRAP = {
-  ar: [`توصيل خلال ${policy.deliveryHours} ساعة`, 'فحص نظر مجاني في كل الفروع', `ضمان ${policy.warrantyMonths} شهر`, `استرجاع خلال ${policy.returnDays} أيام عمل`],
-  en: [`Delivery within ${policy.deliveryHours} hours`, 'Free eye test at every branch', `${policy.warrantyMonths}-month warranty`, `Returns within ${policy.returnDays} working days`],
+  ar: [`التوصيل من ${policy.deliveryDaysMin} إلى ${policy.deliveryDaysMax} أيام عمل`, 'فحص نظر مجاني في كل الفروع', `ضمان ${policy.warrantyMonths} شهر`, `استرجاع خلال ${policy.returnDays} أيام`],
+  en: [`Delivery in ${policy.deliveryDaysMin}–${policy.deliveryDaysMax} working days`, 'Free eye test at every branch', `${policy.warrantyMonths}-month warranty`, `${policy.returnDays}-day returns`],
 };
 
 const TILE = {

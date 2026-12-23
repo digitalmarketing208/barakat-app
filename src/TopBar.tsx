@@ -1,3 +1,4 @@
+import { ASSISTANT } from './config';
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -31,7 +32,9 @@ function Badge({ count }: { count: number }) {
   );
 }
 
-export function TopBar({ children, compact, scrolled }: {
+export function TopBar({ children, compact, scrolled, assistant }: {
+  /** Home: Barakat assistant icon with a green dot (2.5.0, flag ASSISTANT). */
+  assistant?: boolean;
   children?: React.ReactNode;
   /** Hide the tagline for a shorter bar (kept for old callers; the white header has no tagline). */
   compact?: boolean;
@@ -40,7 +43,7 @@ export function TopBar({ children, compact, scrolled }: {
 }) {
   const insets = useSafeAreaInsets();
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { row, end } = useDir();
   const { cart, wishlist } = useStore();
   const count = cart?.totalQuantity ?? 0;
@@ -56,6 +59,12 @@ export function TopBar({ children, compact, scrolled }: {
           <Image testID="header-logo" source={require('../assets/brand/logo-lockup-color.png')} style={{ width: logoW, maxWidth: '100%', height: 24 }} contentFit="contain" accessibilityLabel={t('a11yLogo')} />
         </View>
         <View style={{ flexDirection: row, gap: 0, flexShrink: 0 }}>
+          {assistant && ASSISTANT && (
+            <PressableScale testID="header-assistant" haptics to={0.9} onPress={() => nav.navigate('Assistant')} style={s.icon} accessibilityRole="button" accessibilityLabel={lang === 'ar' ? 'مساعد البركات' : 'Barakat assistant'}>
+              <Ionicons name="chatbubble-ellipses-outline" size={24} color={colors.black} />
+              <View style={[s.dot, end(8), { backgroundColor: colors.success }]} />
+            </PressableScale>
+          )}
           <PressableScale testID="header-wishlist" haptics to={0.9} onPress={() => nav.navigate('Wishlist')} style={s.icon} accessibilityRole="button" accessibilityLabel={t('wishlist')}>
             <Ionicons name="heart-outline" size={24} color={colors.black} />
             {wishlist.length > 0 && <View style={[s.dot, end(8)]} />}

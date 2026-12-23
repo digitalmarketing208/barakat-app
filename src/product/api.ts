@@ -170,7 +170,7 @@ export type Upsell = { kind: 'spray' | 'case' | 'clip' | 'solution'; product: Pr
  */
 export async function fetchUpsells(frameHandles: string[], exclude: string[], lang: L): Promise<Upsell[]> {
   const skip = new Set(exclude);
-  const ok = (p: Product) => p.availableForSale && !skip.has(p.handle) && visible([p]).length > 0;
+  const ok = (p: Product) => p.availableForSale && !skip.has(p.handle) && visible([p]).length > 0 && !RX.case.test(hay(p));
   const [acc, clipSearch, ctx] = await Promise.all([
     frameHandles.length
       ? fetchProducts({ query: '(product_type:Accessories OR handle:barakat-optical-lens-cleaner-spray) AND available_for_sale:true', first: 30, lang }).then((r) => r.products).catch(() => [] as Product[])
@@ -205,7 +205,7 @@ export async function fetchUpsells(frameHandles: string[], exclude: string[], la
   if (!hasFrame) return out; // add-ons are for frames only
   take('spray', acc, 1);
   take('solution', acc, 1);
-  take('case', acc.filter((p) => !RX.spray.test(hay(p)) && !RX.solution.test(hay(p))), 1);
+  // No case: none is sold online (owner, 2.5.0).
   {
     const brandFirst = [...clipSearch, ...acc].sort((a, b) => Number(vendors.has(b.vendor.toLowerCase())) - Number(vendors.has(a.vendor.toLowerCase())));
     take('clip', [...siblings, ...brandFirst], 3);

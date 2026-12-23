@@ -1,4 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootParams } from '../types';
+import { PHOTO_SEARCH } from '../config';
+import { PhotoSearchEntry } from '../photosearch/Entry';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -96,6 +101,8 @@ export function SearchOverlay({ visible, initial = '', onClose, onSubmit, onProd
     if (!v) return;
     haptic.tap(); addRecentSearch(v); onSubmit(v);
   };
+  const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
+  const openPhoto = () => { onClose(); setTimeout(() => nav.navigate('PhotoSearch'), 60); };
   const openProduct = (h: string) => { haptic.tap(); if (q.length > 1) addRecentSearch(q); onProduct(h); };
   const empty = !!res && !res.queries.length && !res.collections.length && !res.products.length;
 
@@ -113,6 +120,11 @@ export function SearchOverlay({ visible, initial = '', onClose, onSubmit, onProd
               placeholder={t('searchPh')} placeholderTextColor={colors.muted} autoCorrect={false} autoCapitalize="none"
               accessibilityLabel={d('search')} selectionColor={colors.red}
               style={[{ flex: 1, fontFamily: font.regular, fontSize: 15, textAlign: align, writingDirection: rtl ? 'rtl' : 'ltr', color: colors.text, paddingVertical: 0 }, noOutline]} />
+            {PHOTO_SEARCH && text.length === 0 && (
+              <Pressable testID="search-camera" onPress={openPhoto} accessibilityRole="button" accessibilityLabel={lang === 'ar' ? 'ابحث بالصورة' : 'Search by photo'} style={s.hit}>
+                <Ionicons name="camera-outline" size={22} color={colors.text} />
+              </Pressable>
+            )}
             {text.length > 0 && (
               <Pressable onPress={() => { setText(''); input.current?.focus(); }} accessibilityRole="button" accessibilityLabel={d('clear')} style={s.hit}>
                 <Ionicons name="close-circle" size={20} color={colors.muted} />
@@ -130,6 +142,7 @@ export function SearchOverlay({ visible, initial = '', onClose, onSubmit, onProd
           contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
           {q.length < 2 ? (
             <>
+              {PHOTO_SEARCH && <PhotoSearchEntry onPhoto={openPhoto} />}
               {store.searches.length > 0 && (
                 <Enter>
                   <Label action={d('clear')} onAction={() => { haptic.light(); clearRecentSearches(); }}>{d('searchRecent')}</Label>

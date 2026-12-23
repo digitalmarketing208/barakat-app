@@ -5,9 +5,9 @@ import { useI18n } from '../i18n';
 const ar = {
   total: 'الإجمالي',
   totalVat: 'شامل الضريبة',
-  eta: 'يوصلك بحلول {d}',
+  eta: 'التوصيل من 2 إلى 4 أيام عمل',
   secure: 'دفع آمن ومشفّر',
-  policy: 'استرجاع خلال 7 أيام عمل · ضمان 12 شهر',
+  policy: 'استرجاع خلال 7 أيام · ضمان 12 شهر',
   points: 'تكسب {n} نقطة مع هذا الطلب',
   promoToggle: 'عندك كود خصم؟',
   gapTitle: 'أضف بـ{n} ر.س ويصير التوصيل مجاني',
@@ -45,9 +45,9 @@ const ar = {
 const en: { [K in keyof typeof ar]: string } = {
   total: 'Total',
   totalVat: 'incl. VAT',
-  eta: 'Arrives by {d}',
+  eta: 'Delivery in 2–4 working days',
   secure: 'Secure, encrypted payment',
-  policy: '7-working-day returns · 12-month warranty',
+  policy: '7-day returns · 12-month warranty',
   points: 'You earn {n} points with this order',
   promoToggle: 'Have a promo code?',
   gapTitle: 'Add SAR {n} to get free delivery',

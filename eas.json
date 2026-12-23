@@ -39,7 +39,10 @@
         "EXPO_PUBLIC_SHOPIFY_CUSTOMER_CLIENT_ID": "fdadc529-1bbe-4c16-8cf0-3f370443b62e",
         "EXPO_PUBLIC_SHOPIFY_AUTH_BOUNCE_URL": "https://barakat-rewards.digitalmarketing-b5c.workers.dev/auth/callback",
         "EXPO_PUBLIC_TRYON_TEST": "0",
-        "EXPO_PUBLIC_TRYON_ASSETS_URL": ""
+        "EXPO_PUBLIC_TRYON_ASSETS_URL": "",
+        "EXPO_PUBLIC_PHOTO_SEARCH": "0",
+        "EXPO_PUBLIC_PHOTO_SEARCH_ENGINE": "0",
+        "EXPO_PUBLIC_LENS_TRYON": "0"
       }
     },
     "tryon-test": {

@@ -20,7 +20,11 @@ import { saveRx } from '../account/rxStore';
 import { onReconnect } from '../net/status';
 import { EMPTY_LENS, allLenses, LensPicker, LensState, isBasic, lensError, lensName, useLensAddons } from '../LensPicker';
 import { whatsapp } from '../links';
-import { SITE, sitePage } from '../config';
+import { LENS_TRYON, SITE, UPSELL, sitePage } from '../config';
+import { BranchStockBlock } from '../branchStock/BranchStock';
+import { useProductStock } from '../branchStock/api';
+import { AddonTicks, LensNudge, PairsRail, PostAddSheet, Tick } from '../upsell/Slots';
+import { postAddOnce, upsellTag } from '../upsell/logic';
 import type { RootParams } from '../types';
 import { REORDER_PLANS } from '../account/reorder';
 import { scheduleReorderReminder } from '../account/reminders';
@@ -37,7 +41,7 @@ import { TrustRow } from '../kit/TrustRow';
 import { GapLine } from '../cart/GapRail';
 import { NotifyButton } from '../features/watch/NotifyButton';
 import { FitAnswer } from '../features/fit/FitAnswer';
-import { ReserveRow, ReserveSheet } from '../features/reserve/ReserveSheet';
+import { ReserveRow } from '../features/reserve/ReserveSheet';
 import { PowerEntry, PowerPicker } from '../features/contactLens/PowerPicker';
 import { MyLensesCard } from '../features/contactLens/MyLensesCard';
 import { saveLenses } from '../features/contactLens/store';
@@ -87,9 +91,10 @@ export default function ProductScreen() {
   const [lensErr, setLensErr] = useState<string | null>(null);
   const [errTick, setErrTick] = useState(0);
   const [descOpen, setDescOpen] = useState(false);
-  const [reserve, setReserve] = useState(false);
   const [clOpen, setClOpen] = useState(false);
   const [clCfg, setClCfg] = useState<Config | null>(null);
+  const [ticks, setTicks] = useState<Tick[]>([]);
+  const [postAdd, setPostAdd] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const innerY = useRef(0);
   const lensY = useRef(0);
@@ -100,6 +105,7 @@ export default function ProductScreen() {
   const isFrame = isFrameKind(kind);
   const isContact = isContactKind(kind);
   const addons = useLensAddons(isFrame);
+  const { stock: branchStock, loading: stockLoading } = useProductStock(state === 'ok' ? handle : undefined);
   const earn = useEarnRate();
 
   const load = () => {
@@ -287,7 +293,13 @@ export default function ProductScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
     scrollRef.current?.scrollTo({ y: Math.max(0, innerY.current + lensY.current - 90), animated: true });
   };
+  const addTicks = async () => {
+    if (!ticks.length) return;
+    await addLines(ticks.map((x) => ({ variantId: x.variantId, quantity: 1, attributes: [upsellTag('addon', x.source)] }))).catch(() => {});
+  };
   const flashAdded = () => {
+    void addTicks();
+    if (UPSELL && p && !ticks.length && postAddOnce(p.handle)) setTimeout(() => setPostAdd(true), 700);
     celebrate();
     setJustAdded(true);
     if (addedTimer.current) clearTimeout(addedTimer.current);
@@ -361,6 +373,8 @@ export default function ProductScreen() {
   const productUrl = `${SITE.base}/products/${p.handle}`;
   const variantLabel = variant && !isDefaultTitle(variant.title) ? ` (${variant.title})` : '';
   const tryOn = () => nav.navigate('Tabs', { screen: 'TryOn', params: { handle: p.handle } });
+  // Coloured lenses: eye-colour try-on (off unless EXPO_PUBLIC_LENS_TRYON=1; prepared textures exist for Lensme).
+  const lensTryOn = LENS_TRYON && kind === 'colored' && /^colored-contact-lenses-lensme-/.test(p.handle) ? () => nav.navigate('LensTryOn', { handle: p.handle }) : undefined;
   const ask = (intro: string) => whatsapp(`${intro}\n${p.title}${variantLabel}\n${productUrl}`).catch(() => {});
 
   return (
@@ -369,7 +383,7 @@ export default function ProductScreen() {
       <Animated.ScrollView ref={scrollRef as never} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: barH + 28 }} showsVerticalScrollIndicator={false}>
         <View style={{ backgroundColor: colors.card, paddingTop: insets.top }}>
           <Gallery images={images} index={Math.min(idx, Math.max(0, images.length - 1))} onIndex={setIdx} height={GALLERY_H} quiet={!!viewer} onOpen={setViewer}
-            onTryOn={isFrame ? tryOn : undefined} tryOnLabel={t('tryOn')} />
+            onTryOn={isFrame ? tryOn : lensTryOn} tryOnLabel={isFrame ? t('tryOn') : (lang === 'ar' ? 'جرّب لون العدسة' : 'Try this colour')} />
         </View>
 
         <View style={{ padding: 16, gap: 12 }} onLayout={(e) => { innerY.current = e.nativeEvent.layout.y; }}>
@@ -467,7 +481,16 @@ export default function ProductScreen() {
             </View>
           )}
 
-          {isFrame && <ReserveRow onPress={() => setReserve(true)} />}
+          {isFrame && UPSELL && <LensNudge current={lensState.lens} addons={addons} onSwitch={(l) => setLensState((v) => ({ ...v, lens: l }))} />}
+
+          {UPSELL && (isFrame || isContact) && canBuy && <AddonTicks product={p} kind={isFrame ? 'frame' : 'contact'} onChange={setTicks} />}
+
+          {!isContact && (
+            <BranchStockBlock stock={branchStock} loading={stockLoading}
+              item={{ title: p.title, variantTitle: variant?.title, variantId: variant?.id, sku: variant?.sku, url: productUrl, image: variant?.image?.url ?? p.featuredImage?.url }} />
+          )}
+
+          {isFrame && <ReserveRow onPress={() => nav.navigate('TryInBranch', { handle: p.handle })} />}
 
           <View style={{ gap: 8, marginTop: 4 }}>
             <Fold icon="rocket-outline" title={s('deliveryRow')}>
@@ -503,7 +526,8 @@ export default function ProductScreen() {
 
         <View onLayout={(e) => { reviewsY.current = e.nativeEvent.layout.y; }}><Reviews seed={p.handle} /></View>
 
-        {(isFrame || isContact) && <CompleteLook product={p} kind={isFrame ? 'frame' : 'contact'} />}
+        {isFrame && UPSELL && <View style={{ paddingHorizontal: 16 }}><PairsRail product={p} onOpen={(h) => nav.push('Product', { handle: h })} /></View>}
+        {(isFrame || isContact) && !UPSELL && <CompleteLook product={p} kind={isFrame ? 'frame' : 'contact'} />}
 
         {canBuy && similar.length > 0 && (<>
           <SectionHeader title={t('similar')} />
@@ -539,12 +563,15 @@ export default function ProductScreen() {
         </View>
       </View>
 
-      <StickyBar framePrice={Number(price.amount)} lensPrice={lensPrice} canBuy={canBuy} busy={adding || (cartBusy && !justAdded)} added={justAdded} error={addErr}
+      <StickyBar framePrice={Number(price.amount)} lensPrice={lensPrice} extraPrice={ticks.reduce((n, x) => n + x.price, 0)}
+        extraLabel={ticks.length ? (lang === 'ar' ? (isFrame ? 'النظارة + الإضافات' : 'المنتج + الإضافات') : (isFrame ? 'Frame + add-ons' : 'Item + add-ons')) : undefined} canBuy={canBuy} busy={adding || (cartBusy && !justAdded)} added={justAdded} error={addErr}
         onAdd={add} onViewCart={() => nav.navigate('Cart')} onWhatsApp={() => ask(s('askMsg'))} bottomInset={insets.bottom} onHeight={setBarH}
         notify={notifyProduct ? <NotifyButton handle={p.handle} product={notifyProduct} /> : null} onAlternative={() => ask(s('askAltMsg'))}
         label={stickyLabel} top={<GapLine />} />
 
-      {isFrame && <ReserveSheet visible={reserve} onClose={() => setReserve(false)} item={{ title: p.title, variant: variant?.title, url: productUrl, handle: p.handle }} />}
+      {UPSELL && <PostAddSheet visible={postAdd} product={p} kind={isFrame ? 'frame' : isContact ? 'contact' : 'other'} onClose={() => setPostAdd(false)}
+        onAdd={(x) => addLines([{ variantId: x.variantId, quantity: 1, attributes: [upsellTag('post-add', x.source)] }])}
+        onCart={() => { setPostAdd(false); nav.navigate('Cart'); }} />}
       {powerOpt && <PowerPicker visible={clOpen} onClose={() => setClOpen(false)} product={p} option={powerOpt} sel={sel} initial={clCfg} busy={adding} onSubmit={(c) => { addContact(c); }} />}
 
       <Animated.View pointerEvents="none" style={[st.fly, shadow, { elevation: 14 }, flyStyle]}>

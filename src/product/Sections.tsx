@@ -14,7 +14,6 @@ import { Fit, fitClass } from './fit';
 import { SKey, useS } from './strings';
 import { tint } from './tint';
 import { branchLabel } from '../branches';
-import { activeCountry, storeTimeZone } from '../config';
 
 /** Front view of a frame with the three printed measurements marked A / B / C. */
 export function FrameDiagram({ width = 280 }: { width?: number }) {
@@ -209,14 +208,10 @@ const reviewDir = (text: string, appRtl: boolean) => {
   return { textAlign: r ? 'right' : 'left', writingDirection: r ? 'rtl' : 'ltr' } as const;
 };
 
-const etaDate = (lang: string) => {
-  try {
-    const d = new Date(Date.now() + 48 * 3600 * 1000);
-    return new Intl.DateTimeFormat(lang === 'ar' ? `ar-${activeCountry()}-u-ca-gregory-nu-latn` : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: storeTimeZone() }).format(d);
-  } catch { return null; }
-};
+// No dated delivery promise (2.5.0): the promise is «من 2 إلى 4 أيام عمل», shown by t('deliveryEta').
+const etaDate = (_lang: string): string | null => null;
 
-/** Delivery promise (48 hours, as on the website) with the date it works out to. */
+/** Delivery promise: 2–4 working days (as on the website since 23 Dec 2026), no date. */
 function DeliveryCardImpl() {
   const { t, row, lang } = useI18n();
   const s = useS();

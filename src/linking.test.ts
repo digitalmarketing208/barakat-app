@@ -42,6 +42,10 @@ const push: [string, string, Record<string, unknown>?][] = [
   ['barakat://account/orders/123', 'OrderTrack', { order: '123' }],
   ['barakat://legal/privacy', 'Legal', { doc: 'privacy' }],
   ['barakat://book/B101', 'Booking', { branch: 'B101' }],
+  ['barakat://lens-try-on/colored-contact-lenses-lensme-honey', 'LensTryOn', { handle: 'colored-contact-lenses-lensme-honey' }],
+  ['barakat://try-in-branch', 'TryInBranch'],
+  ['barakat://assistant', 'Assistant'],
+  ['barakat://photo-search', 'PhotoSearch'],
 ];
 for (const [url, name, params] of push) {
   test('push ' + url, () => {

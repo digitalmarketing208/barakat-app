@@ -13,8 +13,11 @@ import { useS } from './strings';
  * Sticky add-to-cart bar. The total is live (frame + chosen lens) and counts to its new value; after a
  * successful add the button turns green and becomes a shortcut to the cart for a moment.
  */
-export function StickyBar({ framePrice, lensPrice, canBuy, busy, added, error, onAdd, onViewCart, onWhatsApp, onAlternative, notify, label, top, bottomInset, onHeight }: {
-  framePrice: number; lensPrice: number; canBuy: boolean; busy: boolean; added: boolean; error: boolean;
+export function StickyBar({ framePrice, lensPrice, extraPrice = 0, extraLabel, canBuy, busy, added, error, onAdd, onViewCart, onWhatsApp, onAlternative, notify, label, top, bottomInset, onHeight }: {
+  framePrice: number; lensPrice: number;
+  /** Ticked add-ons ("complete your order"), added together with the product. */
+  extraPrice?: number; extraLabel?: string;
+  canBuy: boolean; busy: boolean; added: boolean; error: boolean;
   onAdd: () => void; onViewCart: () => void; onWhatsApp: () => void; bottomInset: number; onHeight?: (h: number) => void;
   /** Sold out: the notify button (WP-C) takes the place of the add button, with WhatsApp "ask for an alternative" beside it. */
   notify?: React.ReactNode; onAlternative?: () => void;
@@ -28,8 +31,9 @@ export function StickyBar({ framePrice, lensPrice, canBuy, busy, added, error, o
   const ok = useSharedValue(0);
   useEffect(() => { ok.value = withTiming(added ? 1 : 0, { duration: 220 }); }, [added, ok]);
   const btn = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(ok.value, [0, 1], [colors.red, colors.success]) }));
-  const total = framePrice + lensPrice;
+  const total = framePrice + lensPrice + extraPrice;
   const withLens = lensPrice > 0;
+  const withExtra = extraPrice > 0;
   const fmt = (n: number) => money({ amount: String(n) });
   return (
     <Animated.View entering={SlideInDown.duration(320)} onLayout={(e) => onHeight?.(e.nativeEvent.layout.height)}
@@ -39,14 +43,14 @@ export function StickyBar({ framePrice, lensPrice, canBuy, busy, added, error, o
       <View style={{ flexDirection: row, alignItems: 'center', gap: 10 }}>
         {/* Sold out: no total to pay, so the notify button gets the full width. */}
         {(canBuy || !notify) && <View style={{ minWidth: 86 }}>
-          <T numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: colors.muted, fontSize: 12 }}>{withLens ? `${s('frame')} + ${s('lens')}` : s('total')}</T>
+          <T numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: colors.muted, fontSize: 12 }}>{withExtra && extraLabel ? extraLabel : withLens ? `${s('frame')} + ${s('lens')}` : s('total')}</T>
           <View style={{ flexDirection: row, alignItems: 'baseline', gap: 4 }}>
             <View testID="pdp-total"><AnimatedNumber value={total} style={b.total} /></View>
             <Text style={{ fontFamily: font.bold, fontSize: 12, color: colors.text }}>{t('sar')}</Text>
           </View>
           {withLens && (
             <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(120)}>
-              <T numberOfLines={1} style={{ color: colors.muted, fontSize: 12 }}>{fmt(framePrice)} + {fmt(lensPrice)}</T>
+              <T numberOfLines={1} style={{ color: colors.muted, fontSize: 12 }}>{fmt(framePrice)} + {fmt(lensPrice)}{withExtra ? ` + ${fmt(extraPrice)}` : ''}</T>
             </Animated.View>
           )}
         </View>}

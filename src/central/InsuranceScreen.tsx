@@ -53,15 +53,18 @@ export default function InsuranceScreen() {
     return origin ? [...list].sort((a, b) => distanceKm(origin.lat, origin.lng, a.lat, a.lng) - distanceKm(origin.lat, origin.lng, b.lat, b.lng)) : list;
   }, [branches, origin]);
 
+  // Re-polls itself through a ref (a useCallback cannot reference itself before it is declared).
+  const pollRef = useRef<(r: { ref: string; id: string }) => Promise<void>>(async () => {});
   const poll = useCallback(async (r: { ref: string; id: string }) => {
     if (timer.current) clearTimeout(timer.current);
     try {
       const o = await statusIns(EP, r.ref, r.id);
-      if (o.ok) { setRes(o); if (insView(o) === 'pending') timer.current = setTimeout(() => { void poll(r); }, 20000); }
+      if (o.ok) { setRes(o); if (insView(o) === 'pending') timer.current = setTimeout(() => { void pollRef.current(r); }, 20000); }
       else if (o.error === 'notfound') { setReq(null); setRes(null); AsyncStorage.removeItem(KEY).catch(() => {}); }
-      else timer.current = setTimeout(() => { void poll(r); }, 30000);
-    } catch { timer.current = setTimeout(() => { void poll(r); }, 30000); }
+      else timer.current = setTimeout(() => { void pollRef.current(r); }, 30000);
+    } catch { timer.current = setTimeout(() => { void pollRef.current(r); }, 30000); }
   }, []);
+  useEffect(() => { pollRef.current = poll; }, [poll]);
   useEffect(() => {
     AsyncStorage.getItem(KEY).then((v) => { const r = v ? JSON.parse(v) : null; if (r?.ref) { setReq(r); void poll(r); } }).catch(() => {});
     return () => { if (timer.current) clearTimeout(timer.current); };

@@ -14,7 +14,7 @@ import { useI18n } from '../i18n';
 import { TopBar } from '../TopBar';
 import { T } from '../ui';
 import { whatsapp } from '../links';
-import { CONTACT, SITE, TRYON_TEST, feature, multiCountry, showAdman, showInsuranceCheck, showInsuranceGuide, showPaidPlans } from '../config';
+import { ASSISTANT, PHOTO_SEARCH, CONTACT, SITE, TRYON_TEST, feature, multiCountry, showAdman, showInsuranceCheck, showInsuranceGuide, showPaidPlans } from '../config';
 import { hasBranches } from '../branches';
 import { activeCountry, countryFlag, countryName } from '../country';
 import { askCountry } from '../country/CountryPicker';
@@ -102,6 +102,9 @@ export default function MoreScreen() {
           {feature('offlineCatalog') ? <OfflineCatalogCard /> : null}
           <LatestOrder onOpen={(order) => nav.navigate('OrderTrack', { order })} />
 
+          {ASSISTANT ? <Row testID="more-assistant" icon="chatbubble-ellipses-outline" title={L('مساعد البركات', 'Barakat assistant')} sub={L('مساعد آلي يجيبك في أي وقت، ويحوّلك لموظف عند الحاجة', 'Automated help any time, a person when you need one')} onPress={() => nav.navigate('Assistant')} alone /> : null}
+          {PHOTO_SEARCH ? <Row icon="camera-outline" title={L('ابحث بالصورة', 'Search by photo')} sub={L('صوّر نظارة أعجبتك ونعرض الأقرب لها', 'Photograph a frame you like, we show the closest')} onPress={() => nav.navigate('PhotoSearch')} alone /> : null}
+
           <Section title={L('طلباتي', 'My orders')}>
           <Row testID="more-orders" icon="cube-outline" title={t('orderTrack')} sub={t('orderTrackSub')} onPress={() => nav.navigate('OrderTrack')} />
           <Row icon="heart-outline" title={t('wishlist')} onPress={() => nav.navigate('Wishlist')} />
@@ -133,6 +136,7 @@ export default function MoreScreen() {
           <Section title={L('الفروع والحجز', 'Branches and booking')}>
           {hasBranches() ? <Row icon="calendar-outline" title={t('bookExam')} sub={t('bookExamSub')} onPress={() => nav.navigate('Booking')} /> : null}
           {hasBranches() ? <Row icon="location-outline" title={L('فروعنا', 'Our branches')} onPress={() => nav.navigate('Tabs', { screen: 'Branches' })} /> : null}
+          {hasBranches() ? <Row testID="more-try-in-branch" icon="storefront-outline" title={L('جرّبها في الفرع', 'Try it in branch')} sub={L('موديلات الفروع الأكثر مبيعاً، احجزها وجرّبها', 'Branch best sellers: reserve and try')} onPress={() => nav.navigate('TryInBranch')} /> : null}
           {feature('insurance') && showInsuranceCheck ? <Row icon="shield-checkmark-outline" title={L('التحقق من التأمين', 'Insurance check')} sub={L('اعرف تغطية تأمينك للنظارات', 'Check your eyewear insurance cover')} onPress={() => nav.navigate('Insurance')} /> : null}
           {showInsuranceGuide && feature('insurance') ? <Row icon="book-outline" title={L('دليل استخدام التأمين', 'Using your insurance')} sub={L('خطوات الاستفادة من تأمينك', 'Steps to use your insurance')} onPress={() => nav.navigate('InsuranceGuide')} /> : null}
           <Row icon="resize-outline" title={L('مقاس الإطار', 'Frame size finder')} sub={L('ابحث بأرقام نظارتك الحالية', 'Search by your current frame numbers')} onPress={() => nav.navigate('SizeFinder')} />

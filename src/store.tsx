@@ -6,7 +6,7 @@ import { activeStore, storeKey } from './config';
 import { zero } from './country/money';
 import { applyToggles, mergeRecent } from './listMerge';
 import * as Haptics from 'expo-haptics';
-import { Cart, NetworkError, NewLine, cartAddLines, cartCodesUpdate, cartCreateLines, cartGet, cartRemove, cartUpdate } from './shopify';
+import { Cart, NetworkError, NewLine, cartAddLines, cartAttributesUpdate, cartCodesUpdate, cartCreateLines, cartGet, cartLineAttrs, cartRemove, cartUpdate } from './shopify';
 import { CartCode, CodeResult, codesWith, codesWithout, explainCode, normalizeCode, pendingNotOnCart } from './product/discount';
 import { CartApi, CartOp, applyRemote, isLens, matchQty, refOf, replay, withPending } from './net/cartOps';
 import { isOffline, onReconnect } from './net/status';
@@ -32,6 +32,16 @@ type Store = {
   applyDiscountCode: (code: string, opts?: { minOrderSar?: number }) => Promise<CodeResult>;
   /** Takes a code off the cart (and off the phone). Resolves false when it could not reach Shopify. */
   removeDiscountCode: (code: string) => Promise<boolean>;
+  /**
+   * Merges attributes into the Shopify cart attributes (online only; the pickup choice). Keys given replace the same keys,
+   * other attributes are kept. Throws when offline or Shopify refuses.
+   */
+  setCartAttributes: (attrs: { key: string; value: string }[]) => Promise<void>;
+  /**
+   * Lens upgrade in the cart (online only): adds the new lens add-on line paired with the frame, removes the old lens line,
+   * and rewrites the frame's "Lens" attribute. Prescription and other attributes on the frame are kept.
+   */
+  swapLens: (frameLineId: string, oldLensLineId: string, newVariantId: string, lensLabel: string, tag?: string) => Promise<void>;
   wishlist: string[]; toggleWish: (handle: string) => void; isWished: (handle: string) => boolean;
   recent: string[]; pushRecent: (handle: string) => void;
 };
@@ -300,6 +310,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [sendCode, dropPending]);
 
+  const setCartAttributes = useCallback(async (attrs: { key: string; value: string }[]) => {
+    if (isOffline()) throw new NetworkError('offline');
+    await run(async () => {
+      const base = server.current;
+      if (!base) return null;
+      const keep = (base.attributes ?? []).filter((a) => !attrs.some((x) => x.key === a.key));
+      return cartAttributesUpdate(base.id, [...keep, ...attrs].filter((a) => a.value !== '' || attrs.some((x) => x.key === a.key)));
+    });
+  }, [run]);
+  const swapLens = useCallback(async (frameLineId: string, oldLensLineId: string, newVariantId: string, lensLabel: string, tag?: string) => {
+    if (isOffline() || ops.current.length) throw new NetworkError('offline');
+    await run(async () => {
+      const base = server.current;
+      if (!base) return null;
+      const frame = base.lines.find((l) => l.id === frameLineId);
+      const old = base.lines.find((l) => l.id === oldLensLineId);
+      if (!frame || !old) return base;
+      const lensAttrs = (old.attributes ?? []).map((a) => ({ key: a.key, value: a.value }));
+      if (tag) lensAttrs.push({ key: '_bo_upsell', value: tag });
+      let c = await cartAddLines(base.id, [{ variantId: newVariantId, quantity: old.quantity, attributes: lensAttrs }]);
+      c = await cartRemove(c.id, oldLensLineId);
+      const fa = (frame.attributes ?? []).map((a) => (a.key === 'Lens' ? { key: 'Lens', value: lensLabel } : { key: a.key, value: a.value }));
+      if (!fa.some((a) => a.key === 'Lens')) fa.push({ key: 'Lens', value: lensLabel });
+      return cartLineAttrs(c.id, frameLineId, frame.quantity, fa);
+    });
+  }, [run]);
+
   const toggleWish = useCallback((h: string) => {
     Haptics.selectionAsync().catch(() => {});
     // Before the saved list is read: remember the tap (merged on load) instead of overwriting storage.
@@ -316,9 +353,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const discountCodes = useMemo(() => cart?.discountCodes ?? [], [cart]);
   const value = useMemo<CartStore>(() => ({
     cart, cartBusy, cartPending, addToCart, addLines, setQty, removeLine, discountCodes, pendingCodes, applyDiscountCode, removeDiscountCode,
-    recent, pushRecent,
+    setCartAttributes, swapLens, recent, pushRecent,
   }), [cart, cartBusy, cartPending, addToCart, addLines, setQty, removeLine, discountCodes, pendingCodes, applyDiscountCode, removeDiscountCode,
-    recent, pushRecent]);
+    setCartAttributes, swapLens, recent, pushRecent]);
   const wish = useMemo<Wish>(() => {
     const set = new Set(wishlist);
     return { wishlist, toggleWish, isWished: (h) => set.has(h) };

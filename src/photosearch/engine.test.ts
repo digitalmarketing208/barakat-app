@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { cosine, matchPhoto, rank } from './engine';
+assert.equal(Math.round(cosine([1, 0], [1, 0]) * 100), 100);
+assert.equal(cosine([1, 0], [0, 1]), 0);
+assert.equal(cosine([], [1]), 0);
+const idx = [{ handle: 'a', v: [1, 0, 0] }, { handle: 'b', v: [0.9, 0.1, 0] }, { handle: 'c', v: [0, 0, 1] }];
+const r = rank([1, 0, 0], idx, 2);
+assert.equal(r.status, 'ok'); if (r.status === 'ok') assert.deepEqual(r.matches.map((m) => m.handle), ['a', 'b']);
+assert.equal(rank([0, 1, 0], [{ handle: 'c', v: [0, 0, 1] }]).status, 'low', 'weak match -> no results screen');
+matchPhoto('file://x').then((x) => { assert.equal(x.status, 'unavailable', 'flag off: never invents results'); console.log('photosearch ok'); });

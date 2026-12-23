@@ -34,4 +34,11 @@ export type RootParams = {
   Qitaf: undefined;
   Legal: { doc: 'privacy' | 'terms' | 'spin-terms' | 'rewards-terms' } | undefined;
   TryOnTest: undefined;
+  LensTryOn: { handle: string };
+  /** Try it in branch (2.5.0): optional product from the product page. */
+  TryInBranch: { handle?: string } | undefined;
+  /** In-app Barakat assistant (2.5.0). */
+  Assistant: { topic?: 'stock' | 'handover'; handle?: string } | undefined;
+  /** Search by photo (2.5.0, flag photoSearch). */
+  PhotoSearch: undefined;
 };

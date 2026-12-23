@@ -8,7 +8,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
 import { T } from '../ui';
-import { CONTACT, feature } from '../config';
+import { ASSISTANT, CONTACT, feature } from '../config';
 import { hasBranches } from '../branches';
 import { callHotline, emailUs } from '../links';
 import type { RootParams } from '../types';
@@ -57,6 +57,15 @@ export default function SupportScreen() {
           </View>
         </View>
 
+        {ASSISTANT ? (
+          <Pressable testID="support-assistant" onPress={() => nav.navigate('Assistant')} accessibilityRole="button" style={[sx.bot, { flexDirection: row }]}>
+            <Ionicons name="chatbubble-ellipses-outline" size={26} color={colors.onBrand} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: font.black, fontSize: 16, color: colors.onBrand }}>{lang === 'ar' ? 'مساعد البركات' : 'Barakat assistant'}</Text>
+              <Text style={{ fontFamily: font.regular, fontSize: 13, color: 'rgba(255,255,255,0.86)' }}>{lang === 'ar' ? 'مساعد آلي في التطبيق، ويحوّلك لموظف على واتساب' : 'Automated help in the app, a person on WhatsApp when needed'}</Text>
+            </View>
+          </Pressable>
+        ) : null}
         <ListRow icon="logo-whatsapp" tone={colors.success} title={c('aiTitle')} sub={c('aiSub')} onPress={() => openAssistant(lang, ctx)} />
         <ListRow icon="cube-outline" title={c('trackTitle')} sub={c('trackSub')} onPress={() => nav.navigate('OrderTrack', params.order ? { order: params.order } : undefined)} />
         {hasBranches() ? <ListRow icon="calendar-outline" title={c('bookTitle')} sub={c('bookSub')} onPress={() => nav.navigate('Booking')} /> : null}
@@ -79,3 +88,5 @@ const s = StyleSheet.create({
   heroBtn: { flex: 1, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', gap: 8 },
   heroBtnText: { fontFamily: font.bold, fontSize: 15 },
 });
+
+const sx = StyleSheet.create({ bot: { backgroundColor: '#3B0204', borderRadius: radius.md, padding: 16, gap: 12, alignItems: 'center', minHeight: 64 } });

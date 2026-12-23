@@ -204,7 +204,7 @@ export default function HomeScreen() {
       {focused && <StatusBar style="dark" />}
       {/* Pinned header: logo, wishlist, cart and search stay on screen (white header, dark status-bar icons). */}
       <View onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)}>
-        <TopBar compact>
+        <TopBar compact assistant>
           <SearchField onPress={() => setSearching(true)} />
         </TopBar>
       </View>

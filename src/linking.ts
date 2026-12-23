@@ -55,6 +55,10 @@ export const linking: LinkingOptions<RootParams> = {
       RateUs: 'pages/rate-us',
       Qitaf: 'qitaf',
       Legal: 'legal/:doc',
+      LensTryOn: 'lens-try-on/:handle',
+      TryInBranch: 'try-in-branch',
+      Assistant: 'assistant',
+      PhotoSearch: 'photo-search',
     },
   },
 };

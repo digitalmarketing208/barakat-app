@@ -14,7 +14,13 @@ import { useStore } from '../store';
 import { useAuth } from '../auth';
 import { Button, Empty, FocusedStatusBar, T } from '../ui';
 import { CART_GONE, NetworkError, Product, cartGet, fetchProducts, money, sized } from '../shopify';
-import { CONTACT, feature, storeKey } from '../config';
+import { CONTACT, PICKUP, UPSELL, feature, storeKey } from '../config';
+import { PickupChoice } from '../cart/PickupChoice';
+import { Fulfilment, StockMap, fulfilmentOf, pickupAttributes } from '../branchStock/data';
+import { fetchCartStock } from '../branchStock/api';
+import { CartLensUpgrade, lensByHandle } from '../upsell/Slots';
+import { upsellTag } from '../upsell/logic';
+import { lensName, useLensAddons } from '../LensPicker';
 import { visible } from '../catalog/visibility';
 import { cartTotals, checkoutUrlLang, isYes } from '../cart/logic';
 import { earnFor, useEarnRate } from '../rewards/earn';
@@ -61,7 +67,7 @@ export default function CartScreen() {
   const [promoOpen, setPromoOpen] = useState(false);
   const launched = useRef(false);
   useOfferNow(); // re-render so the as-of note stays current
-  const { cart, cartBusy, cartPending, setQty, removeLine, addLines, addToCart, wishlist, isWished, toggleWish, discountCodes, pendingCodes, applyDiscountCode, removeDiscountCode } = useStore();
+  const { cart, cartBusy, cartPending, setQty, removeLine, addLines, addToCart, wishlist, isWished, toggleWish, discountCodes, pendingCodes, applyDiscountCode, removeDiscountCode, setCartAttributes, swapLens } = useStore();
   const L = lang === 'ar' ? 'AR' : 'EN';
   const [err, setErr] = useState<boolean | string>(false); // true = generic error, string = Shopify's own reason
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -81,6 +87,28 @@ export default function CartScreen() {
   const snackId = useRef(0);
 
   const lines = useMemo(() => cart?.lines ?? [], [cart]);
+  // ---- pickup from branch (2.5.0) ----
+  // The shopper's choice for this cart; until they choose, it is read back from the cart attributes (website or app).
+  const [chosen, setFul0] = useState<{ id?: string; f: Fulfilment } | null>(null);
+  const ful: Fulfilment = chosen && chosen.id === cart?.id ? chosen.f : fulfilmentOf(cart?.attributes);
+  const setFul = (f: Fulfilment) => setFul0({ id: cart?.id, f });
+  const [pickErr, setPickErr] = useState<string | null>(null);
+  const [cartStock, setCartStock] = useState<(StockMap | null)[]>([]);
+  const stockKey = lines.map((l) => l.merchandise.id).join(',');
+  useEffect(() => {
+    if (!PICKUP || ful.method !== 'pickup' || !lines.length) return;
+    let alive = true;
+    fetchCartStock(lines.filter((l) => !l.attributes?.some((a) => a.key === 'For frame')).map((l) => ({ handle: l.merchandise.product.handle, variantId: l.merchandise.id })))
+      .then((r) => { if (alive) setCartStock(r); }).catch(() => {});
+    return () => { alive = false; };
+  }, [ful.method, stockKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const changeFul = (f: Fulfilment) => {
+    setFul(f); setPickErr(null);
+    setCartAttributes(pickupAttributes(f)).catch(() => setPickErr(lang === 'ar' ? 'تعذّر حفظ طريقة الاستلام، نحاول مرة أخرى عند إتمام الطلب' : 'Could not save the pickup choice; we try again at checkout'));
+  };
+  // ---- cart lens upgrade (2.5.0) ----
+  const lensAddons = useLensAddons(UPSELL);
+  const [upgrading, setUpgrading] = useState<string | null>(null);
   const groups = useMemo(() => groupLines(lines).filter((g) => !hidden.has(g.key)), [lines, hidden]);
   const subtotal = cart ? Number(cart.cost.subtotalAmount.amount) : 0;
   const cartId = cart?.id;
@@ -217,6 +245,15 @@ export default function CartScreen() {
     setErr(false); Keyboard.dismiss();
     // Unsynced changes (or a cart Shopify has not confirmed yet) have no checkout link: never open a stale or empty one.
     if (!cart.checkoutUrl || cartPending > 0) { setErr(true); return; }
+    if (PICKUP && ful.method === 'pickup' && !ful.branch) {
+      setPickErr(lang === 'ar' ? 'اختر فرع الاستلام أولاً' : 'Choose the pickup branch first');
+      return;
+    }
+    if (PICKUP && JSON.stringify(pickupAttributes(ful)) !== JSON.stringify(pickupAttributes(fulfilmentOf(cart.attributes)))) {
+      setGoing(true);
+      try { await setCartAttributes(pickupAttributes(ful)); } catch { setGoing(false); setPickErr(lang === 'ar' ? 'تعذّر حفظ طريقة الاستلام، حاول مرة أخرى' : 'Could not save the pickup choice, please try again'); return; }
+      setGoing(false);
+    }
     const text = note.trim();
     if (text !== syncedNote.current) {
       setGoing(true);
@@ -325,6 +362,21 @@ export default function CartScreen() {
                     onOpen={() => nav.navigate('Product', { handle: g.main.merchandise.product.handle })}
                     rxPending={!!g.lens && isYes(attr(g.main, 'Prescription')) && !rxSent.has(g.key)} onRxDone={() => markRxSent(g.key)} />
                 </SwipeRow>
+                {UPSELL && g.lens && (() => {
+                  const lh = g.lens.merchandise.product.handle;
+                  const to = lensByHandle(lh) ? lensAddons?.[({ 'lens-addon-uv': 'lens-addon-blue-cut', 'lens-addon-blue-cut': 'lens-addon-night-driving' } as Record<string, string>)[lh] ?? ''] : null;
+                  const toLens = to ? lensByHandle(to.product.handle) : undefined;
+                  if (!to || !toLens) return null;
+                  return (
+                    <CartLensUpgrade lensHandle={lh} fromPrice={Number(g.lens.merchandise.price.amount)} toPrice={to.price} busy={cartBusy || upgrading === g.key}
+                      onUpgrade={async () => {
+                        if (!g.lens) return;
+                        setUpgrading(g.key);
+                        await act(() => swapLens(g.main.id, g.lens!.id, to.variantId, lensName(toLens, lang), upsellTag('cart-lens', 'ladder').value));
+                        setUpgrading(null);
+                      }} />
+                  );
+                })()}
               </Animated.View>
             ))}
             <Animated.View layout={LinearTransition} style={{ flexDirection: row, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
@@ -337,6 +389,7 @@ export default function CartScreen() {
           {savedShown.length > 0 && rail(s('savedTitle'), savedShown, s('moveToCart'), 'bag-add-outline', true)}
 
           <Animated.View layout={LinearTransition} style={{ paddingHorizontal: 16, gap: 12, marginTop: 14 }}>
+            {PICKUP && <PickupChoice value={ful} onChange={changeFul} stock={cartStock} freeOver={CONTACT.freeDeliveryOver} error={pickErr} />}
             <View style={c.box}>
               <Pressable testID="cart-promo-toggle" onPress={() => setPromoOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: promoShown }} accessibilityLabel={cs('promoToggle')}
                 style={{ flexDirection: row, alignItems: 'center', gap: 8, minHeight: hit.min }}>
@@ -410,10 +463,10 @@ export default function CartScreen() {
                   </View>
                 ))}
               </View>
-              {!!eta && (
+              {eta === null && ful.method !== 'pickup' && (
                 <View testID="cart-eta" style={{ flexDirection: row, alignItems: 'center', gap: 6 }}>
                   <Ionicons name="rocket-outline" size={16} color={colors.text} />
-                  <T style={{ flex: 1, fontSize: 13, fontFamily: font.medium }}>{cs('eta', { d: eta })}</T>
+                  <T style={{ flex: 1, fontSize: 13, fontFamily: font.medium }}>{cs('eta')}</T>
                 </View>
               )}
               {earnPts > 0 && (

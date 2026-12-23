@@ -39,12 +39,16 @@ import type { CodeResult } from './product/discount';
 import { SupportScreen, OrderTrackScreen, InsuranceScreen, RateUsScreen, QitafScreen } from './central';
 import { LegalScreen } from './legal';
 import TryOnTestScreen from './screens/TryOnTestScreen';
+import LensTryOnScreen from './screens/LensTryOnScreen';
 import DeleteAccountScreen from './account/DeleteAccountScreen';
 import { linking } from './linking';
 import { useStore } from './store';
 import { registerPush, retryPendingUnregister, useNotificationTaps } from './push';
 import { readToken } from './rewards/session';
-import { TRYON_TEST, feature, showInsuranceCheck, showSpin } from './config';
+import { ASSISTANT, LENS_TRYON, PHOTO_SEARCH, TRYON_TEST, feature, showInsuranceCheck, showSpin } from './config';
+import TryInBranchScreen from './screens/TryInBranchScreen';
+import AssistantScreen from './screens/AssistantScreen';
+import PhotoSearchScreen from './screens/PhotoSearchScreen';
 import { hasBranches } from './branches';
 import { UnavailableScreen } from './country/Unavailable';
 
@@ -190,7 +194,11 @@ export default function Navigation() {
         <Stack.Screen name="RateUs" component={RateUsScreen} />
         <Stack.Screen name="Qitaf" component={feature('qitaf') ? QitafScreen : UnavailableScreen} />
         <Stack.Screen name="Legal" component={LegalScreen} />
+        <Stack.Screen name="TryInBranch" component={hasBranches() ? TryInBranchScreen : UnavailableScreen} />
+        <Stack.Screen name="Assistant" component={ASSISTANT ? AssistantScreen : UnavailableScreen} />
+        <Stack.Screen name="PhotoSearch" component={PHOTO_SEARCH ? PhotoSearchScreen : UnavailableScreen} />
         {TRYON_TEST ? <Stack.Screen name="TryOnTest" component={TryOnTestScreen} /> : null}
+        <Stack.Screen name="LensTryOn" component={LENS_TRYON ? LensTryOnScreen : UnavailableScreen} options={{ animation: 'slide_from_bottom' }} />
       </Stack.Navigator>
     </NavigationContainer>
   );
