@@ -6,7 +6,6 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
-import { TopBar } from '../TopBar';
 import { Button, Chip, Empty, ErrorState, ProductCard, ProductCardSkeleton, ProductRow, ProductRowSkeleton, T } from '../ui';
 import { CATEGORIES, GENDERS, SHAPES, SORTS } from '../catalog';
 import { BRANDS } from '../siteData';
@@ -42,9 +41,7 @@ export default function ShopScreen() {
   const insets = useSafeAreaInsets();
   const { row, flip } = useDir();
   const cs = useCS();
-  // 320pt phones: the Filters button shows its icon only (label stays in accessibilityLabel) so the sort label fits.
   const { width: winW } = useWindowDimensions();
-  const narrow = winW < 420;
   // Follows rotation, fold / unfold and split screen (a module-level Dimensions read did not).
   const COL_W = (winW - 16 * 2 - 12) / 2;
   const d = useD();
@@ -69,7 +66,7 @@ export default function ShopScreen() {
     if (!col) return;
     let alive = true;
     fetchCollectionPage(col, { first: 1, after: null, sort: 'COLLECTION_DEFAULT', reverse: false, filters: [], lang: lang === 'ar' ? 'AR' : 'EN' })
-      .then((r) => { if (alive) setGone(r.missing || !r.products.length ? col : null); })
+      .then((r) => { if (alive) { setGone(r.missing || !r.products.length ? col : null); if (r.title) setColTitle((v) => v || r.title!); } })
       .catch(() => { if (alive) setGone(null); });
     return () => { alive = false; };
   }, [col, lang]);
@@ -139,7 +136,6 @@ export default function ShopScreen() {
   }, [text, filters, t, d, priceLabel, lang]);
   const clearAll = () => { haptic.light(); setCol(null); setColTitle(''); setText(''); setCat(null); setFilters(NO_FILTERS); };
 
-  const cats = useMemo<CatItem[]>(() => [{ id: null, label: t('all') }, ...CATEGORIES.map((c) => ({ id: c.id as string | null, label: t(c.label), icon: c.icon }))], [t]);
 
   // The toolbar gains a shadow once the list scrolls under it.
   const y = useSharedValue(0);

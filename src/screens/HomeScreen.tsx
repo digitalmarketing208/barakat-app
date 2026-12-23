@@ -136,12 +136,6 @@ export default function HomeScreen() {
   const resume = useCallback((b: LastBrowse) => {
     nav.navigate('Tabs', { screen: 'Shop', params: b.collection ? { collection: b.collection, title: b.title } : { query: b.query ?? '', categoryId: b.categoryId } });
   }, [nav]);
-  const quick = useCallback((to: 'Booking' | 'Support' | 'Rewards' | 'OrderTrack') => {
-    if (to === 'Booking') nav.navigate('Booking');
-    else if (to === 'Support') nav.navigate('Support');
-    else if (to === 'Rewards') nav.navigate('Rewards');
-    else nav.navigate('OrderTrack');
-  }, [nav]);
   const legal = useCallback((doc: 'privacy' | 'terms') => nav.navigate('Legal', { doc }), [nav]);
   const closeSearch = useCallback(() => setSearching(false), []);
   const nearest = list[0]?.km != null ? list[0].name : undefined;

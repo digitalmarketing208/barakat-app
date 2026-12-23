@@ -1,7 +1,7 @@
 import { CONTACT } from '../config';
 // Storefront calls used only by the product / cart / wishlist experience.
 // NOTE: gql() disk-caches any query whose text does not contain the word "cart"; keep read queries free of it.
-import { FULL_PRODUCT_FIELDS, Product, RawFullProduct, Variant, adoptProduct, fetchProducts, gql, seedProduct } from '../shopify';
+import { FULL_PRODUCT_FIELDS, Product, RawFullProduct, Variant, adoptProduct, fetchProducts, gql, mmOf, seedProduct } from '../shopify';
 import { isOffline } from '../net/status';
 import type { RawMeta } from './fit';
 import { visible } from '../catalog/visibility';
@@ -19,9 +19,11 @@ const CARD = `
   priceRange { minVariantPrice { amount currencyCode } maxVariantPrice { amount currencyCode } }
   compareAtPriceRange { minVariantPrice { amount currencyCode } }
   options { name values }
+  mmL: metafield(namespace: "custom", key: "lens_width") { value } mmB: metafield(namespace: "custom", key: "bridge_width") { value } mmT: metafield(namespace: "custom", key: "temple_width") { value }
   variants(first: 6) { nodes { id title availableForSale price { amount currencyCode } compareAtPrice { amount currencyCode } selectedOptions { name value } } }`;
-type RawCard = Omit<Product, 'images' | 'variants' | 'description'> & { variants: { nodes: Variant[] } };
-const shape = (p: RawCard): Product => ({ ...p, description: '', images: p.featuredImage ? [p.featuredImage] : [], variants: p.variants.nodes });
+type Mm = { value: string } | null;
+type RawCard = Omit<Product, 'images' | 'variants' | 'description' | 'mm'> & { variants: { nodes: Variant[] }; mmL?: Mm; mmB?: Mm; mmT?: Mm };
+const shape = ({ mmL, mmB, mmT, ...p }: RawCard): Product => ({ ...p, mm: mmOf(mmL, mmB, mmT), description: '', images: p.featuredImage ? [p.featuredImage] : [], variants: p.variants.nodes });
 
 const META_IDS = [
   ...['lens_width', 'temple_width', 'bridge_width', 'fit', 'promo_message'].map((key) => ({ namespace: 'custom', key })),

@@ -1,6 +1,6 @@
 import { SHOPIFY, activeCountry } from '../config';
 import { visible } from '../catalog/visibility';
-import { Product, Variant, fetchProducts, gql } from '../shopify';
+import { Product, Variant, fetchProducts, gql, mmOf } from '../shopify';
 
 type L = 'AR' | 'EN';
 const CARD = `
@@ -9,9 +9,11 @@ const CARD = `
   priceRange { minVariantPrice { amount currencyCode } maxVariantPrice { amount currencyCode } }
   compareAtPriceRange { minVariantPrice { amount currencyCode } }
   options { name values }
+  mmL: metafield(namespace: "custom", key: "lens_width") { value } mmB: metafield(namespace: "custom", key: "bridge_width") { value } mmT: metafield(namespace: "custom", key: "temple_width") { value }
   variants(first: 6) { nodes { id title availableForSale price { amount currencyCode } compareAtPrice { amount currencyCode } selectedOptions { name value } } }`;
-type RawCard = Omit<Product, 'images' | 'variants' | 'description'> & { variants: { nodes: Variant[] } };
-const shape = (p: RawCard): Product => ({ ...p, description: '', images: p.featuredImage ? [p.featuredImage] : [], variants: p.variants.nodes });
+type Mm = { value: string } | null;
+type RawCard = Omit<Product, 'images' | 'variants' | 'description' | 'mm'> & { variants: { nodes: Variant[] }; mmL?: Mm; mmB?: Mm; mmT?: Mm };
+const shape = ({ mmL, mmB, mmT, ...p }: RawCard): Product => ({ ...p, mm: mmOf(mmL, mmB, mmT), description: '', images: p.featuredImage ? [p.featuredImage] : [], variants: p.variants.nodes });
 
 export type Suggest = { queries: string[]; collections: { handle: string; title: string }[]; products: Product[] };
 /** Internal collections (lens add-ons for eyeglasses / contact lens only) never show up as suggestions. */
@@ -96,20 +98,20 @@ export async function fetchByHandles(handles: string[], lang: L): Promise<Produc
   return list.map((_, i) => data[`p${i}`]).filter((p): p is RawCard => !!p).map(shape).filter((p) => visible([p]).length > 0);
 }
 
-export type Page = { products: Product[]; hasNext: boolean; cursor: string | null; missing?: boolean };
+export type Page = { products: Product[]; hasNext: boolean; cursor: string | null; missing?: boolean; /** Collection title in the request language. */ title?: string };
 export type ColSort = 'COLLECTION_DEFAULT' | 'BEST_SELLING' | 'CREATED' | 'PRICE';
 
 /** One page of a collection with real sorting and filtering (the shared helper only supports the default order). */
 export async function fetchCollectionPage(handle: string, o: {
   first: number; after: string | null; sort: ColSort; reverse: boolean; filters: Record<string, unknown>[]; lang: L;
 }): Promise<Page> {
-  type R = { collection: { products: { nodes: RawCard[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } } | null };
+  type R = { collection: { title?: string; products: { nodes: RawCard[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } } | null };
   const data = await gql<R>(
     `query ColPage($handle: String!, $first: Int!, $after: String, $sk: ProductCollectionSortKeys, $rev: Boolean, $filters: [ProductFilter!]) {
-      collection(handle: $handle) { products(first: $first, after: $after, sortKey: $sk, reverse: $rev, filters: $filters) {
+      collection(handle: $handle) { title products(first: $first, after: $after, sortKey: $sk, reverse: $rev, filters: $filters) {
         nodes { ${CARD} } pageInfo { hasNextPage endCursor } } } }`,
     { handle, first: o.first, after: o.after, sk: o.sort, rev: o.reverse, filters: o.filters }, o.lang);
   if (!data.collection) return { products: [], hasNext: false, cursor: null, missing: true };
   const c = data.collection.products;
-  return { products: visible(c.nodes.map(shape)), hasNext: c.pageInfo.hasNextPage, cursor: c.pageInfo.endCursor };
+  return { products: visible(c.nodes.map(shape)), hasNext: c.pageInfo.hasNextPage, cursor: c.pageInfo.endCursor, title: data.collection.title };
 }

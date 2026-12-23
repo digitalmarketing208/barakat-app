@@ -29,7 +29,7 @@ function CatCard({ id, title, sub, onPress }: { id: string; title: string; sub: 
     <PressableScale testID={`shop-cat-${id}`} to={0.97} haptics onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flexBasis: '47%', flexGrow: 1 }}>
       <View style={st.cat}>
       <View style={{ height: 64, alignItems: rtl ? 'flex-end' : 'flex-start' }}>
-        {url ? <View style={{ width: 110, height: 64, mixBlendMode: 'multiply' }}><Image source={sized(url, 320)} style={{ width: 110, height: 64 }} contentFit="contain" transition={150} /></View> : null}
+        {url ? <View style={{ width: 110, height: 64, backgroundColor: colors.stage }}><View style={st.blend}><Image source={sized(url, 320)} style={{ width: 110, height: 64 }} contentFit="contain" /></View></View> : null}
       </View>
       <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 15, lineHeight: 24, color: colors.ink, textAlign: al }}>{title}</Text>
       <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: colors.muted, textAlign: al }}>{sub}</Text>
@@ -100,6 +100,7 @@ export function ShopLanding({ onCategory, onCollection }: { onCategory: (id: str
 }
 
 const st = StyleSheet.create({
+  blend: { width: 110, height: 64, mixBlendMode: 'multiply' },
   cat: { backgroundColor: colors.stage, borderRadius: radius.md, padding: 14, gap: 2 },
   sale: { marginHorizontal: gutter, marginTop: 12, height: 52, borderRadius: radius.md, backgroundColor: colors.red, alignItems: 'center', gap: 10, paddingHorizontal: 16 },
   card: { marginHorizontal: gutter, marginTop: 12, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line },
