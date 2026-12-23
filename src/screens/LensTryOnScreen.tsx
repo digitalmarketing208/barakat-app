@@ -2,13 +2,12 @@
 // pattern is drawn on the irises by src/lenstryon/engine.ts (the same engine as the website). Nothing is uploaded.
 // Eyes: MediaPipe iris landmarks from the native barakat-face-mesh module when it is in the build; otherwise the
 // shopper taps each eye once and the iris is found in the pixels.
-// Off unless EXPO_PUBLIC_LENS_TRYON=1 (textures on Shopify Files, see config.ts LENS_TRYON_URL).
+// ON from 2.6.0 for Lensme coloured lenses, marked Beta (EXPO_PUBLIC_LENS_TRYON=0 switches it off; textures on Shopify Files).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, GestureResponderEvent, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import Ionicons from '../kit/Ion';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +15,9 @@ import * as jpeg from 'jpeg-js';
 import UPNG from 'upng-js';
 import { FaceMesh } from '../../modules/barakat-face-mesh/src';
 import { lensManifestUrl, lensTextureUrl } from '../config';
-import { colors, font, radius } from '../theme';
+import { colors, e1, font, radius } from '../theme';
+import { Icon } from '../kit/Icon';
+import { BetaTag } from '../ui';
 import { useI18n } from '../i18n';
 import { toBase64 } from '../tryon/cutout';
 import type { Eye, Frame, Look, Pt, Texture } from '../lenstryon/engine';
@@ -127,9 +128,14 @@ export default function LensTryOnScreen() {
   return (
     <View style={[st.root, { paddingTop: insets.top }]}>
       <View style={[st.top, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-        <Text style={st.title}>{L.title}</Text>
-        <Pressable onPress={() => nav.goBack()} accessibilityRole="button" accessibilityLabel="close" hitSlop={10} testID="lens-tryon-close"><Ionicons name="close" size={26} color="#fff" /></Pressable>
+        <Pressable onPress={() => nav.goBack()} accessibilityRole="button" accessibilityLabel={lang === 'ar' ? 'إغلاق' : 'Close'} style={[st.disc, e1]} testID="lens-tryon-close"><Icon name="x" size={24} color={colors.ink} /></Pressable>
+        <View style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+          <View style={st.status}><Text style={st.statusT}>{lang === 'ar' ? 'معاينة توضيحية' : 'Illustrative preview'}</Text></View>
+          <BetaTag onDark />
+        </View>
+        <View style={{ width: 44 }} />
       </View>
+      <Text style={[st.title, { textAlign: 'center', paddingBottom: 8 }]}>{cur ? `${cur.b} ${lang === 'ar' ? cur.a : cur.n}` : L.title}</Text>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}>
         <View style={st.stage} onLayout={(e: LayoutChangeEvent) => setBoxW(e.nativeEvent.layout.width)}>
           {photo ? (
@@ -142,7 +148,7 @@ export default function LensTryOnScreen() {
             </Pressable>
           ) : (
             <View style={st.empty}>
-              <Ionicons name="eye-outline" size={54} color="#fff" />
+              <View style={st.emptyIc}><Icon name="eye" size={40} color={colors.onBrand} /></View>
               <Text style={st.intro}>{err ?? L.intro}</Text>
             </View>
           )}
@@ -186,7 +192,11 @@ export default function LensTryOnScreen() {
 
 const st = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#111' },
-  top: { alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10 },
+  top: { alignItems: 'flex-start', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 },
+  disc: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  status: { backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: radius.pill, paddingHorizontal: 14, height: 32, justifyContent: 'center' },
+  statusT: { color: '#fff', fontFamily: font.bold, fontSize: 12, lineHeight: 16 },
+  emptyIc: { width: 88, height: 88, borderRadius: 44, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   title: { color: '#fff', fontFamily: font.bold, fontSize: 17 },
   stage: { width: '100%', minHeight: 320, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', padding: 32, gap: 14 },
@@ -195,7 +205,7 @@ const st = StyleSheet.create({
   chipT: { color: '#fff', fontFamily: font.regular, fontSize: 13 },
   busy: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', gap: 8 },
   sw: { width: 64, alignItems: 'center', marginHorizontal: 3 },
-  dot: { width: 46, height: 46, borderRadius: 23, borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' },
+  dot: { width: 52, height: 52, borderRadius: 26, borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' },
   dotOn: { borderColor: colors.red, borderWidth: 3 },
   swT: { color: '#fff', fontFamily: font.regular, fontSize: 11, marginTop: 4, maxWidth: 62 },
   bar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 6 },
@@ -203,6 +213,6 @@ const st = StyleSheet.create({
   pillOn: { backgroundColor: '#fff', borderColor: '#fff' },
   pillT: { color: '#fff', fontFamily: font.bold, fontSize: 13 },
   pillTOn: { color: colors.black },
-  go: { backgroundColor: colors.red, borderColor: colors.red },
+  go: { backgroundColor: colors.red, borderColor: colors.red, borderRadius: radius.md, paddingHorizontal: 22, minHeight: 52 },
   note: { color: 'rgba(255,255,255,0.75)', fontFamily: font.regular, fontSize: 11.5, lineHeight: 19, textAlign: 'center', paddingHorizontal: 18, paddingTop: 8 },
 });

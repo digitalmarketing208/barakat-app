@@ -312,12 +312,12 @@ export default function CartScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <FocusedStatusBar style="dark" />
-      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 12, flexDirection: row, alignItems: 'center', gap: 12, backgroundColor: colors.card, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }}>
+      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 6, paddingBottom: 6, flexDirection: row, alignItems: 'center', gap: 4, backgroundColor: colors.bg, borderBottomWidth: 0, borderBottomColor: colors.line }}>
         <Pressable onPress={() => nav.goBack()} style={c.back} accessibilityRole="button" accessibilityLabel={s('back')}>
-          <Ionicons name={rtl ? 'chevron-forward' : 'chevron-back'} size={22} color={colors.text} />
+          <Ionicons name={rtl ? 'arrow-forward' : 'arrow-back'} size={24} color={colors.ink} />
         </Pressable>
-        <T accessibilityRole="header" style={{ fontFamily: font.black, fontSize: 20, flex: 1 }}>{t('cart')}</T>
-        {!!cart && cart.totalQuantity > 0 && <T style={{ color: colors.muted, fontSize: 13 }}>{s('items', { n: cart.totalQuantity })}</T>}
+        <T accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 26, flex: 1, textAlign: 'center', color: colors.ink }}>{t('cart')}{!!cart && cart.totalQuantity > 0 ? <T style={{ color: colors.muted, fontSize: 13 }}>{`  (${cart.totalQuantity})`}</T> : null}</T>
+        <View style={{ width: 44 }} />
       </View>
 
       {ret === 'thanks' ? (
@@ -613,7 +613,7 @@ const GroupCard = memo(function GroupCard({ g, busy, onQty, onRemove, onSave, on
 });
 
 const c = StyleSheet.create({
-  back: { width: hit.min, height: hit.min, borderRadius: hit.min / 2, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+  back: { width: hit.min, height: hit.min, borderRadius: hit.min / 2, alignItems: 'center', justifyContent: 'center' },
   h: { fontFamily: font.black, fontSize: 18, paddingHorizontal: 16 },
   card: { ...border, backgroundColor: colors.card, borderRadius: radius.md, padding: 12, gap: 10 },
   pairTag: { alignItems: 'center', gap: 5, backgroundColor: colors.surfaceAlt, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },

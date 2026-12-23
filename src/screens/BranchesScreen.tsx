@@ -7,7 +7,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
-import { TopBar } from '../TopBar';
+import { ScreenHeader } from '../account/kit';
 import { Chip, Empty, T } from '../ui';
 import { branchAddr, branchName, cityName } from '../branches';
 import { callBranch, directions, whatsapp } from '../links';
@@ -118,7 +118,8 @@ const BranchCard = React.memo(function BranchCard({ b, nearest, now }: { b: Loca
 });
 
 export default function BranchesScreen() {
-  const { row, align, rtl } = useI18n();
+  const { row, align, rtl, lang } = useI18n();
+  const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const c = useC();
   const { list, status } = useNearest(HEARING ? 'all' : 'optical');
   const [q, setQ] = useState('');
@@ -143,7 +144,8 @@ export default function BranchesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar>
+      <ScreenHeader title={lang === 'ar' ? 'فروعنا' : 'Our branches'} onBack={() => (nav.canGoBack() ? nav.goBack() : nav.navigate('Tabs', { screen: 'Home' }))} />
+      <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
         <View style={[s.search, { flexDirection: row }]}>
           <Ionicons name="search" size={20} color={colors.muted} />
           <TextInput value={q} onChangeText={setQ} placeholder={c('search')} placeholderTextColor={alpha(colors.text, 0.65)} returnKeyType="search"
@@ -157,7 +159,7 @@ export default function BranchesScreen() {
             <Text style={[s.hint, { textAlign: align, textDecorationLine: 'underline', marginTop: 0 }]}>{c('locOff')}</Text>
           </Pressable>
         ) : null}
-      </TopBar>
+      </View>
       <FlatList
         data={shown} keyExtractor={(b) => b.code} extraData={now}
         renderItem={({ item }) => <BranchCard b={item} now={now} nearest={item.code === nearestCode} />}

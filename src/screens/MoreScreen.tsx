@@ -11,8 +11,8 @@ import { AccountRow, useAuth } from '../auth';
 import { loadLastOrder } from '../central/lastOrder';
 import { OfflineCatalogCard } from '../catalog-offline/OfflineCatalogCard';
 import { useI18n } from '../i18n';
-import { TopBar } from '../TopBar';
-import { T } from '../ui';
+import { AppBar, FocusedStatusBar, IconButton, T } from '../ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { whatsapp } from '../links';
 import { ASSISTANT, HEARING, PHOTO_SEARCH, CONTACT, SITE, TRYON_TEST, feature, multiCountry, showAdman, showInsuranceCheck, showInsuranceGuide, showPaidPlans } from '../config';
 import { hasBranches } from '../branches';
@@ -88,13 +88,14 @@ function LatestOrder({ onOpen }: { onOpen: (order: string) => void }) {
 export default function MoreScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const { t, row, rtl, lang, setLang } = useI18n();
+  const insets = useSafeAreaInsets();
   const L = useL();
   const { status } = useAuth();
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {/* Pinned above the scroll so content never runs under the status bar with light icons. */}
-      <TopBar compact />
+      <View style={{ paddingTop: insets.top }}><FocusedStatusBar style="dark" /><AppBar title={L('المزيد', 'More')} right={<IconButton name="heart" label={L('المفضلة', 'Wishlist')} onPress={() => nav.navigate('Wishlist')} />} /></View>
       {/* Tab screen: the tab bar already clears the system navigation bar, so no bottom inset here. */}
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
         <View style={{ padding: 16, gap: 12 }}>

@@ -24,7 +24,7 @@ import { fetchBranchStock } from '../branchStock/api';
 import { BranchAvail, branchesWith, rowCity, rowName, updLabel, reserveTryText } from '../branchStock/data';
 import { Intent, WA_TEXT, handoverText, hoursText, intentOf, say, searchQuery, teamOpen } from '../assistant/logic';
 
-const MAROON = '#3B0204'; // assistant header (design 59)
+const MAROON = colors.red; // assistant header: the one red (owner rule 23 Dec: no maroon)
 type L = 'ar' | 'en';
 type Msg =
   | { id: number; from: 'me'; text: string; at: number }

@@ -12,6 +12,10 @@ import { CATEGORIES, GENDERS, SHAPES, SORTS } from '../catalog';
 import { BRANDS } from '../siteData';
 import type { Product } from '../shopify';
 import type { RootParams, TabParams } from '../types';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ShopLanding } from '../discovery/ShopLanding';
+import { AppBar, IconButton } from '../ui';
+import { Icon } from '../kit/Icon';
 import { useCatalog } from '../discovery/useCatalog';
 import { Filters, NO_FILTERS, SIZES, countActive, hasSizeFilter, sizeOf } from '../discovery/filters';
 import { fetchCollectionPage } from '../discovery/api';
@@ -34,6 +38,7 @@ export default function ShopScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const route = useRoute<RouteProp<TabParams, 'Shop'>>();
   const { t, lang } = useI18n();
+  const insets = useSafeAreaInsets();
   const { row, flip } = useDir();
   const cs = useCS();
   // 320pt phones: the Filters button shows its icon only (label stays in accessibilityLabel) so the sort label fits.
@@ -131,7 +136,7 @@ export default function ShopScreen() {
     if (filters.inStock) out.push({ key: 'a', label: d('inStockOnly'), off: () => setFilters((p) => ({ ...p, inStock: false })) });
     return out;
   }, [text, filters, t, d, priceLabel, lang]);
-  const clearAll = () => { haptic.light(); setCol(null); setColTitle(''); setText(''); setFilters(NO_FILTERS); };
+  const clearAll = () => { haptic.light(); setCol(null); setColTitle(''); setText(''); setCat(null); setFilters(NO_FILTERS); };
 
   const cats = useMemo<CatItem[]>(() => [{ id: null, label: t('all') }, ...CATEGORIES.map((c) => ({ id: c.id as string | null, label: t(c.label), icon: c.icon }))], [t]);
 
@@ -146,6 +151,9 @@ export default function ShopScreen() {
   const fresh = settled !== gen;
 
   const grid = view === 'grid';
+  // Nothing chosen yet: the Shop landing (categories, sale, brands). Anything chosen: the product list (PLP).
+  const landing = !text && !cat && !col && active === 0;
+  const plpTitle = col ? colTitle || t('tabShop') : cat ? t(CATEGORIES.find((c) => c.id === cat)?.label ?? 'tabShop') : text ? `“${text}”` : t('tabShop');
   const renderItem = useCallback(({ item, index }: { item: Product; index: number }) => {
     const base = grid ? <ProductCard p={item} width={COL_W} onOpen={openProduct} /> : <ProductRow p={item} onOpen={openProduct} />;
     const node = compareOn ? (
@@ -153,12 +161,6 @@ export default function ShopScreen() {
     ) : base;
     return index < 8 ? <Enter on={fresh} delay={index * 45}>{node}</Enter> : node;
   }, [grid, openProduct, fresh, COL_W, compareOn, cs]);
-
-  const header = (
-    <FlatList horizontal inverted={flip} data={cats} keyExtractor={(c) => c.id ?? 'all'} showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }} keyboardShouldPersistTaps="handled"
-      renderItem={({ item }) => <Chip label={item.label} icon={item.icon} active={!col && cat === item.id} onPress={() => pickCat(item.id)} />} />
-  );
 
   const skeleton = grid ? (
     <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 12, paddingHorizontal: 16 }}>
@@ -182,47 +184,61 @@ export default function ShopScreen() {
     </View>
   ) : null;
 
+  if (landing) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <View style={{ paddingTop: insets.top }}>
+          <AppBar title={t('tabShop')} right={<IconButton name="heart" label={t('wishlist')} onPress={() => nav.navigate('Wishlist')} testID="header-wishlist" />} />
+          <View style={{ paddingHorizontal: 16, paddingBottom: 4 }}><SearchField value={text} onPress={() => setSheet('search')} onClear={() => setText('')} /></View>
+        </View>
+        <ShopLanding onCategory={pickCat} onCollection={(h, title) => { setFilters(NO_FILTERS); setSortId('web'); setCol(h); setColTitle(title); }} />
+        <SearchOverlay visible={sheet === 'search'} initial={text} onClose={closeSheet}
+          onSubmit={submitSearch}
+          onProduct={(h) => { setSheet(null); openProduct(h); }}
+          onCollection={(h, title) => { setSheet(null); setText(''); setCat(null); setFilters(NO_FILTERS); setSortId('web'); setCol(h); setColTitle(title); }}
+          onCategory={(id) => { setSheet(null); setText(''); pickCat(id); }} />
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar compact>
-        <SearchField value={text} onPress={() => setSheet('search')} onClear={() => setText('')} />
-      </TopBar>
+      {/* PLP header (design 05-plp): back to the Shop landing, centred title, search. */}
+      <View style={{ paddingTop: insets.top }}>
+        <AppBar testID="plp-bar" title={plpTitle} onBack={clearAll}
+          right={<IconButton name="search" label={d('search')} onPress={() => setSheet('search')} testID="plp-search" />} />
+      </View>
 
-      {/* Sticky toolbar: filters, sort, layout toggle and the applied-filter chips never scroll away. */}
+      {/* Sticky toolbar: two wide buttons (filters with a count, sort), then the applied-filter chips. */}
       <View style={{ zIndex: 2, backgroundColor: colors.bg }}>
-        <View style={{ flexDirection: row, alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 }}>
+        <View style={{ flexDirection: row, alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 8 }}>
           <PressableScale testID="shop-filter" haptics onPress={() => setSheet('filters')} accessibilityRole="button"
-            accessibilityLabel={active ? `${t('filters')} (${active})` : t('filters')} style={[s.tool, { flexDirection: row }, active > 0 && s.toolOn]}>
-            <Ionicons name="options-outline" size={17} color={active ? colors.red : colors.text} />
-            {!narrow && <Text style={[s.toolText, active > 0 && { color: colors.red }]}>{t('filters')}</Text>}
-            {active > 0 && <View style={s.count}><Text style={{ color: white, fontFamily: font.bold, fontSize: 11 }}>{active}</Text></View>}
+            accessibilityLabel={active ? `${t('filters')} (${active})` : t('filters')} style={[s.tool, { flexDirection: row }]}>
+            <Icon name="filter" size={18} color={colors.ink} />
+            <Text style={s.toolText}>{t('filters')}</Text>
+            {active > 0 && <View style={s.count}><Text style={{ color: white, fontFamily: font.bold, fontSize: 11, lineHeight: 14 }}>{active}</Text></View>}
           </PressableScale>
           <PressableScale testID="shop-sort" haptics onPress={() => setSheet('sort')} accessibilityRole="button" accessibilityLabel={`${t('sort')}: ${t(sort.label)}`}
-            style={[s.tool, { flexDirection: row, flexShrink: 0 }]}>
-            <Ionicons name="swap-vertical" size={17} color={colors.text} />
-            <Text numberOfLines={1} style={[s.toolText, { flexShrink: 0 }]}>{t(sort.label)}</Text>
+            style={[s.tool, { flexDirection: row }]}>
+            <Icon name="sort" size={18} color={colors.ink} />
+            <Text numberOfLines={1} style={s.toolText}>{t(sort.label)}</Text>
           </PressableScale>
           <PressableScale testID="compare-toggle" haptics onPress={() => { setCompareOn((v) => !v); setNote(''); }} accessibilityRole="button" accessibilityState={{ selected: compareOn }}
-            accessibilityLabel={cs('compare')} style={[s.tool, { flexDirection: row }, compareOn && s.toolOn]}>
-            <Ionicons name="git-compare-outline" size={17} color={compareOn ? colors.red : colors.text} />
-            {!narrow && <Text style={[s.toolText, compareOn && { color: colors.red }]}>{cs('compare')}</Text>}
+            accessibilityLabel={cs('compare')} style={[s.toolSq, compareOn && { borderColor: colors.red }]}>
+            <Icon name="compare" size={18} color={compareOn ? colors.red : colors.ink} />
           </PressableScale>
-          <View style={{ flex: 1 }} />
-          <View style={[s.toggle, { flexDirection: row }]} accessibilityRole="radiogroup">
-            {(['grid', 'list'] as const).map((m) => (
-              <PressableScale key={m} to={0.9} hitSlop={{ top: 3, bottom: 3, left: 2, right: 2 }} onPress={() => { if (view !== m) { haptic.tap(); setViewMode(m); } }} accessibilityRole="radio"
-                accessibilityState={{ checked: view === m }} accessibilityLabel={d(m)} style={[s.toggleBtn, view === m && { backgroundColor: colors.red }]}>
-                <Ionicons name={m === 'grid' ? 'grid-outline' : 'list-outline'} size={17} color={view === m ? white : colors.muted} />
-              </PressableScale>
-            ))}
-          </View>
         </View>
         {chips.length > 0 && (
           <FlatList horizontal inverted={flip} data={chips} keyExtractor={(c) => c.key} showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingBottom: 10 }} keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingBottom: 6 }} keyboardShouldPersistTaps="handled"
             renderItem={({ item }) => <Chip label={item.label} active onRemove onPress={item.off} />}
             ListFooterComponent={chips.length > 1 ? <Chip label={d('resetAll')} icon="trash-outline" onPress={clearAll} /> : null} />
         )}
+        {!loading && items.length > 0 ? (
+          <Text testID="plp-count" style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: colors.muted, paddingHorizontal: 16, paddingBottom: 6, textAlign: flip ? 'right' : 'left' }}>
+            {lang === 'ar' ? `${items.length}${hasNext ? '+' : ''} نظارة` : `${items.length}${hasNext ? '+' : ''} items`}
+          </Text>
+        ) : null}
         <Animated.View style={[s.lift, lift]} />
       </View>
 
@@ -236,9 +252,8 @@ export default function ShopScreen() {
         <Animated.FlatList
           testID="shop-list" ref={listRef} key={`${view}-${Math.round(winW)}`}
           data={loading ? [] : items} keyExtractor={(p) => p.id} numColumns={grid ? 2 : 1}
-          ListHeaderComponent={header}
           columnWrapperStyle={grid ? { gap: 12, paddingHorizontal: 16, flexDirection: row } : undefined}
-          contentContainerStyle={{ gap: 12, paddingBottom: 40 }}
+          contentContainerStyle={{ gap: 20, paddingBottom: 40, paddingTop: 4 }}
           onScroll={onScroll} scrollEventThrottle={16}
           onEndReached={loadMore} onEndReachedThreshold={0.7}
           initialNumToRender={6} maxToRenderPerBatch={8} windowSize={9} removeClippedSubviews={Platform.OS === 'android'}
@@ -265,11 +280,9 @@ export default function ShopScreen() {
 }
 
 const s = StyleSheet.create({
-  tool: { minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', gap: 7 },
-  toolOn: { borderColor: colors.red, backgroundColor: colors.stage },
-  toolText: { fontFamily: font.bold, fontSize: 13.5, color: colors.text },
-  count: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
-  toggle: { padding: 0, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, gap: 2 },
-  toggleBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  tool: { flex: 1, height: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  toolSq: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line2, alignItems: 'center', justifyContent: 'center' },
+  toolText: { fontFamily: font.bold, fontSize: 15, lineHeight: 22, color: colors.ink, flexShrink: 1 },
+  count: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
   lift: { position: 'absolute', left: 0, right: 0, bottom: -1, height: 1, backgroundColor: colors.line, ...shadow },
 });

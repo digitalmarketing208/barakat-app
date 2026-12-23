@@ -24,15 +24,15 @@ export function ScreenHeader({ title, right }: { title: string; right?: React.Re
   const { row, rtl } = useI18n();
   const s = useAuthStrings();
   return (
-    <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 12, flexDirection: row, alignItems: 'center', gap: 12, backgroundColor: colors.card }}>
+    <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 6, paddingBottom: 6, flexDirection: row, alignItems: 'center', gap: 4, backgroundColor: colors.bg }}>
       {/* White header: dark status-bar icons while this screen is focused. */}
       <FocusedStatusBar style="dark" />
       <Pressable testID="header-back" onPress={() => (nav.canGoBack() ? nav.goBack() : nav.navigate('Tabs', { screen: 'Home' }))} style={st.back} hitSlop={8}
         accessibilityRole="button" accessibilityLabel={s('back')}>
-        <Ionicons name={rtl ? 'chevron-forward' : 'chevron-back'} size={22} color={colors.text} />
+        <Ionicons name={rtl ? 'arrow-forward' : 'arrow-back'} size={24} color={colors.ink} />
       </Pressable>
-      <T testID="header-title" accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 16, flex: 1 }} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{title}</T>
-      {right}
+      <T testID="header-title" accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 26, flex: 1, textAlign: 'center', color: colors.ink }} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{title}</T>
+      {right ?? <View style={{ width: 44 }} />}
     </View>
   );
 }
@@ -44,7 +44,7 @@ export function Card({ title, icon, action, children }: { title?: string; icon?:
       {title ? (
         <View style={{ flexDirection: row, alignItems: 'center', gap: 10, marginBottom: 12 }}>
           {icon ? <View style={st.ic}><Ionicons name={icon} size={18} color={colors.red} /></View> : null}
-          <T style={{ fontFamily: font.bold, fontSize: 16, flex: 1 }}>{title}</T>
+          <T style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 26, flex: 1, textAlign: 'center', color: colors.ink }}>{title}</T>
           {action}
         </View>
       ) : null}
@@ -99,7 +99,7 @@ export function Notice({ text, tone = 'bad' }: { text: string; tone?: 'bad' | 'g
 export const Divider = () => <View style={{ height: 1, backgroundColor: colors.line, marginVertical: 12 }} />;
 
 const st = StyleSheet.create({
-  back: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: colors.card, borderRadius: radius.md, padding: 16 },
   ic: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.redSoft, alignItems: 'center', justifyContent: 'center' },
   input: { minHeight: 46, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surfaceAlt, paddingHorizontal: 12, paddingVertical: 8, fontFamily: font.regular, fontSize: 15, color: colors.text },

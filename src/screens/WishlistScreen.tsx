@@ -99,12 +99,12 @@ export default function WishlistScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <FocusedStatusBar style="dark" />
-      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 12, flexDirection: row, alignItems: 'center', gap: 10, backgroundColor: colors.card }}>
+      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 6, paddingBottom: 6, flexDirection: row, alignItems: 'center', gap: 4, backgroundColor: colors.bg }}>
         <Pressable onPress={() => nav.goBack()} style={w.round} accessibilityRole="button" accessibilityLabel={s('back')}>
-          <Ionicons name={rtl ? 'chevron-forward' : 'chevron-back'} size={22} color={colors.text} />
+          <Ionicons name={rtl ? 'arrow-forward' : 'arrow-back'} size={24} color={colors.ink} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <T style={{ fontFamily: font.black, fontSize: 20 }}>{t('wishlist')}</T>
+          <T style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 26, color: colors.ink }}>{t('wishlist')}</T>
           {wishlist.length > 0 && <T style={{ color: colors.muted, fontSize: 12 }}>{s('wishCount', { n: wishlist.length })}</T>}
         </View>
         {items.length > 1 && (

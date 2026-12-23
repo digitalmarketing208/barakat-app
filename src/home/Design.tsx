@@ -3,6 +3,7 @@
 import React, { useCallback, useState } from 'react';
 import { FlatList, ListRenderItem, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, e1, font, gutter, radius } from '../theme';
@@ -172,7 +173,7 @@ export function GenderTiles({ onGender }: { onGender: (g: 'men' | 'women') => vo
       {tiles.map((t) => (
         <PressableScale key={t.g} to={0.97} haptics onPress={() => onGender(t.g)} accessibilityRole="button" accessibilityLabel={t.title} style={st.tile}>
           {t.img ? <Image source={t.img} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ top: '18%', left: '50%' }} transition={200} /> : null}
-          <View style={st.tileShade} />
+          <LinearGradient pointerEvents="none" colors={['rgba(17,17,17,0)', 'rgba(17,17,17,0.62)']} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
           <Text style={{ fontFamily: font.bold, fontSize: 20, lineHeight: 30, color: colors.onBrand, textAlign: rtl ? 'right' : 'left' }}>{t.title}</Text>
         </PressableScale>
       ))}
@@ -230,5 +231,4 @@ const st = StyleSheet.create({
   web: { marginHorizontal: gutter, marginTop: 24, padding: 16, borderRadius: radius.md, backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.goldLine },
   priceBox: { flex: 1, backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingVertical: 10, alignItems: 'center' },
   tile: { flex: 1, height: 210, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.stage, justifyContent: 'flex-end', padding: 14 },
-  tileShade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, experimental_backgroundImage: 'linear-gradient(180deg, rgba(17,17,17,0) 45%, rgba(17,17,17,0.62) 100%)' },
 });

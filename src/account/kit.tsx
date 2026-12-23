@@ -35,14 +35,14 @@ export function ScreenHeader({ title, onBack, right }: { title: string; onBack: 
   const { row, rtl } = useI18n();
   const L = useL();
   return (
-    <View style={[s.header, { paddingTop: insets.top + 8, flexDirection: row }]}>
+    <View style={[s.header, { paddingTop: insets.top + 6, flexDirection: row }]}>
       {/* White header: dark status-bar icons while this screen is focused. */}
       <FocusedStatusBar style="dark" />
       <Pressable testID="header-back" onPress={onBack} hitSlop={8} style={s.back} accessibilityRole="button" accessibilityLabel={L('رجوع', 'Back')}>
-        <Ionicons name={rtl ? 'chevron-forward' : 'chevron-back'} size={22} color={colors.text} />
+        <Ionicons name={rtl ? 'arrow-forward' : 'arrow-back'} size={24} color={colors.ink} />
       </Pressable>
-      <T testID="header-title" accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85} style={{ fontFamily: font.bold, fontSize: 16, flex: 1 }}>{title}</T>
-      {right}
+      <T testID="header-title" accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85} style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 26, flex: 1, textAlign: 'center', color: colors.ink }}>{title}</T>
+      {right ?? <View style={{ width: 44 }} />}
     </View>
   );
 }
@@ -96,6 +96,6 @@ export function ProgressBar({ value, height = 10, color = colors.red, track = co
 }
 
 const s = StyleSheet.create({
-  header: { paddingHorizontal: 16, paddingBottom: 12, alignItems: 'center', gap: 12, backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.line },
-  back: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  header: { paddingHorizontal: 6, paddingBottom: 6, alignItems: 'center', gap: 4, backgroundColor: colors.bg },
+  back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });
