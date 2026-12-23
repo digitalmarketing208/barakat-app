@@ -3,7 +3,7 @@
 // (never declared inside a render) so inputs keep focus.
 import React, { memo, useState } from 'react';
 import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { T, BrandSwitch } from '../ui';
@@ -143,7 +143,7 @@ export const ReferralCard = memo(function ReferralCard({ member, t, cfg, storeUr
   return (
     <Card>
       <View style={{ flexDirection: row, alignItems: 'center', gap: 10 }}>
-        <View style={[s.av, { backgroundColor: alpha(colors.red, 0.12) }]}><Ionicons name="gift" size={18} color={colors.red} /></View>
+        <View style={[s.av, { backgroundColor: colors.stage }]}><Ionicons name="gift" size={18} color={colors.red} /></View>
         <View style={{ flex: 1 }}>
           <H2>{t.referTitle}</H2>
           <Small>{fmt(t.referSub, { n: nf(cfg.bonuses.referral) })}</Small>

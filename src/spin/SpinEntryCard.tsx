@@ -3,7 +3,7 @@
 // or Barakat has the game switched off.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, StyleProp, View, ViewStyle } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';

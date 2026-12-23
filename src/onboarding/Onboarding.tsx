@@ -8,7 +8,7 @@ import { CountryCode, activeCountry, confirmCountry, multiCountry, switchCountry
 import { CountryChoices } from '../country/CountryPicker';
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

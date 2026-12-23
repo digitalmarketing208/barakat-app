@@ -1,7 +1,7 @@
 // "Search by photo" entry card in the search overlay (design app 54). Shown only with the photoSearch flag.
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { colors, font, radius } from '../theme';
 import { useDir } from '../discovery/dir';
 import { T } from '../ui';

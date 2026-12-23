@@ -2,7 +2,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { Button, T } from '../ui';
@@ -39,5 +39,5 @@ export function WebIntro({ title, icon, heading, intro, points, cta, note, onOpe
 }
 
 const s = StyleSheet.create({
-  badge: { width: 64, height: 64, borderRadius: radius.lg, backgroundColor: alpha(colors.red, 0.08), alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 64, height: 64, borderRadius: radius.lg, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center' },
 });

@@ -85,7 +85,7 @@ export function FilterSheet({ visible, value, brands, onApply, onClose, showSize
           <T style={{ color: colors.muted, fontSize: 12.5 }}>{d('inStockOnly')}</T>
         </View>
         <Switch value={f.inStock} onValueChange={(v) => { haptic.tap(); setF((p) => ({ ...p, inStock: v })); }}
-          trackColor={{ true: alpha(colors.red, 0.45), false: colors.line }} thumbColor={f.inStock ? colors.red : colors.card}
+          trackColor={{ true: colors.stage, false: colors.line }} thumbColor={f.inStock ? colors.red : colors.card}
           accessibilityLabel={d('inStockOnly')} />
       </View>
     </Sheet>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from './Ion';
 import { colors, font, hit, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { T } from '../ui';

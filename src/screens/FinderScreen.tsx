@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Svg, { Ellipse, Path, Rect } from 'react-native-svg';
@@ -209,7 +209,7 @@ const s = StyleSheet.create({
   opt: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: colors.card },
   row: { backgroundColor: colors.card, borderRadius: radius.md, padding: 16, alignItems: 'center', gap: 14, borderWidth: 1.5, borderColor: colors.card },
   on: { backgroundColor: colors.red, borderColor: colors.red },
-  ic: { width: 42, height: 42, borderRadius: 21, backgroundColor: alpha(colors.red, 0.09), alignItems: 'center', justifyContent: 'center' },
+  ic: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center' },
   result: { borderRadius: radius.lg, padding: 22, gap: 14 },
   pill: { backgroundColor: colors.beige, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
 });

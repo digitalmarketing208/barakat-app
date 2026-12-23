@@ -2,7 +2,7 @@
 // (Saudi time, split shifts, Friday hours), nearest-first sort, call / directions / WhatsApp / book.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, FlatList, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, font, radius, shadow } from '../theme';

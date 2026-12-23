@@ -1,6 +1,6 @@
 import React, { memo, useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import Svg, { Line as SLine, Path, Rect, Text as SText } from 'react-native-svg';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { colors, font, radius } from '../theme';

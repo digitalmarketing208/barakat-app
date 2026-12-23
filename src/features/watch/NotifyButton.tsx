@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import * as N from 'expo-notifications';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../../kit/Ion';
 import { colors, font, radius } from '../../theme';
 import { useI18n } from '../../i18n';
 import { useWishlist } from '../../store';

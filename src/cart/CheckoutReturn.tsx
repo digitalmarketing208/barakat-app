@@ -2,7 +2,7 @@
 // a thank-you state when Shopify no longer has it. UI only; the URL, customer attach and note saving live in CartScreen.
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { colors, font, hit, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { whatsapp } from '../links';

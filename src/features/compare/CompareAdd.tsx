@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, Text } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../../kit/Ion';
 import { colors, font, radius } from '../../theme';
 import { useDir } from '../../discovery/dir';
 import { toggleCompare, useCompare } from './compareStore';

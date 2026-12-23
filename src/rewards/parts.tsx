@@ -2,7 +2,7 @@
 // so React keeps their state and TextInputs keep focus between renders.
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { Image } from 'expo-image';
 import QRCode from 'react-native-qrcode-svg';
 import { colors, font, radius, shadow } from '../theme';

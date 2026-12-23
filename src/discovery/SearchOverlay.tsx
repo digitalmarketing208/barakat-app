@@ -6,7 +6,7 @@ import { PHOTO_SEARCH } from '../config';
 import { PhotoSearchEntry } from '../photosearch/Entry';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
@@ -258,7 +258,7 @@ const s = StyleSheet.create({
   go: { height: 44, minWidth: 56, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
   hit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   field: { flex: 1, height: 46, borderRadius: radius.pill, backgroundColor: colors.card, alignItems: 'center', paddingHorizontal: 6, gap: 6 },
-  all: { alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 16, paddingHorizontal: 16, height: 48, borderRadius: radius.md, backgroundColor: alpha(colors.red, 0.07) },
+  all: { alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 16, paddingHorizontal: 16, height: 48, borderRadius: radius.md, backgroundColor: colors.stage },
   prod: { alignItems: 'center', gap: 12, marginHorizontal: 16, marginBottom: 10, padding: 8, borderRadius: radius.md, backgroundColor: colors.card },
   thumb: { width: 60, height: 60, borderRadius: radius.sm, backgroundColor: colors.card, overflow: 'hidden' },
   pill: { marginTop: 14, backgroundColor: colors.card, borderRadius: radius.pill, height: 48, alignItems: 'center', paddingHorizontal: 18, gap: 10 },

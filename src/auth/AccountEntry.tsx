@@ -2,7 +2,7 @@
 // Guests go to SignIn, signed-in customers to Account. Neither ever blocks browsing.
 import React from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { border, colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { T } from '../ui';

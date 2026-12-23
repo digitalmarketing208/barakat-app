@@ -2,7 +2,7 @@
 // no fresh branch data: "Confirm availability on WhatsApp 800 124 8882". Bands only, never quantities, never a promise.
 import React, { useCallback, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import * as Location from 'expo-location';
 import { Image } from 'expo-image';
 import { colors, font, radius } from '../theme';

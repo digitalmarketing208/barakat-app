@@ -2,7 +2,7 @@
 // Shown only when the UAE store is configured (multiCountry()). Switching restarts the app on the other store.
 import React from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { colors, font } from '../theme';
 import { T } from '../ui';
 import { enabledCountries } from '../config';

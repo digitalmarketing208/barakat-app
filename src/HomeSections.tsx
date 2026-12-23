@@ -6,7 +6,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useIsFocused } from '@react-navigation/native';
 import { Image } from 'expo-image';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from './kit/Ion';
 import * as WebBrowser from 'expo-web-browser';
 import { colors, font, radius, shadow } from './theme';
 import { useI18n } from './i18n';
@@ -159,7 +159,7 @@ function Dot({ on, p }: { on: boolean; p: SharedValue<number> }) {
   const box = useAnimatedStyle(() => ({ width: w.value }));
   const fill = useAnimatedStyle(() => ({ width: `${(on ? p.value : 0) * 100}%` }));
   return (
-    <Animated.View style={[s.dotBox, box, { alignItems: alignStart, backgroundColor: on ? alpha(colors.red, 0.25) : colors.line }]}>
+    <Animated.View style={[s.dotBox, box, { alignItems: alignStart, backgroundColor: on ? colors.stage : colors.line }]}>
       {on && <Animated.View style={[s.dotFill, fill]} />}
     </Animated.View>
   );
@@ -552,9 +552,9 @@ const s = StyleSheet.create({
   tileShade: { ...(StyleSheet.absoluteFill as object), backgroundColor: alpha(colors.dark, 0.3) },
   tileArrow: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   quick: { flex: 1, minHeight: 92, backgroundColor: colors.card, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', gap: 6 },
-  quickIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: alpha(colors.red, 0.09), alignItems: 'center', justifyContent: 'center' },
+  quickIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center' },
   promise: { backgroundColor: colors.card, borderRadius: radius.md, padding: 14, alignItems: 'center', gap: 4, minHeight: 118 },
-  promiseIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: alpha(colors.red, 0.09), alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  promiseIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   brand: { width: 108, height: 72, borderRadius: radius.md, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   review: { backgroundColor: colors.card, borderRadius: radius.md, padding: 16, minHeight: 170 },
   branch: { width: 236, backgroundColor: colors.card, borderRadius: radius.md, padding: 14 },

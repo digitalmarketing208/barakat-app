@@ -2,7 +2,7 @@
 // post-add sheet and the cart lens upgrade. Prices come from Shopify; no timers, no scarcity text, no case.
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { Image } from 'expo-image';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';

@@ -17,6 +17,14 @@ export const FRAME_Z_MM = 15;
 export const TEMPLE_REACH_MM = 95;
 export const NOSE_OFF_MAX_MM = 1.2;
 export const DEFAULT_PD_MM = 63;
+/** Children (frames tagged Kids): mean PD at 6-12 years. Used only when there is no iris scale. */
+export const KIDS_PD_MM = 54;
+/** Canonical head: nasion 6.5 mm above the pupil line and 17.7 mm ahead of the eye-corner plane. */
+export const NOSE_UP_REF_MM = 6.5;
+export const NOSE_FWD_REF_MM = 17.7;
+/** The MediaPipe ear landmark (234 / 454) is the face outline at tragus height; the arm rests on top of the ear, ~22 mm higher. */
+export const EAR_TOP_ABOVE_LM_MM = 22;
+export const FACE_OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109] as const;
 
 /** One entry of the asset manifest (built by tools/build_assets.py from the product photos + metafields). */
 export type FrameSpec = {
@@ -50,9 +58,19 @@ export type FaceMetric = {
   pp: P2;
   /** False when no iris was available and the scale rests on an assumed PD. */
   metric: boolean;
+  /** v3: nasion ahead of the eye-corner plane, mm (deep-set eyes / flat or high nose bridge). */
+  noseFwdMm?: number;
+  /** v3: ear landmark relative to the pupil line: up (mm) and behind the eye-corner plane (mm, positive = back). */
+  earUpMm?: number; earBackMm?: number;
+  /** v3: face outline in px (MediaPipe face oval), the 2D occluder for the arm on the far side. */
+  oval?: P2[];
+  /** v3: 0..1 trust in the metric scale; reasons list why it is low (worn glasses, glare, eyes half closed, strong turn). */
+  quality?: number; flags?: string[];
 };
 
-export type TempleLayer = { from: P2; to: P2; lengthPx: number; heightPx: number; angleDeg: number; opacity: number; attachFrac: number; near: boolean };
+export type TempleLayer = { from: P2; to: P2; lengthPx: number; heightPx: number; angleDeg: number; opacity: number; attachFrac: number; near: boolean;
+  /** v3: 'face' = draw only outside the face outline (far arm passing behind the head); fadeFrom = fraction of the length where the ear / hair fade starts. */
+  clip?: 'face' | null; fadeFrom?: number; opacityNoMask?: number };
 export type Layers = {
   /** tl, tr, br, bl of the front PNG, px. */
   quad: [P2, P2, P2, P2];
@@ -64,7 +82,7 @@ export type Layers = {
   shadow: { dx: number; dy: number; blurPx: number; opacity: number };
   pxPerMmFrame: number;
   /** Fit facts for the UI and the audit, mm. */
-  info: { frameWidthMm: number; faceWidthMm: number; pupilAboveDatumMm: number; bridgeOffMm: number };
+  info: { frameWidthMm: number; faceWidthMm: number; pupilAboveDatumMm: number; bridgeOffMm: number; /** v3: boxing centre in head axes, mm */ seatMm?: P3 };
 };
 
 // ---------- small vector helpers ----------
@@ -145,10 +163,12 @@ export function measureFace(lm: ArrayLike<P3>, o: MeshOpts): FaceMetric | null {
   const fh = Math.sqrt(Math.max(0.2, 1 - dot(ex, ray) ** 2)), fv = Math.sqrt(Math.max(0.2, 1 - dot(ey, ray) ** 2));
   const d2 = (a: number, b: number) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
   let acc = 0, wsum = 0;
+  const irisEach: number[] = []; let ovalness = 0;
   for (const c of [LM.irisA, LM.irisB]) {
     const dh = d2(c + 1, c + 3) / fh, dv = d2(c + 2, c + 4) / fv;
     if (!(dh > 1) || !(dv > 1)) return null;
     acc += dh * 0.65 + dv * 0.35; wsum += 1;
+    irisEach.push(dh * 0.65 + dv * 0.35); ovalness = Math.max(ovalness, Math.abs(dh / dv - 1));
   }
   const irisPx = acc / wsum;
   const a = lm[LM.irisA], b = lm[LM.irisB];
@@ -163,7 +183,20 @@ export function measureFace(lm: ArrayLike<P3>, o: MeshOpts): FaceMetric | null {
   const O: P3 = { x: mid.x, y: -mid.y, z: zEye };
   const n = sub(P(LM.nasion), O);
   const earR = sub(P(LM.earR), O), earL = sub(P(LM.earL), O);
+  // v3 trust in the scale: the two irises of one person are the same size, round, and the PD is human
+  const flags: string[] = [];
+  // (only judged near-frontal: on a turned head the nearer iris is legitimately larger)
+  const asym = Math.abs(e.yawDeg) < 10 ? Math.abs(irisEach[0] - irisEach[1]) / irisPx : 0;
+  if (asym > 0.08) flags.push('iris-asymmetry');          // worn glasses (prescription lenses magnify unevenly), glare, one eye half closed
+  if (ovalness > 0.18) flags.push('iris-not-round');
+  if (!o.pdMm && (pdMm < 44 || pdMm > 76)) flags.push('pd-out-of-range');
+  if (Math.abs(e.yawDeg) > 30 || Math.abs(e.pitchDeg) > 25) flags.push('strong-turn');
+  if (irisPx < 7) flags.push('face-too-small');
+  const quality = clamp(1 - asym * 4 - Math.max(0, ovalness - 0.08) * 2 - (flags.includes('pd-out-of-range') ? 0.5 : 0) - (irisPx < 7 ? 0.3 : 0), 0, 1);
+  const earUp = (dot(earL, ey) + dot(earR, ey)) / 2 / pxPerMm, earBack = -(dot(earL, ez) + dot(earR, ez)) / 2 / pxPerMm;
   return {
+    noseFwdMm: dot(n, ez) / pxPerMm, earUpMm: earUp, earBackMm: earBack,
+    oval: FACE_OVAL.map((i) => ({ x: lm[i].x, y: lm[i].y })), quality, flags,
     pxPerMm, mid, R, ...e, pdMm,
     noseUpMm: dot(n, ey) / pxPerMm, noseOffMm: dot(n, ex) / pxPerMm,
     // the ears sit ~58 mm behind the eyes, so the camera sees them smaller: undo that
@@ -174,7 +207,7 @@ export function measureFace(lm: ArrayLike<P3>, o: MeshOpts): FaceMetric | null {
 
 /** ML Kit (no iris): the scale rests on an assumed or user-entered PD. yaw/pitch/roll in degrees as ML Kit reports them. */
 export function measureFromEyes(s: { leftEye: P2; rightEye: P2; yawDeg?: number; pitchDeg?: number; rollDeg?: number; faceWidthPx?: number },
-  o: { w: number; h: number; pdMm?: number; focalPx?: number; yawSign?: 1 | -1 }): FaceMetric | null {
+  o: { w: number; h: number; pdMm?: number; focalPx?: number; yawSign?: 1 | -1; kids?: boolean }): FaceMetric | null {
   const a = s.leftEye.x <= s.rightEye.x ? s.leftEye : s.rightEye, b = a === s.leftEye ? s.rightEye : s.leftEye;
   const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
   if (!Number.isFinite(dist) || dist < 4) return null;
@@ -182,13 +215,13 @@ export function measureFromEyes(s: { leftEye: P2; rightEye: P2; yawDeg?: number;
   const roll = -deg(Math.atan2(dy, dx)); // image y is down
   const R = eulerToR(yaw, pitch, roll);
   const fh = Math.sqrt(Math.max(0.2, 1 - R[6] * R[6]));
-  const pdMm = o.pdMm ?? DEFAULT_PD_MM;
+  const pdMm = o.pdMm ?? (o.kids ? KIDS_PD_MM : DEFAULT_PD_MM);
   const pxPerMm = dist / fh / pdMm;
   const f = o.focalPx ?? defaultFocal(o.w, o.h);
   return {
     pxPerMm, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, R, yawDeg: yaw, pitchDeg: pitch, rollDeg: roll, pdMm,
-    noseUpMm: 6.5, noseOffMm: 0, earHalfMm: s.faceWidthPx ? clamp(s.faceWidthPx / pxPerMm / 2, 60, 85) : 73,
-    distMm: f / pxPerMm, pp: { x: o.w / 2, y: o.h / 2 }, metric: !!o.pdMm,
+    noseUpMm: 6.5, noseOffMm: 0, earHalfMm: s.faceWidthPx ? clamp(s.faceWidthPx / pxPerMm / 2, o.kids ? 54 : 60, 85) : o.kids ? 64 : 73,
+    distMm: f / pxPerMm, pp: { x: o.w / 2, y: o.h / 2 }, metric: !!o.pdMm, quality: o.pdMm ? 0.8 : 0.4, flags: o.pdMm ? [] : ['assumed-pd'],
   };
 }
 
@@ -222,11 +255,17 @@ export function seat(face: FaceMetric, frame: FrameSpec, o: SolveOpts = {}): P3 
   // Height: opticians fit the pupils 2 - 4.5 mm above the datum line (the lens mid-height). A high-arched bridge
   // (aviators, keyhole) sits lower on the nose, a low saddle bridge higher: +-1 mm around 3 mm from the bridge geometry.
   void o.seatDropMm;
-  const down = clamp(3 + 0.2 * (frame.bridgeUnderMm - 8), 2, 4.5);
+  // v3: the frame rests on THIS nose. A nose root higher than the canonical 6.5 mm above the pupil line carries the frame
+  // higher (pupils lower in the lens), a low / flat root lets it sit lower. Landmark noise -> follow it by 60 %.
+  const noseUp = Number.isFinite(face.noseUpMm) ? clamp(face.noseUpMm, NOSE_UP_REF_MM - 5, NOSE_UP_REF_MM + 5) : NOSE_UP_REF_MM;
+  const down = clamp(3 + 0.2 * (frame.bridgeUnderMm - 8) - 0.6 * (noseUp - NOSE_UP_REF_MM), 1.0, 6.0);
+  // v3 depth: the bridge sits on the nose root, so deep-set eyes (nose root far ahead of the eyes) push the frame plane
+  // forward and a flat root pulls it in. MediaPipe depth is the weakest coordinate -> follow it by 50 %, 11..19 mm.
+  const zAuto = FRAME_Z_MM + 0.5 * (clamp(face.noseFwdMm ?? NOSE_FWD_REF_MM, NOSE_FWD_REF_MM - 8, NOSE_FWD_REF_MM + 8) - NOSE_FWD_REF_MM);
   // sideways the frame follows the nose, but only as far as a real nose strays from the pupil mid-line (the rest is tracker noise)
   // When the head is turned the nose offset is polluted by depth error (14 mm x sin(yaw error)): trust it less.
   const lim = NOSE_OFF_MAX_MM * (1 - 0.55 * Math.min(1, Math.abs(face.yawDeg) / 12));
-  return { x: clamp(face.noseOffMm, -lim, lim), y: -down, z: o.frameZMm ?? FRAME_Z_MM };
+  return { x: clamp(face.noseOffMm, -lim, lim), y: -down, z: o.frameZMm ?? zAuto };
 }
 
 export function solveLayers(face: FaceMetric, frame: FrameSpec, o: SolveOpts = {}): Layers {
@@ -252,17 +291,21 @@ export function solveLayers(face: FaceMetric, frame: FrameSpec, o: SolveOpts = {
     pxPerMmFrame,
     info: {
       frameWidthMm: frame.hingeXMm * 2, faceWidthMm: face.earHalfMm * 2,
-      pupilAboveDatumMm: -C.y, bridgeOffMm: 0,
+      pupilAboveDatumMm: -C.y, bridgeOffMm: 0, seatMm: C,
     },
   };
   out.info.bridgeOffMm = C.x - face.noseOffMm; void c2;
   if (frame.temple) {
-    const reach = Math.min(o.templeReachMm ?? TEMPLE_REACH_MM, frame.temple.lengthMm);
+    // v3: the ear is further back on a big head and nearer on a child's: reach follows the head width (75 mm half-width = 100 mm)
+    const reach = Math.min(o.templeReachMm ?? 100 * clamp(face.earHalfMm / 75, 0.8, 1.1), frame.temple.lengthMm + 6);
     const mk = (side: 1 | -1, from: P2): TempleLayer => {
       const hx = side * frame.hingeXMm - off;
       // the arm runs back from the hinge and opens out to the width of the head at the ear
       const earX = side * Math.max(face.earHalfMm + 1, Math.abs(hx) - 4) + face.noseOffMm - C.x;
-      const to = at(earX, frame.hingeUpMm - 1, -reach);
+      // v3: the arm ends on top of THIS ear (landmark height + 22 mm), not at a fixed height behind the hinge;
+      // it follows a nod (pitch) correctly because the ear point is in head axes
+      const earTopUp = clamp((face.earUpMm ?? -19.5) + EAR_TOP_ABOVE_LM_MM * clamp(face.earHalfMm / 75, 0.8, 1.1), -8, 14) - C.y;
+      const to = at(earX, frame.hingeUpMm * 0.15 + earTopUp * 0.85, -reach);
       const mid = apply(face.R, { x: C.x + (hx + earX) / 2, y: C.y + frame.hingeUpMm, z: C.z - reach / 2 });
       const kM = face.distMm / (face.distMm - mid.z);
       const toward = side * face.R[6]; // > 0: this side of the head is turned towards the camera
@@ -271,7 +314,12 @@ export function solveLayers(face: FaceMetric, frame: FrameSpec, o: SolveOpts = {
         from, to, lengthPx, heightPx: frame.temple!.heightMm * face.pxPerMm * kM,
         angleDeg: deg(Math.atan2(to.y - from.y, to.x - from.x)),
         // the far arm disappears behind the head; a foreshortened stub shorter than its own thickness is not drawn
-        opacity: smoothstep(-0.16, -0.05, toward) * smoothstep(0.4, 1.2, lengthPx / Math.max(1, frame.temple!.heightMm * face.pxPerMm)),
+        // v3: the far arm is no longer switched off: it is drawn and clipped by the face outline (clip: 'face'), so the
+        // piece seen past the cheek, through the far lens, is there like on a real face. Renderers without a mask
+        // (app) keep the old rule through `opacityNoMask`.
+        opacity: (face.oval && toward <= 0 ? 1 : smoothstep(-0.16, -0.05, toward)) * smoothstep(0.4, 1.2, lengthPx / Math.max(1, frame.temple!.heightMm * face.pxPerMm)),
+        opacityNoMask: smoothstep(-0.16, -0.05, toward) * smoothstep(0.4, 1.2, lengthPx / Math.max(1, frame.temple!.heightMm * face.pxPerMm)),
+        clip: face.oval && toward < 0.05 ? 'face' : null, fadeFrom: 0.78,
         attachFrac: frame.temple!.attachFrac, near: toward > 0,
       };
     };
@@ -307,7 +355,7 @@ export class PdTracker {
   constructor(private max = 45) {}
   reset() { this.s = []; }
   add(f: FaceMetric): number | undefined {
-    if (f.metric && Math.abs(f.yawDeg) < 8 && Math.abs(f.pitchDeg) < 15 && f.pdMm > 45 && f.pdMm < 78) {
+    if (f.metric && (f.quality ?? 1) >= 0.6 && Math.abs(f.yawDeg) < 8 && Math.abs(f.pitchDeg) < 15 && f.pdMm > 45 && f.pdMm < 78) {
       this.s.push(f.pdMm); if (this.s.length > this.max) this.s.shift();
     }
     return this.pdMm;
@@ -322,7 +370,7 @@ export class PdTracker {
 
 /** Smooths a FaceMetric over time (position, scale, angles). */
 export class FaceSmoother {
-  private f = { x: new OneEuro(1.5, 0.03), y: new OneEuro(1.5, 0.03), s: new OneEuro(0.6, 0.01), yaw: new OneEuro(1, 0.02), pitch: new OneEuro(0.8, 0.02), roll: new OneEuro(1, 0.02), nu: new OneEuro(0.3, 0), no: new OneEuro(0.3, 0), ear: new OneEuro(0.3, 0) };
+  private f = { x: new OneEuro(1.5, 0.03), y: new OneEuro(1.5, 0.03), s: new OneEuro(0.6, 0.01), yaw: new OneEuro(1, 0.02), pitch: new OneEuro(0.8, 0.02), roll: new OneEuro(1, 0.02), nu: new OneEuro(0.3, 0), no: new OneEuro(0.3, 0), ear: new OneEuro(0.3, 0), nf: new OneEuro(0.3, 0), eu: new OneEuro(0.3, 0) };
   reset() { Object.values(this.f).forEach((x) => x.reset()); }
   next(m: FaceMetric, tMs: number): FaceMetric {
     const yaw = this.f.yaw.next(m.yawDeg, tMs), pitch = this.f.pitch.next(m.pitchDeg, tMs), roll = this.f.roll.next(m.rollDeg, tMs);
@@ -331,6 +379,7 @@ export class FaceSmoother {
       ...m, mid: { x: this.f.x.next(m.mid.x, tMs), y: this.f.y.next(m.mid.y, tMs) }, pxPerMm, distMm: (m.distMm * m.pxPerMm) / pxPerMm,
       yawDeg: yaw, pitchDeg: pitch, rollDeg: roll, R: eulerToR(yaw, pitch, roll),
       noseUpMm: this.f.nu.next(m.noseUpMm, tMs), noseOffMm: this.f.no.next(m.noseOffMm, tMs), earHalfMm: this.f.ear.next(m.earHalfMm, tMs),
+      noseFwdMm: m.noseFwdMm === undefined ? undefined : this.f.nf.next(m.noseFwdMm, tMs), earUpMm: m.earUpMm === undefined ? undefined : this.f.eu.next(m.earUpMm, tMs),
     };
   }
 }

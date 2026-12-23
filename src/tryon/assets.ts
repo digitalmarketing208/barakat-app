@@ -2,6 +2,7 @@
 // calibration. One manifest.json keyed by product handle sits next to the images at EXPO_PUBLIC_TRYON_ASSETS_URL.
 // No manifest, or no entry for a product: the screen falls back to the on-device cut-out (cutout.ts) and the old fit.
 import type { FrameSpec } from './fit3d';
+import { TRYON_ASSETS_URL } from '../config';
 
 export type TryOnAsset = { front: string; temple: string | null; spec: FrameSpec; tinted: boolean; review: boolean; /** lens-bridge-temple mm baked into the asset (from the metafields when it was built) */ mm?: [number, number, number] };
 type Entry = { front: string; temple?: string; spec: FrameSpec; lens?: { kind?: string }; review?: boolean; mm?: unknown };
@@ -30,7 +31,7 @@ let manifest: Promise<Record<string, unknown>> | null = null;
 let loadedFrom = '';
 
 /** The asset for a product handle, or null. Never throws: any failure means "no prepared asset". */
-export async function tryOnAsset(handle: string, base: string | undefined = process.env.EXPO_PUBLIC_TRYON_ASSETS_URL): Promise<TryOnAsset | null> {
+export async function tryOnAsset(handle: string, base: string | undefined = TRYON_ASSETS_URL): Promise<TryOnAsset | null> {
   if (!base || !/^https:\/\//.test(base)) return null;
   if (!manifest || loadedFrom !== base) {
     loadedFrom = base;

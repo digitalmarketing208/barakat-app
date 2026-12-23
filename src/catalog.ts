@@ -1,4 +1,4 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from './kit/Ion';
 import type { Key } from './i18n';
 
 export type Cat = { id: string; label: Key; icon: keyof typeof Ionicons.glyphMap; query: string; collection?: string };

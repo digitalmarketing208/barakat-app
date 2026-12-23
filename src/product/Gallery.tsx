@@ -2,7 +2,7 @@ import { noteGalleryImage } from '../catalog-offline/images';
 import React, { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { BackHandler, FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing, Extrapolation, SharedValue, cancelAnimation, interpolate, runOnJS, useAnimatedStyle, useSharedValue, withDecay, withSpring, withTiming,

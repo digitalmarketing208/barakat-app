@@ -1,7 +1,7 @@
 // Small shared UI for central screens. Colours and type from src/theme.ts; text via src/ui.tsx T.
 import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Linking, Pressable, StyleSheet, TextInput, TextInputProps, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import * as WebBrowser from 'expo-web-browser';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';

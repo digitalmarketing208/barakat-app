@@ -6,7 +6,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { useIsFocused } from '@react-navigation/native';
 import { Image } from 'expo-image';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { colors, radius } from '../theme';
 import { netState, subscribeNet } from '../net/status';
 import { useD } from '../discovery/strings';

@@ -6,7 +6,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from './kit/Ion';
 import { colors, font, radius } from './theme';
 import type { RootParams } from './types';
 import { getLang, useI18n } from './i18n';

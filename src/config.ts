@@ -266,19 +266,21 @@ export const REGION = { get code(): RegionCode { return active; } };
 /** Points every API client at the chosen country's store (falls back to Saudi Arabia when the UAE is not configured). */
 export function applyRegion(code: RegionCode) { setActiveCountry(code); }
 
-/** Try-on: folder with manifest.json + prepared frame cut-outs (EXPO_PUBLIC_TRYON_ASSETS_URL, https). Unset = on-device cut-out and the old fit. */
-export const TRYON_ASSETS_URL = process.env.EXPO_PUBLIC_TRYON_ASSETS_URL ?? '';
-/** New try-on (prepared assets, metafield sizes, iris scale): on only when the assets URL is set. Production leaves it unset. */
-export const TRYON_V2 = /^https:\/\//.test(TRYON_ASSETS_URL);
-/** Try-on test build (2.4.1-test): debug overlay, "Try-on test build" label, hidden still-photo test mode. Never in production. */
+/** Frame try-on assets: the manifest on Shopify Files (174 frames, updated in place; `v` only busts the CDN cache).
+ *  ON by default from 2.6.0. EXPO_PUBLIC_TRYON_ASSETS_URL overrides it; EXPO_PUBLIC_TRYON=0 switches the new try-on off. */
+export const TRYON_MANIFEST_DEFAULT = 'https://cdn.shopify.com/s/files/1/0620/6888/3755/files/tryon-manifest.json?v=1797951022';
+export const TRYON_ASSETS_URL = process.env.EXPO_PUBLIC_TRYON_ASSETS_URL || TRYON_MANIFEST_DEFAULT;
+/** True-scale frame try-on (prepared assets, real millimetres, iris scale). */
+export const TRYON_V2 = process.env.EXPO_PUBLIC_TRYON !== '0' && /^https:\/\//.test(TRYON_ASSETS_URL);
+/** Debug overlay + still-photo test screen (test builds only). */
 export const TRYON_TEST = process.env.EXPO_PUBLIC_TRYON_TEST === '1';
 /** Coloured-lens colour try-on textures on Shopify Files (uploaded 23 Dec 2026: 26 Lensme textures bo-lt-<key>.png + bo-lt-manifest.json).
  *  EXPO_PUBLIC_LENS_TRYON_URL overrides the folder. */
 export const LENS_TRYON_URL = (process.env.EXPO_PUBLIC_LENS_TRYON_URL || 'https://cdn.shopify.com/s/files/1/0620/6888/3755/files').replace(/\/+$/, '');
 export const lensManifestUrl = () => `${LENS_TRYON_URL}/bo-lt-manifest.json`;
 export const lensTextureUrl = (key: string) => `${LENS_TRYON_URL}/bo-lt-${key}.png`;
-/** Coloured-lens try-on: OFF until the owner's phone test (EXPO_PUBLIC_LENS_TRYON=1 turns it on). */
-export const LENS_TRYON = process.env.EXPO_PUBLIC_LENS_TRYON === '1' && /^https:\/\//.test(LENS_TRYON_URL);
+/** Coloured-lens try-on: ON by default from 2.6.0 (Beta label in the UI). EXPO_PUBLIC_LENS_TRYON=0 switches it off. */
+export const LENS_TRYON = process.env.EXPO_PUBLIC_LENS_TRYON !== '0' && /^https:\/\//.test(LENS_TRYON_URL);
 
 // ---- 2.5.0 feature flags (EAS env; defaults in brackets) ----
 const flag = (v: string | undefined, on: boolean) => (v === '1' ? true : v === '0' ? false : on);

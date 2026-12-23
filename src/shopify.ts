@@ -26,6 +26,8 @@ export type Product = {
   compareAtPriceRange?: { minVariantPrice: Money };
   options: { name: string; values: string[] }[];
   variants: Variant[];
+  /** Lens width, bridge, temple in mm (custom.lens_width / bridge_width / temple_width), when all three are set. */
+  mm?: [number, number, number];
 };
 export type Collection = { id: string; handle: string; title: string; image?: { url: string } | null };
 export type Cart = {
@@ -215,9 +217,16 @@ const CARD_FIELDS = `
   priceRange { minVariantPrice { amount currencyCode } maxVariantPrice { amount currencyCode } }
   compareAtPriceRange { minVariantPrice { amount currencyCode } }
   options { name values }
+  mmL: metafield(namespace: "custom", key: "lens_width") { value } mmB: metafield(namespace: "custom", key: "bridge_width") { value } mmT: metafield(namespace: "custom", key: "temple_width") { value }
   variants(first: 6) { nodes { id title availableForSale price { amount currencyCode } compareAtPrice { amount currencyCode } selectedOptions { name value } } }`;
-type RawCard = Omit<Product, 'images' | 'variants' | 'description'> & { variants: { nodes: Variant[] } };
-const shapeCard = (p: RawCard): Product => remember({ ...p, description: '', images: p.featuredImage ? [p.featuredImage] : [], variants: p.variants.nodes });
+type MmField = { value: string } | null | undefined;
+type RawCard = Omit<Product, 'images' | 'variants' | 'description' | 'mm'> & { variants: { nodes: Variant[] }; mmL?: MmField; mmB?: MmField; mmT?: MmField };
+/** Three positive millimetre values, or undefined. Pure, exported for tests. */
+export const mmOf = (l: MmField, b: MmField, t: MmField): [number, number, number] | undefined => {
+  const n = [l, b, t].map((f) => Math.round(parseFloat(String(f?.value ?? '').replace(/[^\d.]/g, ''))));
+  return n.every((v) => Number.isFinite(v) && v > 0 && v < 200) ? (n as [number, number, number]) : undefined;
+};
+const shapeCard = ({ mmL, mmB, mmT, ...p }: RawCard): Product => remember({ ...p, mm: mmOf(mmL, mmB, mmT), description: '', images: p.featuredImage ? [p.featuredImage] : [], variants: p.variants.nodes });
 
 type RawProduct = Omit<Product, 'images' | 'variants'> & { images: { nodes: Product['images'] }; variants: { nodes: Variant[]; pageInfo?: { hasNextPage: boolean; endCursor: string | null } } };
 const shape = (p: RawProduct): Product => ({ ...p, images: p.images.nodes, variants: p.variants.nodes });

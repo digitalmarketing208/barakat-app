@@ -36,7 +36,8 @@ for (const known of [true, false]) {
 {
   const m = measureFace(landmarks({ ...base, yaw: 20 }), { w: base.w, h: base.h })!; const l = solveLayers(m, frame);
   const nearT = l.left!.near ? l.left! : l.right!, farT = l.left!.near ? l.right! : l.left!;
-  ok(nearT.opacity > 0.95 && farT.opacity < 0.05, `yaw 20: near ${nearT.opacity.toFixed(2)} far ${farT.opacity.toFixed(2)}`);
+  // v3: with a face outline the far arm is drawn but clipped by the face; without a mask it is still switched off
+  ok(nearT.opacity > 0.95 && nearT.clip !== 'face' && farT.clip === 'face' && (farT.opacityNoMask ?? 1) < 0.05, `yaw 20: near ${nearT.opacity.toFixed(2)} far clip ${farT.clip} noMask ${farT.opacityNoMask}`);
   ok(nearT.lengthPx > 12 * l.pxPerMmFrame, `near arm has visible length ${(nearT.lengthPx / l.pxPerMmFrame).toFixed(1)} mm`);
   const m0 = measureFace(landmarks(base), { w: base.w, h: base.h })!; const l0 = solveLayers(m0, frame);
   ok(l0.left!.lengthPx < 25 * l0.pxPerMmFrame && near(l0.left!.lengthPx, l0.right!.lengthPx, 1), 'frontal arms are short, symmetric stubs');

@@ -3,7 +3,8 @@ import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, Almarai_300Light, Almarai_400Regular, Almarai_700Bold, Almarai_800ExtraBold } from '@expo-google-fonts/almarai';
+import { useFonts } from 'expo-font';
+import { fontFiles } from './src/fonts';
 import { I18nProvider } from './src/i18n';
 import { AuthProvider } from './src/auth';
 import { StoreProvider } from './src/store';
@@ -17,7 +18,7 @@ import { initCountry } from './src/country';
 import { startAttribution } from './src/lib/attribution/boot';
 
 export default function App() {
-  const [loaded, fontError] = useFonts({ Almarai_300Light, Almarai_400Regular, Almarai_700Bold, Almarai_800ExtraBold });
+  const [loaded, fontError] = useFonts(fontFiles);
   // The country (= which Shopify store) must be known before the cart, sign-in and catalog providers start.
   const [countryReady, setCountryReady] = React.useState(false);
   React.useEffect(() => { initCountry().catch(() => {}).finally(() => setCountryReady(true)); }, []);

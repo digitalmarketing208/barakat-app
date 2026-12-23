@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, font, radius, shadow } from '../theme';
@@ -216,5 +216,5 @@ const s = StyleSheet.create({
   del: { position: 'absolute', top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   delDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: alpha(colors.dark, 0.7), alignItems: 'center', justifyContent: 'center' },
   input: { minHeight: 50, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.sm, paddingHorizontal: 14, fontSize: 16, fontFamily: font.regular, color: colors.text, backgroundColor: colors.bg },
-  ic: { width: 40, height: 40, borderRadius: 20, backgroundColor: alpha(colors.red, 0.09), alignItems: 'center', justifyContent: 'center' },
+  ic: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center' },
 });

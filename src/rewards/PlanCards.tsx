@@ -4,7 +4,7 @@
 // product in the cart for the signed-in member; the Rewards server activates the plan when the paid order has the SKU.
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, font, radius } from '../theme';

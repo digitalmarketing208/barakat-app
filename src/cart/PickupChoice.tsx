@@ -3,7 +3,7 @@
 // Shopify checkout then offers the free rate «استلام من الفرع | Pick up from branch» (set up in Shopify shipping settings).
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import * as Location from 'expo-location';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';

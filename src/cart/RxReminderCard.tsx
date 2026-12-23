@@ -1,7 +1,7 @@
 // Persistent "send us your prescription" card shown inside a cart group (replaces the old add-time alert).
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, font, hit, radius } from '../theme';
 import { useI18n } from '../i18n';

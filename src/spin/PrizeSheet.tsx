@@ -1,7 +1,7 @@
 // Bottom sheet that shows a prize the server awarded: points, a single-use discount code, or the eye-test perk.
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';

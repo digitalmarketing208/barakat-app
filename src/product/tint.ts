@@ -9,10 +9,10 @@ export const alpha = (hex: string, a: number) => {
 
 export const tint = {
   white: colors.card,
-  redSoft: alpha(colors.red, 0.05),
-  redLine: alpha(colors.red, 0.25),
+  redSoft: colors.stage, // no pink tints (owner rule)
+  redLine: colors.line2,
   successSoft: alpha(colors.success, 0.1),
-  amberSoft: alpha(colors.amber, 0.18),
+  amberSoft: colors.goldSoft,
   scrim: alpha(colors.dark, 0.45),
   glass: alpha(colors.card, 0.92),
 };

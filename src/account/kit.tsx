@@ -2,14 +2,14 @@
 // Every colour comes from src/theme.ts; alpha() derives translucent shades from those tokens.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { FocusedStatusBar, T } from '../ui';
 
-/** '#RRGGBB' theme colour with opacity, e.g. alpha(colors.red, 0.1). */
+/** '#RRGGBB' theme colour with opacity, e.g. colors.stage. */
 export function alpha(hex: string, a: number): string {
   const h = hex.replace('#', '');
   const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
@@ -19,7 +19,7 @@ export function alpha(hex: string, a: number): string {
 /** Text/icon colour on red or black surfaces. */
 export const onBrand = colors.card;
 export const onBrandSoft = alpha(colors.card, 0.82);
-export const tintRed = alpha(colors.red, 0.09);
+export const tintRed = colors.stage;
 
 /** Local bilingual strings for screens that cannot add keys to src/i18n.tsx: L('عربي', 'English'). */
 export function useL() {

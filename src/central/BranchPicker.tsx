@@ -1,7 +1,7 @@
 // Collapsible branch picker (nearest first when location is allowed). Used by booking and Qitaf.
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { T } from '../ui';

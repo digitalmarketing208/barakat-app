@@ -2,7 +2,7 @@
 // Used inside OnboardingGate (outside the navigator), so legal texts open in a modal instead of a route.
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, gutter, radius } from '../theme';

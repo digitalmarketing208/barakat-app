@@ -3,7 +3,7 @@ import { BackHandler, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextSt
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, FadeIn, FadeOut, SlideInDown, SlideOutDown, runOnJS, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
 import { T } from '../ui';

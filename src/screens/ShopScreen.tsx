@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../kit/Ion';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, font, radius, shadow } from '../theme';
@@ -266,7 +266,7 @@ export default function ShopScreen() {
 
 const s = StyleSheet.create({
   tool: { minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', gap: 7 },
-  toolOn: { borderColor: colors.red, backgroundColor: alpha(colors.red, 0.06) },
+  toolOn: { borderColor: colors.red, backgroundColor: colors.stage },
   toolText: { fontFamily: font.bold, fontSize: 13.5, color: colors.text },
   count: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
   toggle: { padding: 0, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, gap: 2 },
