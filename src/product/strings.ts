@@ -46,7 +46,7 @@ const S = {
     readMore: 'اقرأ المزيد', readLess: 'أقل', deliveryRow: 'التوصيل والاستلام', returnsRow: 'الاسترجاع والضمان', sizeRow: 'دليل المقاسات',
     linkAsk: 'اسأل عن المنتج على واتساب', linkEyeTest: 'احجز فحص نظر مجاني',
     lensFrameOnly: 'الإطار فقط (بدون عدسات)', lensFrameOnlySub: 'تشتريه بدون تركيب عدسات', lensPopular: 'الأكثر طلباً', lensDiff: 'وش الفرق؟',
-    needLensBtn: 'اختر نوع العدسات', needRxBtn: 'أجب عن سؤال الوصفة', noRxHelp: 'ما عندك وصفة؟ فحص النظر مجاني في فروعنا', bookTest: 'احجز فحص نظر',
+    needLensBtn: 'اختر نوع العدسات', needRxBtn: 'أجب عن الوصفة', noRxHelp: 'ما عندك وصفة؟ فحص النظر مجاني في فروعنا', bookTest: 'احجز فحص نظر',
     askAlt: 'اسأل عن بديل', askAltMsg: 'مرحباً، هذا المنتج خلصت كميته، ممكن تقترحون لي بديل؟', similarOut: 'بدائل متوفرة', ratingCount: '{n} تقييم',
 
   },
@@ -91,7 +91,7 @@ const S = {
     readMore: 'Read more', readLess: 'Less', deliveryRow: 'Delivery and pickup', returnsRow: 'Returns and warranty', sizeRow: 'Size guide',
     linkAsk: 'Ask about this product on WhatsApp', linkEyeTest: 'Book a free eye test',
     lensFrameOnly: 'Frame only (no lenses)', lensFrameOnlySub: 'You buy it without fitted lenses', lensPopular: 'Most popular', lensDiff: 'What is the difference?',
-    needLensBtn: 'Choose your lens type', needRxBtn: 'Answer the prescription question', noRxHelp: 'No prescription? An eye test is free at our branches', bookTest: 'Book an eye test',
+    needLensBtn: 'Choose your lens type', needRxBtn: 'Prescription: yes or no?', noRxHelp: 'No prescription? An eye test is free at our branches', bookTest: 'Book an eye test',
     askAlt: 'Ask for an alternative', askAltMsg: 'Hello, this product is sold out. Can you suggest an alternative?', similarOut: 'Available alternatives', ratingCount: '{n} ratings',
 
   },
