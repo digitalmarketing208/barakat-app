@@ -236,7 +236,7 @@ export function SearchField({ value, onPress, onClear }: { value?: string; onPre
   const { row } = useDir();
   const d = useD();
   return (
-    <PressableScale to={0.98} onPress={() => { haptic.tap(); onPress(); }} accessibilityRole="search" accessibilityLabel={value || t('searchPh')}
+    <PressableScale testID="home-search" to={0.98} onPress={() => { haptic.tap(); onPress(); }} accessibilityRole="search" accessibilityLabel={value || t('searchPh')}
       style={[s.pill, { flexDirection: row }]}>
       <Ionicons name="search" size={24} color={colors.muted} />
       <T numberOfLines={1} style={{ flex: 1, fontSize: 16, color: value ? colors.ink : colors.muted }}>{value || t('searchPh')}</T>

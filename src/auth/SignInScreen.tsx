@@ -2,9 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import Ionicons from '../kit/Ion';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, font, radius, shadow } from '../theme';
+import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { FocusedStatusBar, T } from '../ui';
 import { AUTH } from './config';
@@ -69,20 +68,20 @@ export default function SignInScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <FocusedStatusBar style="light" />
+      <FocusedStatusBar style="dark" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 28 }} keyboardShouldPersistTaps="handled" bounces={false}>
-        <LinearGradient colors={[colors.dark, colors.black]} style={{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: 34, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
+        <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 8 }}>
           <View style={{ flexDirection: row }}>
             <Pressable onPress={leave} style={st.close} hitSlop={8} accessibilityRole="button" accessibilityLabel={s('back')}>
-              <Ionicons name={rtl ? 'chevron-forward' : 'chevron-back'} size={22} color={colors.card} />
+              <Ionicons name="close" size={24} color={colors.ink} />
             </Pressable>
           </View>
-          <Image source={require('../../assets/brand/logo-lockup-white.png')} style={{ width: 200, height: 29, alignSelf: 'center', marginTop: 10 }} contentFit="contain" accessibilityLabel={t('a11yLogo')} />
-          <T style={{ color: colors.card, fontFamily: font.black, fontSize: 24, textAlign: 'center', marginTop: 22 }}>{s('welcome')}</T>
-          <T style={{ color: colors.beige, fontSize: 14, textAlign: 'center', marginTop: 6 }}>{s('welcomeSub')}</T>
-        </LinearGradient>
+          <Image source={require('../../assets/brand/logo-lockup-color.png')} style={{ width: 180, height: 26, alignSelf: rtl ? 'flex-end' : 'flex-start', marginTop: 12 }} contentFit="contain" accessibilityLabel={t('a11yLogo')} />
+          <T style={{ color: colors.ink, fontFamily: font.bold, fontSize: 24, lineHeight: 34, marginTop: 18 }}>{s('welcome')}</T>
+          <T style={{ color: colors.muted, fontSize: 15, marginTop: 4 }}>{s('welcomeSub')}</T>
+        </View>
 
-        <View style={[st.sheet, shadow]}>
+        <View style={st.sheet}>
           {benefits.map(([icon, key]) => (
             <View key={key} style={{ flexDirection: row, alignItems: 'center', gap: 10 }}>
               <View style={st.tick}><Ionicons name={icon} size={16} color={colors.red} /></View>
@@ -127,9 +126,9 @@ export default function SignInScreen() {
 }
 
 const st = StyleSheet.create({
-  close: { width: 44, height: 44, borderRadius: 22, backgroundColor: alpha(colors.card, 0.14), alignItems: 'center', justifyContent: 'center' },
-  sheet: { marginHorizontal: 20, marginTop: -18, backgroundColor: colors.card, borderRadius: radius.md, padding: 16, gap: 12 },
+  close: { width: 44, height: 44, borderRadius: 22, marginHorizontal: -10, alignItems: 'center', justifyContent: 'center' },
+  sheet: { marginHorizontal: 16, marginTop: 12, backgroundColor: colors.card, borderRadius: radius.md, padding: 16, gap: 12, borderWidth: 1, borderColor: colors.line },
   tick: { width: 30, height: 30, borderRadius: 15, backgroundColor: tintRed, alignItems: 'center', justifyContent: 'center' },
-  btn: { minHeight: 54, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 22 },
+  btn: { minHeight: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 22 },
   rule: { flex: 1, height: 1, backgroundColor: colors.line },
 });

@@ -46,6 +46,10 @@ const push: [string, string, Record<string, unknown>?][] = [
   ['barakat://try-in-branch', 'TryInBranch'],
   ['barakat://assistant', 'Assistant'],
   ['barakat://photo-search', 'PhotoSearch'],
+  // 2.6.0: try-on and branches are full-screen routes (they were tabs until 2.5).
+  ['barakat://try-on', 'TryOn'],
+  ['barakat://try-on/selfie-sl2927-59', 'TryOn', { handle: 'selfie-sl2927-59' }],
+  ['barakat://pages/branches', 'Branches'],
 ];
 for (const [url, name, params] of push) {
   test('push ' + url, () => {

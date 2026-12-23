@@ -2,7 +2,7 @@
   "expo": {
     "name": "Barakat Optical",
     "slug": "barakat-optical",
-    "version": "2.5.0",
+    "version": "2.6.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -64,7 +64,7 @@
         ],
         "NSPrivacyTracking": false
       },
-      "buildNumber": "250"
+      "buildNumber": "260"
     },
     "android": {
       "package": "sa.com.barakatoptical.app",
@@ -183,7 +183,7 @@
         }
       ],
       "allowBackup": false,
-      "versionCode": 250
+      "versionCode": 260
     },
     "web": {
       "favicon": "./assets/favicon.png"

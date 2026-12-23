@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Platform, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import Ionicons from '../kit/Ion';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -14,7 +14,8 @@ import type { Product } from '../shopify';
 import type { RootParams, TabParams } from '../types';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShopLanding } from '../discovery/ShopLanding';
-import { AppBar, IconButton } from '../ui';
+import { AppBar, BetaTag, IconButton } from '../ui';
+import { LENS_TRYON } from '../config';
 import { Icon } from '../kit/Icon';
 import { useCatalog } from '../discovery/useCatalog';
 import { Filters, NO_FILTERS, SIZES, countActive, hasSizeFilter, sizeOf } from '../discovery/filters';
@@ -153,6 +154,7 @@ export default function ShopScreen() {
   const grid = view === 'grid';
   // Nothing chosen yet: the Shop landing (categories, sale, brands). Anything chosen: the product list (PLP).
   const landing = !text && !cat && !col && active === 0;
+  const lensList = cat === 'lenses' || /colou?red|lensme|contact-lens/i.test(col ?? '');
   const plpTitle = col ? colTitle || t('tabShop') : cat ? t(CATEGORIES.find((c) => c.id === cat)?.label ?? 'tabShop') : text ? `“${text}”` : t('tabShop');
   const renderItem = useCallback(({ item, index }: { item: Product; index: number }) => {
     const base = grid ? <ProductCard p={item} width={COL_W} onOpen={openProduct} /> : <ProductRow p={item} onOpen={openProduct} />;
@@ -257,6 +259,20 @@ export default function ShopScreen() {
           onScroll={onScroll} scrollEventThrottle={16}
           onEndReached={loadMore} onEndReachedThreshold={0.7}
           initialNumToRender={6} maxToRenderPerBatch={8} windowSize={9} removeClippedSubviews={Platform.OS === 'android'}
+          ListHeaderComponent={lensList && LENS_TRYON ? (
+            <Pressable testID="plp-lens-tryon" onPress={() => nav.navigate('LensTryOn', { handle: 'colored-contact-lenses-lensme-honey' })} accessibilityRole="button"
+              style={{ marginHorizontal: 16, padding: 14, borderRadius: radius.md, backgroundColor: colors.red, flexDirection: row, alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}><Icon name="eye" size={24} color={colors.red} /></View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <View style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
+                  <Text style={{ fontFamily: font.bold, fontSize: 15, lineHeight: 24, color: white }}>{lang === 'ar' ? 'جرّب اللون على عينك' : 'Try the colour on your eye'}</Text>
+                  <BetaTag onDark />
+                </View>
+                <Text style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: white, textAlign: flip ? 'right' : 'left' }}>{lang === 'ar' ? 'بصورة سيلفي، قبل أن تطلب' : 'With a selfie, before you order'}</Text>
+              </View>
+              <View style={{ height: 44, paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: font.bold, fontSize: 15, color: colors.ink }}>{lang === 'ar' ? 'جرّب الآن' : 'Try now'}</Text></View>
+            </Pressable>
+          ) : null}
           renderItem={renderItem}
           ListEmptyComponent={loading ? skeleton : <Empty icon="search-outline" text={t('noResults')} sub={d('tryOther')} />}
           ListFooterComponent={footer}
