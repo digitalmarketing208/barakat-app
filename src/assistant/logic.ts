@@ -45,7 +45,7 @@ export const hoursText = (lang: 'ar' | 'en') => (lang === 'ar' ? 'السبت إ�
 type Two = { ar: string; en: string };
 /** Every fixed line the assistant can say (so the no-promise test can read them all). */
 export const COPY = {
-  welcome: { ar: 'أهلاً بك في نظارات البركات. أنا مساعد البركات، مساعد آلي أجيبك في أي وقت', en: 'Welcome to نظارات البركات. I am the Barakat assistant, an automated helper that answers any time' },
+  welcome: { ar: 'أهلاً بك في نظارات البركات. أنا مساعد البركات، مساعد آلي أجيبك في أي وقت', en: 'Welcome to Barakat Optical. I am the Barakat assistant, an automated helper that answers any time' },
   ask: { ar: 'بماذا أساعدك؟', en: 'How can I help?' },
   hint: { ar: 'عندك صورة نظارة؟ أرسلها من زر الكاميرا. ولمحادثة موظف اكتب «موظف»', en: 'Have a photo of a frame? Send it with the camera button. To talk to a person, type "agent"' },
   footer: { ar: 'مساعد آلي وقد يخطئ. السعر والتوفر النهائيان على صفحة المنتج وفي الفرع', en: 'Automated assistant, it can make mistakes. Final price and availability are on the product page and in the branch' },

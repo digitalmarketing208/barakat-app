@@ -6,7 +6,7 @@ import { useI18n } from '../i18n';
 const ar = {
   account: 'حسابي', signIn: 'تسجيل الدخول', signOut: 'تسجيل الخروج', back: 'رجوع', save: 'حفظ', cancel: 'إلغاء', edit: 'تعديل', remove: 'حذف', add: 'إضافة', retry: 'إعادة المحاولة',
   entrySignedOut: 'سجّل دخولك', entrySignedOutSub: 'طلباتك وعناوينك ووصفاتك في مكان واحد', entrySignedInSub: 'الملف الشخصي والطلبات والعناوين',
-  welcome: 'أهلاً بك في بركات', welcomeSub: 'سجّل دخولك مرة واحدة لتتابع طلباتك وتُكمل الشراء أسرع',
+  welcome: 'أهلاً بك في نظارات البركات', welcomeSub: 'سجّل دخولك مرة واحدة لتتابع طلباتك وتُكمل الشراء أسرع',
   benefit1: 'تتبّع طلباتك وأعد طلبها بضغطة', benefit2: 'عناوينك محفوظة لإتمام شراء أسرع', benefit3: 'وصفاتك الطبية محفوظة بأمان على جوالك',
   withEmail: 'المتابعة بالبريد الإلكتروني', withShop: 'المتابعة عبر Shop', withGoogle: 'المتابعة عبر Google',
   emailNote: 'نرسل رمزاً لمرة واحدة إلى بريدك. بدون كلمة مرور.',
@@ -45,7 +45,7 @@ const ar = {
 const en: Record<keyof typeof ar, string> = {
   account: 'My account', signIn: 'Sign in', signOut: 'Sign out', back: 'Back', save: 'Save', cancel: 'Cancel', edit: 'Edit', remove: 'Delete', add: 'Add', retry: 'Try again',
   entrySignedOut: 'Sign in', entrySignedOutSub: 'Your orders, addresses and prescriptions in one place', entrySignedInSub: 'Profile, orders and addresses',
-  welcome: 'Welcome to Barakat', welcomeSub: 'Sign in once to follow your orders and check out faster',
+  welcome: 'Welcome to Barakat Optical', welcomeSub: 'Sign in once to follow your orders and check out faster',
   benefit1: 'Track your orders and reorder in one tap', benefit2: 'Saved addresses for a faster checkout', benefit3: 'Your prescriptions kept safely on your phone',
   withEmail: 'Continue with email', withShop: 'Continue with Shop', withGoogle: 'Continue with Google',
   emailNote: 'We send a one-time code to your email. No password.',

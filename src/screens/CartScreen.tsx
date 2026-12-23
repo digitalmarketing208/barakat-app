@@ -20,7 +20,7 @@ import { Fulfilment, StockMap, fulfilmentOf, pickupAttributes } from '../branchS
 import { fetchCartStock } from '../branchStock/api';
 import { CartLensUpgrade, lensByHandle } from '../upsell/Slots';
 import { upsellTag } from '../upsell/logic';
-import { lensName, useLensAddons } from '../LensPicker';
+import { LENSES, lensName, useLensAddons } from '../LensPicker';
 import { visible } from '../catalog/visibility';
 import { cartTotals, checkoutUrlLang, isYes } from '../cart/logic';
 import { earnFor, useEarnRate } from '../rewards/earn';
@@ -527,7 +527,10 @@ const GroupCard = memo(function GroupCard({ g, busy, onQty, onRemove, onSave, on
   const s = useS();
   const l = g.main;
   const orphanLens = isLensLine(l);
-  const lensName = attr(l, 'Lens') ?? g.lens?.merchandise.product.title;
+  // The Lens attribute is saved in the language used at add time: show the known packages in the current language.
+  const lensRaw = attr(l, 'Lens');
+  const known = lensRaw ? LENSES.find((x) => x.ar === lensRaw || x.en === lensRaw) : undefined;
+  const lensName = (known ? (rtl ? known.ar : known.en) : lensRaw) ?? g.lens?.merchandise.product.title;
   const rx = attr(l, 'Prescription');
   const price = (m: { amount: string }) => `${money(m)} ${t('sar')}`;
   const extra = (l.attributes ?? []).filter((a) => !a.key.startsWith('_') && a.value && !['Lens', 'Prescription', 'For frame'].includes(a.key));
