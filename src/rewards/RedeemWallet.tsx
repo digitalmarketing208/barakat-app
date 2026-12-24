@@ -128,7 +128,6 @@ export function RedeemWallet({ client, member, cfg, offline, cachedAt, onChanged
         <>
           <T style={{ fontFamily: font.bold }}>{t.confirmTitle}</T>
           <T>{t.discountValue}: <Text style={s.bold}>{fmt(t.sarAmount, { v: nf(discountSar(points, cfg)) })}</Text> · {nf(points)} {t.points}</T>
-          <Small>{t.qitaf}</Small>
           <ErrLine msg={err} />
           <Btn label={bio ? t.confirmBio : t.confirmOk} icon={bio ? 'finger-print' : 'checkmark'} onPress={() => { void start(); }} busy={busy} disabled={offline} />
           <Btn kind="link" label={t.back} onPress={() => { setErr(''); setStep('pick'); }} disabled={busy} />

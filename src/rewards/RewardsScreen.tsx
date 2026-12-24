@@ -344,7 +344,6 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
                 </View>
               </FadeIn>
             ))}
-            <Small>{t.qitaf}</Small>
           </Card>
           {phase === 'mobile' ? (
             <Card>
@@ -468,7 +467,6 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
                     <Btn kind="link" label={t.anotherRedeem} onPress={() => { setResult(null); setRStep('pick'); void onRefresh(); }} />
                   </>
                 )}
-                <Small>{t.qitaf}</Small>
               </Card>
 } />
             </FadeIn>

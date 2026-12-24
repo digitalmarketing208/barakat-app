@@ -53,7 +53,6 @@ export const linking: LinkingOptions<RootParams> = {
       OrderTrack: 'account/orders/:order?',
       Insurance: 'pages/insurance-check',
       RateUs: 'pages/rate-us',
-      Qitaf: 'qitaf',
       Legal: 'legal/:doc',
       LensTryOn: 'lens-try-on/:handle',
       TryInBranch: 'try-in-branch',

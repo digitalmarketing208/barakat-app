@@ -1,4 +1,4 @@
-// Collapsible branch picker (nearest first when location is allowed). Used by booking and Qitaf.
+// Collapsible branch picker (nearest first when location is allowed). Used by booking.
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '../kit/Ion';

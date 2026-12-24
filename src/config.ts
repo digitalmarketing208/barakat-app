@@ -37,8 +37,6 @@ export type CountryFeatures = {
   rewards: boolean;
   /** ZATCA e-invoice QR receipt scan (Saudi tax authority) */
   receiptScan: boolean;
-  /** Qitaf (STC) points */
-  qitaf: boolean;
   /** Saudi Post National Address lookup */
   nationalAddress: boolean;
   /** Saudi insurance (CCHI) eyewear cover check */
@@ -100,7 +98,7 @@ const SA: StoreConfig = {
   contact: { whatsapp: '9668001248882', hotline: '8001248882', hotlineDisplay: '800 124 8882', email: 'ask@barakatoptical.com.sa' },
   branchesUrl: env(process.env.EXPO_PUBLIC_BRANCHES_URL),
   bundledBranches: true,
-  features: { rewards: true, receiptScan: true, qitaf: true, nationalAddress: true, insurance: true, offlineCatalog: true },
+  features: { rewards: true, receiptScan: true, nationalAddress: true, insurance: true, offlineCatalog: true },
   tbc: [],
 };
 
@@ -134,7 +132,7 @@ const AE: StoreConfig = {
   branchesUrl: env(process.env.EXPO_PUBLIC_AE_BRANCHES_URL),
   bundledBranches: false,
   // Saudi-only programmes stay off in the UAE.
-  features: { rewards: false, receiptScan: false, qitaf: false, nationalAddress: false, insurance: false, offlineCatalog: false },
+  features: { rewards: false, receiptScan: false, nationalAddress: false, insurance: false, offlineCatalog: false },
   tbc: ['freeDeliveryOver', 'priceBuckets', 'contact.hotline', 'contact.whatsapp'],
 };
 
@@ -225,8 +223,6 @@ export const CENTRAL = {
   bookingUrl: process.env.EXPO_PUBLIC_BOOKING_URL ?? '',
   /** Customer Support Board Apps Script web app /exec URL (POST rpc publicTrackOrder) */
   supportBoardUrl: process.env.EXPO_PUBLIC_SUPPORT_BOARD_URL ?? '',
-  /** Qitaf requests go through the Rewards Worker (POST /qitaf/request); the Zapier hook URL and key live there as secrets. */
-  get qitafEnabled() { return process.env.EXPO_PUBLIC_QITAF === '1' && feature('qitaf'); },
   /** remote branches JSON of the active country (same shape as src/data/branches.json) */
   get branchesUrl() { return activeStore().branchesUrl; },
 };

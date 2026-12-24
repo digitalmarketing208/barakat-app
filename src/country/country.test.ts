@@ -24,7 +24,7 @@ async function main() {
   ok(STORES.AE.enabled && enabledCountries().join() === 'SA,AE', 'AE enabled with domain + token');
   const off = { SA: STORES.SA, AE: { ...STORES.AE, enabled: false } };
   ok(enabledCountries(off).join() === 'SA', 'AE off without config');
-  ok(!STORES.AE.features.rewards && !STORES.AE.features.qitaf && !STORES.AE.features.receiptScan && !STORES.AE.features.nationalAddress && !STORES.AE.features.offlineCatalog, 'Saudi-only features off in AE');
+  ok(!STORES.AE.features.rewards && !STORES.AE.features.receiptScan && !STORES.AE.features.nationalAddress && !STORES.AE.features.offlineCatalog, 'Saudi-only features off in AE');
   ok(Object.values(STORES.SA.features).every(Boolean), 'all features on in SA');
   ok(STORES.AE.contact.whatsapp === '971500000000' && STORES.AE.contact.hotline === '', 'AE WhatsApp from env, hotline placeholder empty');
   ok(STORES.AE.branchesUrl === '' && !STORES.AE.bundledBranches, 'AE has no branches until a URL is set');

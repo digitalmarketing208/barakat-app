@@ -173,7 +173,6 @@ export const LEGAL_DOCS: Record<LegalDocId, { ar: LegalText; en: LegalText }> = 
           'قد تكون الجائزة نقاطاً أو رمز خصم لمرة واحدة أو مزية فحص نظر، وليست قابلة للتحويل أو الاستبدال بالنقد.',
           'رمز الخصم لمرة واحدة ويسري حتى انتهاء صلاحيته المعروضة، وقد يتطلب حداً أدنى للطلب.',
         ] },
-        { h: 'النقاط وقطاف', p: ['لا يجوز الجمع بين نقاط البركات وقطاف في الفاتورة نفسها. تُستخدم إحداهما فقط في كل فاتورة.'] },
         { h: 'التعديل والإيقاف', p: ['يحق لنا تغيير اللعبة أو جوائزها أو شروطها أو إيقافها مؤقتاً أو نهائياً في أي وقت، وسنعلن ذلك في التطبيق.'] },
         { h: 'الخصوصية والتواصل', p: ['نستخدم معرّف الجهاز ورقم الجوال لتطبيق حد الدورات ومنع إساءة الاستخدام، وفق سياسة الخصوصية. للاستفسار: الخط الساخن \u2066800 124 8882\u2069.'] },
       ],
@@ -192,7 +191,6 @@ export const LEGAL_DOCS: Record<LegalDocId, { ar: LegalText; en: LegalText }> = 
           'A prize may be points, a single-use discount code or an eye-test perk. Prizes cannot be transferred or exchanged for cash.',
           'A discount code can be used once and is valid until the expiry shown, and it may need a minimum order.',
         ] },
-        { h: 'Points and Qitaf', p: ['Barakat points and Qitaf can never be combined on one invoice. Only one of them can be used on each invoice.'] },
         { h: 'Changes and stopping', p: ['We may change the game, its prizes or these terms, or pause or stop it, at any time. We will announce this in the app.'] },
         { h: 'Privacy and contact', p: ['We use a device identifier and your mobile number to apply the spin limit and prevent abuse, as set out in the privacy policy. Questions: hotline 800 124 8882.'] },
       ],
@@ -226,7 +224,6 @@ export const LEGAL_DOCS: Record<LegalDocId, { ar: LegalText; en: LegalText }> = 
           'يمكن لما يصل إلى 5 أرقام جوال مشاركة رصيد واحد وفئة واحدة، ويوافق مالك الحساب على الاستبدال.',
           'خطط بركات بلس وبركات ماكس سنوية ومدفوعة مسبقاً، وتظهر مزاياها وسعرها في التطبيق وقد تتغير.',
         ] },
-        { h: 'قطاف', p: ['قطاف منفصل عن نقاط البركات. تستخدم الفاتورة الواحدة إحداهما فقط ولا يجوز الجمع بينهما.'] },
         { h: 'التعديل والإيقاف', p: [
           'يحق لنا تعديل قواعد البرنامج أو تجميده أو إيقافه، وسنعلن ذلك في التطبيق. في حال الاحتيال أو إساءة الاستخدام يمكننا إلغاء النقاط وإغلاق الحساب.',
           'للاستفسار: الخط الساخن \u2066800 124 8882\u2069.',
@@ -261,7 +258,6 @@ export const LEGAL_DOCS: Record<LegalDocId, { ar: LegalText; en: LegalText }> = 
           'Up to 5 mobile numbers can share one balance and one tier, and the account owner approves redemptions.',
           'Barakat Plus and Barakat Max are annual, prepaid plans. Their benefits and price are shown in the app and may change.',
         ] },
-        { h: 'Qitaf', p: ['Qitaf is separate from Barakat points. One invoice uses one of them only, never both.'] },
         { h: 'Changes and stopping', p: [
           'We may change, freeze or stop the program, and we will announce it in the app. In case of fraud or misuse we may cancel points and close the account.',
           'Questions: hotline 800 124 8882.',

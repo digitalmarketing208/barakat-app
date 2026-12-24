@@ -63,7 +63,7 @@ export function ListRow({ icon, title, sub, onPress, tone = colors.red }: {
   );
 }
 
-/** Note with an icon, e.g. the Qitaf rule or a WhatsApp hint. */
+/** Note with an icon, e.g. a WhatsApp hint. */
 export function Note({ icon = 'information-circle', text, tone = colors.maroon }: { icon?: keyof typeof Ionicons.glyphMap; text: string; tone?: string }) {
   const { row } = useI18n();
   return (

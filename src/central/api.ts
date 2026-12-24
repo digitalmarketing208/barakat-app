@@ -1,7 +1,6 @@
-// HTTP calls to Barakat central systems (Apps Script web apps and the Qitaf Zapier hook).
+// HTTP calls to Barakat central systems (Apps Script web apps).
 // No secrets: URLs come from EXPO_PUBLIC_* env (src/config.ts CENTRAL). 10s timeout. Callers fall back to WhatsApp.
 import { CENTRAL } from '../config';
-import { REWARDS_API, readToken } from '../rewards/session';
 import { fromBoardTrack, type Tracked } from './orderStatus';
 
 const TIMEOUT_MS = 10000;
@@ -53,39 +52,6 @@ export type BookingRequest = {
 export const bookingEnabled = () => !!CENTRAL.bookingUrl;
 /** Eye-test / hearing-test booking. Success needs a JSON `{ ok: true }` (Apps Script returns HTML on script errors). */
 export const postBooking = (b: BookingRequest) => postJson(CENTRAL.bookingUrl, b, (j) => !!j && j.ok === true);
-
-export type QitafRequest = {
-  name: string; mobile: string;
-  /** online order number, or '' when the purchase was in a branch */
-  order: string;
-  /** branch shop code for in-store purchases ('' for online) */
-  branch: string;
-  points: number;
-  lang: 'ar' | 'en';
-  source: 'app';
-};
-export const qitafEnabled = () => CENTRAL.qitafEnabled;
-/** Sent through the Rewards Worker with the member's token. Not a member / signed out → reason 'off' (screen falls back to WhatsApp). */
-export async function postQitaf(q: QitafRequest): Promise<SendResult> {
-  if (!CENTRAL.qitafEnabled) return { ok: false, reason: 'off' };
-  const token = await readToken().catch(() => null);
-  if (!token) return { ok: false, reason: 'off' };
-  try {
-    return await withTimeout(async (signal) => {
-      const res = await fetch(`${REWARDS_API}/qitaf/request`, {
-        method: 'POST', signal,
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify(q),
-      });
-      if (res.status === 401) return { ok: false, reason: 'off' } as const;
-      const j = await readJson(res);
-      if (!res.ok || !j || j.ok !== true) return { ok: false, reason: 'rejected' } as const;
-      return { ok: true, ref: typeof j.ref === 'string' ? j.ref : undefined } as const;
-    });
-  } catch {
-    return { ok: false, reason: 'network' };
-  }
-}
 
 export const boardEnabled = () => !!CENTRAL.supportBoardUrl;
 /**

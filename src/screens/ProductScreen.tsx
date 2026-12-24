@@ -19,6 +19,7 @@ import { NetworkError, NewLine, Product, ShopifyConfigError, Variant, fetchProdu
 import { saveRx } from '../account/rxStore';
 import { onReconnect } from '../net/status';
 import { EMPTY_LENS, allLenses, LensPicker, LensState, isBasic, lensError, lensName, useLensAddons } from '../LensPicker';
+import { emptyManualRx, manualRxAttrs } from '../rx/manualRx';
 import { whatsapp } from '../links';
 import { LENS_TRYON, SITE, UPSELL, sitePage } from '../config';
 import { hasTryOn, tryOnKnown, useTryOnIndex } from '../tryon/index';
@@ -342,6 +343,9 @@ export default function ProductScreen() {
     if (incomplete) { showLensErr(incomplete); return; }
     const lens = needsLens && paidLens ? lensState.lens : null;
     if (lens && !addon) { showLensErr(s('lensAddonFail')); return; }
+    // Typed prescription: same frame-line keys as the website lens flow ("Right eye", "Left eye", "PD"; plus "ADD").
+    const typed = needsLens && lensState.rx === 'yes' && lensState.rxMode === 'type';
+    const rxAttrs = typed ? manualRxAttrs(lensState.manual ?? emptyManualRx(), lang) : [];
     setAdding(true);
     try {
       if (lens && addon) {
@@ -351,7 +355,8 @@ export default function ProductScreen() {
           { variantId: variant.id, quantity: 1, attributes: [
             { key: 'Lens', value: lensName(lens, lang) },
             // The photo is not uploaded with the order: it is kept on the phone and sent on WhatsApp (prompt below).
-            { key: 'Prescription', value: lensState.rx === 'yes' ? 'Yes (photo via WhatsApp)' : lensState.rx === 'later' ? 'Yes (send later via WhatsApp 800 124 8882)' : 'No' },
+            { key: 'Prescription', value: typed ? 'Yes (typed in the app)' : lensState.rx === 'yes' ? 'Yes (photo via WhatsApp)' : lensState.rx === 'later' ? 'Yes (send later via WhatsApp 800 124 8882)' : 'No' },
+            ...rxAttrs,
             { key: '_group', value: group }] },
           { variantId: addon.variantId, quantity: 1, attributes: [
             { key: 'For frame', value: variant.title && !isDefaultTitle(variant.title) ? `${p.title} - ${variant.title}` : p.title },
@@ -362,12 +367,13 @@ export default function ProductScreen() {
         // Basic lenses are included in the frame price: no extra line, just the choice recorded on the frame.
         await addLines([{ variantId: variant.id, quantity: 1, attributes: [
           { key: 'Lens', value: lensState.lens ? lensName(lensState.lens, lang) : '-' },
-          { key: 'Prescription', value: lensState.rx === 'yes' ? 'Yes' : lensState.rx === 'later' ? 'Yes (send later via WhatsApp 800 124 8882)' : 'No' }] }]);
+          { key: 'Prescription', value: typed ? 'Yes (typed in the app)' : lensState.rx === 'yes' ? 'Yes' : lensState.rx === 'later' ? 'Yes (send later via WhatsApp 800 124 8882)' : 'No' },
+          ...rxAttrs] }]);
       } else {
         await addToCart(variant.id);
       }
       // Keep the picked prescription photo in "My prescriptions" so it is ready to send.
-      if (needsLens && lensState.rx === 'yes' && lensState.rxUri) saveRx(lensState.rxUri).catch(() => {});
+      if (needsLens && lensState.rx === 'yes' && !typed && lensState.rxUri) saveRx(lensState.rxUri).catch(() => {});
       flashAdded();
     } catch (e) {
       setAddErr(true);

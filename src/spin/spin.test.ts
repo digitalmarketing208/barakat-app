@@ -240,7 +240,7 @@ async function main() {
     const all = JSON.stringify(spinStrings);
     assert.ok(!all.includes('للبصريات'));
     assert.ok(!/559071446/.test(all));
-    assert.equal(spinStrings.en.note, 'Free game, no purchase needed. Points and Qitaf are never combined on one invoice.');
+    assert.equal(spinStrings.en.note, 'Free game, no purchase needed.');
   });
 
   console.log(`spin tests: ${passed} passed`);

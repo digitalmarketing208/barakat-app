@@ -16,6 +16,8 @@ import { whatsapp } from './links';
 import { sText, useS } from './product/strings';
 import { CONTACT, SITE, activeStore, feature, showInsuranceCheck } from './config';
 import { currencyLabel } from './country/money';
+import { ManualRx, emptyManualRx, manualRxIssue } from './rx/manualRx';
+import { ManualRxForm } from './rx/ManualRxForm';
 
 export type Lens = { handle: string; /** unused: the price is always read from Shopify */ price: number; ar: string; en: string; descAr: string; descEn: string };
 export const LENSES: Lens[] = [
@@ -30,9 +32,10 @@ export const LENSES: Lens[] = [
 export const LENS_TAG = 'app-lens-addon';
 export const isBasic = (l: Lens | null) => !l;
 
-/** rx: 'yes' = photo now, 'later' = send later on WhatsApp (800 124 8882), 'no' = no prescription. */
-export type LensState = { lens: Lens | null; rx: 'yes' | 'later' | 'no' | null; rxUri: string | null };
-export const EMPTY_LENS: LensState = { lens: null, rx: null, rxUri: null };
+/** rx: 'yes' = has a prescription now (rxMode 'photo' = photo via WhatsApp, 'type' = typed numbers in `manual`),
+ *  'later' = send later on WhatsApp (800 124 8882), 'no' = no prescription. */
+export type LensState = { lens: Lens | null; rx: 'yes' | 'later' | 'no' | null; rxUri: string | null; rxMode?: 'photo' | 'type'; manual?: ManualRx };
+export const EMPTY_LENS: LensState = { lens: null, rx: null, rxUri: null, rxMode: 'photo' };
 export type Addon = { product: Product; variantId: string; price: number };
 export type Addons = Record<string, Addon | null>;
 
@@ -101,6 +104,10 @@ export function lensError(state: LensState, lang: string): string | null {
   const ar = lang === 'ar';
   if (!state.lens) return ar ? 'اختر نوع العدسات للمتابعة' : 'Please choose a lens type to continue';
   if (!state.rx) return ar ? 'هل لديك وصفة طبية؟ اختر نعم أو لا' : 'Do you have a prescription? Choose yes or no';
+  if (state.rx === 'yes' && state.rxMode === 'type') {
+    const issue = manualRxIssue(state.manual ?? emptyManualRx());
+    if (issue) return ar ? issue.ar : issue.en;
+  }
   return null;
 }
 /** Shows the incomplete-selection alert; returns true when the selection is incomplete. */
@@ -239,6 +246,26 @@ function LensPickerImpl({ addons, value, onChange, productHandle, error, errorTi
       </>)}
 
       {value.rx === 'yes' && (
+        <View accessibilityRole="radiogroup" style={{ flexDirection: row, gap: 8 }}>
+          {(['photo', 'type'] as const).map((m) => {
+            const on = (value.rxMode ?? 'photo') === m;
+            const label = m === 'photo' ? (ar ? 'ارفع صورة الوصفة' : 'Upload a photo') : (ar ? 'أدخل القياسات' : 'Type the numbers');
+            return (
+              <Pressable key={m} testID={`rx-mode-${m}`} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={label}
+                onPress={() => onChange({ ...value, rxMode: m, manual: m === 'type' ? value.manual ?? emptyManualRx() : value.manual })}
+                style={[st.yn, { flexDirection: row }, on && { borderColor: colors.red }]}>
+                <Ionicons name={m === 'photo' ? 'camera-outline' : 'create-outline'} size={18} color={on ? colors.red : colors.muted} />
+                <Text style={{ fontFamily: font.bold, color: on ? colors.red : colors.text }}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+      {value.rx === 'yes' && value.rxMode === 'type' && (
+        <ManualRxForm value={value.manual ?? emptyManualRx()} onChange={(m) => onChange({ ...value, manual: m })}
+          issueField={error ? manualRxIssue(value.manual ?? emptyManualRx())?.field ?? null : null} />
+      )}
+      {value.rx === 'yes' && value.rxMode !== 'type' && (
         <View style={{ gap: 8 }}>
           <Pressable accessibilityLabel={value.rxUri ? s('rxAttached') : s('rxAttach')} onPress={pickRx} style={[st.rxBtn, { flexDirection: row }]} accessibilityRole="button">
             {value.rxUri ? <Image source={value.rxUri} style={st.rxImg} contentFit="cover" /> : <Ionicons name="camera-outline" size={22} color={colors.black} />}

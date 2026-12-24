@@ -37,7 +37,7 @@ import type { SpinResult } from './spin/api';
 import { copyText } from './spin/client';
 import { fmt, spinStrings } from './spin/strings';
 import type { CodeResult } from './product/discount';
-import { SupportScreen, OrderTrackScreen, InsuranceScreen, RateUsScreen, QitafScreen } from './central';
+import { SupportScreen, OrderTrackScreen, InsuranceScreen, RateUsScreen } from './central';
 import { LegalScreen } from './legal';
 import TryOnTestScreen from './screens/TryOnTestScreen';
 import LensTryOnScreen from './screens/LensTryOnScreen';
@@ -204,7 +204,6 @@ export default function Navigation() {
         <Stack.Screen name="OrderTrack" component={OrderTrackScreen} />
         <Stack.Screen name="Insurance" component={feature('insurance') && showInsuranceCheck ? InsuranceScreen : UnavailableScreen} />
         <Stack.Screen name="RateUs" component={RateUsScreen} />
-        <Stack.Screen name="Qitaf" component={feature('qitaf') ? QitafScreen : UnavailableScreen} />
         <Stack.Screen name="Legal" component={LegalScreen} />
         <Stack.Screen name="TryInBranch" component={hasBranches() ? TryInBranchScreen : UnavailableScreen} />
         <Stack.Screen name="Assistant" component={ASSISTANT ? AssistantScreen : UnavailableScreen} />

@@ -1,4 +1,4 @@
-// Strings for central services (support hub, order tracking, booking, branches, insurance, rate us, Qitaf).
+// Strings for central services (support hub, order tracking, booking, branches, insurance, rate us).
 // Identical keys in both languages: `en` is typed from `ar`.
 import { useCallback } from 'react';
 import { useI18n } from '../i18n';
@@ -36,8 +36,6 @@ const ar = {
   insSub: 'اعرف تغطية تأمينك للنظارات والعدسات',
   rateTitle: 'قيّم تجربتك',
   rateSub: 'رأيك يساعدنا نخدمك بشكل أفضل',
-  qitafTitle: 'استبدال نقاط قطاف',
-  qitafSub: 'نساعدك على استخدام نقاط قطاف من stc',
   branchesTitle: 'أقرب فرع',
   branchesSub: 'ساعات العمل والاتجاهات لكل فروعنا',
   faqTitle: 'الأسئلة الشائعة',
@@ -94,26 +92,6 @@ const ar = {
   rateOpen: 'قيّمنا الآن',
   pageNote: 'تفتح الصفحة داخل التطبيق في متصفح آمن',
 
-  // Qitaf
-  qTitle: 'نقاط قطاف',
-  qIntro: 'أرسل طلبك ونساعدك على استبدال نقاط قطاف من stc على مشترياتك من نظارات البركات',
-  qNever: 'لا يمكن الجمع بين نقاط قطاف ونقاط مكافآت البركات في فاتورة واحدة',
-  qMobile: 'جوال stc المسجّل في قطاف',
-  qWhere: 'أين كان الشراء؟',
-  qOnline: 'طلب من المتجر الإلكتروني',
-  qBranch: 'في أحد الفروع',
-  qPickBranch: 'اختر الفرع',
-  qPoints: 'عدد النقاط التي تريد استبدالها',
-  qPointsPh: 'مثال 500',
-  qPointsErr: 'أدخل عدد نقاط صحيحاً',
-  qBranchErr: 'اختر الفرع',
-  qSafety: 'لن يطلب فريقنا منك كلمة المرور ولا يُستخدم رمز التحقق من stc إلا أثناء إتمام العملية',
-  qSend: 'أرسل الطلب',
-  qSent: 'استلمنا طلبك',
-  qSentSub: 'سيتواصل معك فريقنا على واتساب لإكمال الاستبدال',
-  qWa: 'مرحباً، أرغب باستبدال نقاط قطاف\nالاسم: {n}\nالجوال: {m}\n{w}\nعدد النقاط: {p}',
-  qWaOrder: 'رقم الطلب: {o}',
-  qWaBranch: 'الفرع: {b}',
   sendWa: 'أرسل عبر واتساب',
   failedWa: 'تعذر الإرسال الآن، يمكنك إرسال الطلب عبر واتساب',
 
@@ -198,8 +176,6 @@ const en: Record<keyof typeof ar, string> = {
   insSub: 'See what your insurance covers for glasses and lenses',
   rateTitle: 'Rate your experience',
   rateSub: 'Your feedback helps us serve you better',
-  qitafTitle: 'Redeem Qitaf points',
-  qitafSub: 'We help you use your stc Qitaf points',
   branchesTitle: 'Nearest branch',
   branchesSub: 'Opening hours and directions for all our branches',
   faqTitle: 'FAQs',
@@ -254,25 +230,6 @@ const en: Record<keyof typeof ar, string> = {
   rateOpen: 'Rate us now',
   pageNote: 'The page opens inside the app in a secure browser',
 
-  qTitle: 'Qitaf points',
-  qIntro: 'Send your request and we help you redeem your stc Qitaf points on your Barakat Optical purchase',
-  qNever: 'Qitaf points and Barakat Rewards points can never be combined on one invoice',
-  qMobile: 'stc mobile registered in Qitaf',
-  qWhere: 'Where was the purchase?',
-  qOnline: 'Online store order',
-  qBranch: 'In one of our branches',
-  qPickBranch: 'Choose the branch',
-  qPoints: 'Points you want to redeem',
-  qPointsPh: 'e.g. 500',
-  qPointsErr: 'Enter a valid number of points',
-  qBranchErr: 'Choose the branch',
-  qSafety: 'Our team will never ask for your password, and the stc verification code is only used while completing the redemption',
-  qSend: 'Send request',
-  qSent: 'We received your request',
-  qSentSub: 'Our team will contact you on WhatsApp to complete the redemption',
-  qWa: 'Hello, I would like to redeem Qitaf points\nName: {n}\nMobile: {m}\n{w}\nPoints: {p}',
-  qWaOrder: 'Order number: {o}',
-  qWaBranch: 'Branch: {b}',
   sendWa: 'Send on WhatsApp',
   failedWa: 'Could not send right now, you can send the request on WhatsApp',
 

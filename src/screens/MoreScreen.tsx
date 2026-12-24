@@ -109,7 +109,6 @@ export default function MoreScreen() {
           <Section title={L('طلباتي', 'My orders')}>
           <Row testID="more-orders" icon="cube-outline" title={t('orderTrack')} sub={t('orderTrackSub')} onPress={() => nav.navigate('OrderTrack')} />
           <Row icon="heart-outline" title={t('wishlist')} onPress={() => nav.navigate('Wishlist')} />
-          {feature('qitaf') ? <Row icon="pricetags-outline" title={L('طلب قطاف', 'Qitaf request')} sub={L('استخدم نقاط قطاف في طلبك', 'Use your Qitaf points on an order')} onPress={() => nav.navigate('Qitaf')} /> : null}
           </Section>
 
           <Section title={L('عدساتي ووصفاتي', 'My lenses and prescriptions')}>

@@ -1,4 +1,4 @@
-// Shown instead of a Saudi-only screen (Rewards, Qitaf, receipt scan, insurance, booking without branches) in another
+// Shown instead of a Saudi-only screen (Rewards, receipt scan, insurance, booking without branches) in another
 // country, so every old entry point or deep link lands somewhere sensible.
 import React from 'react';
 import { View } from 'react-native';

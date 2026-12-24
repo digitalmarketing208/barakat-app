@@ -4,6 +4,8 @@ type LineLike = { quantity: number; merchandise: { price: Money } };
 
 /** True for 'Yes', 'yes', 'Yes (photo via WhatsApp)'... : any value starting with "yes" (the Rx attribute is free text from the product page). */
 export const isYes = (v: string | null | undefined): boolean => /^\s*yes/i.test(String(v ?? ''));
+/** A yes that still needs the prescription sent on WhatsApp: not when the numbers were typed in the app. */
+export const needsRxSend = (v: string | null | undefined): boolean => isYes(v) && !/typed/i.test(String(v ?? ''));
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 

@@ -27,7 +27,7 @@
 7. Publish app-specific privacy page (/pages/app-privacy) and support page (/pages/app-support) from store/POLICIES.md (site change, owner approval).
 8. Apple in-app-purchase decision for Plus/Max (iOS plans stay hidden until decided).
 9. Apple ($99/yr) and Google Play ($25) developer accounts; listing + screenshot sign-off; app store link for the campaign (exists only after submission).
-10. Shopify Customer Account callback `shop.62068883755.app://callback`, Admin read/write_customers scope for deletion, Cloudflare secrets (NATIONAL_ADDRESS_KEY, QITAF_*, STAFF_WA_MOBILE): per chat 2 Dec, owner-side.
+10. Shopify Customer Account callback `shop.62068883755.app://callback`, Admin read/write_customers scope for deletion, Cloudflare secrets (NATIONAL_ADDRESS_KEY, STAFF_WA_MOBILE): per chat 2 Dec, owner-side.
 11. Prescriptions on phone: no decision found (app stores them in secure storage on the phone per the draft policy).
 
 ## Done without outside action (round 2)

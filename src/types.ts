@@ -32,7 +32,6 @@ export type RootParams = {
   OrderTrack: { order?: string } | undefined;
   Insurance: { branch?: string } | undefined;
   RateUs: { branch?: string } | undefined;
-  Qitaf: undefined;
   Legal: { doc: 'privacy' | 'terms' | 'spin-terms' | 'rewards-terms' } | undefined;
   TryOnTest: undefined;
   LensTryOn: { handle: string };

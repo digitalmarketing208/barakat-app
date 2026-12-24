@@ -6,7 +6,7 @@ Package / bundle id: `sa.com.barakatoptical.app`. Scheme: `barakat://` and `shop
 1. Accounts: Expo (`EXPO_TOKEN`), Apple Developer Program, Google Play Console (section 1). Create the app records: App Store Connect app (bundle `sa.com.barakatoptical.app`, note its numeric Apple ID) and Play app (package `sa.com.barakatoptical.app`).
 2. `eas init` + `eas update:configure` (adds `extra.eas.projectId` + `updates.url`; without them OTA and push tokens do not work). Commit the app.json change.
 3. Rewards Worker deploy + migrations + webhooks + WhatsApp templates (section 3).
-4. Worker secrets (Cloudflare, never in the app or repo): `SHOPIFY_WEBHOOK_SECRET`, `WA_TEMPLATES`, `NATIONAL_ADDRESS_KEY`, `QITAF_HOOK_URL`, `QITAF_HOOK_KEY`; `DEV_MODE` unset.
+4. Worker secrets (Cloudflare, never in the app or repo): `SHOPIFY_WEBHOOK_SECRET`, `WA_TEMPLATES`, `NATIONAL_ADDRESS_KEY`; `DEV_MODE` unset.
 5. EAS env vars for `production` (and `preview`), section 2. Minimum: `EXPO_PUBLIC_SHOPIFY_STOREFRONT_TOKEN`, `EXPO_PUBLIC_SHOPIFY_CUSTOMER_CLIENT_ID`, `EXPO_PUBLIC_PRIVACY_EMAIL`. Do not set `EXPO_PUBLIC_GOOGLE_LOGIN` for now (Google / Shop buttons are hidden on iOS anyway, App Review 4.8).
 6. Store credentials via `eas credentials` (no files in the repo): Android upload keystore (EAS generated), Play service account JSON for submit, FCM V1 key; iOS distribution cert + profile (EAS managed), APNs key, App Store Connect API key. Replace `SET_ME_*` in eas.json `submit.production.ios` (`ascAppId` = App Store Connect Apple ID, `appleTeamId`).
 7. Versioning: `version` 2.1.0 lives in app.json (user-facing). Build numbers are remote (`cli.appVersionSource: remote` + `autoIncrement` on production): EAS stores and bumps `versionCode` / `buildNumber`; app.json values would be ignored, so none are set (first build = 1). Optional: `eas build:version:set` to choose a start number. Next store release: bump `version` (also changes `runtimeVersion`).
@@ -45,7 +45,6 @@ All read via `process.env.EXPO_PUBLIC_*`. Public by design, no secrets. Each fea
 | `EXPO_PUBLIC_NATIONAL_ADDRESS` | `1` = National Address lookup via the Rewards Worker (`POST /address/lookup`, key is the Worker secret `NATIONAL_ADDRESS_KEY`) | unset = feature off (docs/ADDRESS.md) |
 | `EXPO_PUBLIC_BOOKING_URL` | Eye-test booking Apps Script | unset = booking goes to prefilled WhatsApp (docs/ERP.md) |
 | `EXPO_PUBLIC_SUPPORT_BOARD_URL` | Customer Support Board Apps Script (order status) | unset = order tracking skips it (docs/ERP.md) |
-| `EXPO_PUBLIC_QITAF` | `1` = Qitaf requests via the Rewards Worker (`POST /qitaf/request`; Zapier URL + key are Worker secrets `QITAF_HOOK_URL`, `QITAF_HOOK_KEY`) | unset or not a Rewards member = prefilled WhatsApp |
 | `EXPO_PUBLIC_BRANCHES_URL` | Live branch list (GBP-derived JSON) | unset = bundled `src/data/branches.json` |
 | `EXPO_PUBLIC_OFFLINE_COLLECTION_DENYLIST` | Offline catalog: comma list of collection handle prefixes NOT downloaded | default `globofilter,avada,appplaza,seguno,all-product,empty,home,frontpage` |
 | `EXPO_PUBLIC_OFFLINE_COLLECTIONS` | Offline catalog: comma list of the ONLY collections downloaded | unset = every collection not on the denylist |
@@ -62,12 +61,12 @@ All read via `process.env.EXPO_PUBLIC_*`. Public by design, no secrets. Each fea
 
 All of these are listed in `.env.example`; `grep -rhoE "process\.env\.EXPO_PUBLIC_[A-Z_]+" src` must show no var missing from this table.
 
-**Qitaf hook (v2.1):** the Zapier hook URL and key are no longer in the app. The Worker (v1.4) forwards member-only, rate-limited requests (3/day per member). Rotate the old hook URL/key that shipped in earlier builds. Keep the Zapier filter as a second check.
+**Qitaf (removed in v2.6.1):** owner decision, Qitaf is gone from the app (screen, More and Support rows, cart and rewards notes, legal text). The Worker route `/qitaf/request` and its secrets can be retired.
 
 Create with `eas env:create --environment production --name NAME --value VALUE --visibility plaintext` (repeat for `preview`).
 
 ## 2a. Second country: UAE (separate Shopify store, OFF until configured)
-Owner decision: the UAE is its own Shopify store, not a Market of the Saudi store. The app keeps everything per country: Storefront calls, cart (cart id keyed by country), wishlist / recently viewed, disk cache (key includes the store domain), offers manifest, customer sign-in (own token set; signing out of one store does not touch the other). The offline catalog and these Saudi-only features are hidden in the UAE: Barakat Rewards (points, card, Plus / Max, spin wheel), receipt scan (ZATCA QR), Qitaf, National Address, insurance check, Saudi branches.
+Owner decision: the UAE is its own Shopify store, not a Market of the Saudi store. The app keeps everything per country: Storefront calls, cart (cart id keyed by country), wishlist / recently viewed, disk cache (key includes the store domain), offers manifest, customer sign-in (own token set; signing out of one store does not touch the other). The offline catalog and these Saudi-only features are hidden in the UAE: Barakat Rewards (points, card, Plus / Max, spin wheel), receipt scan (ZATCA QR), National Address, insurance check, Saudi branches.
 
 To switch it on:
 1. Create the UAE store's Headless channel: Storefront token (same scopes as Saudi) and, for sign-in, the Customer Account API client id. Note the numeric shop id.

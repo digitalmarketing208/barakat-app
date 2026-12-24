@@ -22,7 +22,7 @@ import { CartLensUpgrade, lensByHandle } from '../upsell/Slots';
 import { upsellTag } from '../upsell/logic';
 import { LENSES, lensName, useLensAddons } from '../LensPicker';
 import { visible } from '../catalog/visibility';
-import { cartTotals, checkoutUrlLang, isYes } from '../cart/logic';
+import { cartTotals, checkoutUrlLang, isYes, needsRxSend } from '../cart/logic';
 import { earnFor, useEarnRate } from '../rewards/earn';
 import { PayLater } from '../kit/PayLater';
 import { PaymentMarks } from '../kit/PaymentMarks';
@@ -360,7 +360,7 @@ export default function CartScreen() {
                 <SwipeRow onRemove={() => removeGroup(g, 'remove')} disabled={cartBusy} label={s('remove')}>
                   <GroupCard g={g} busy={cartBusy} onQty={(q) => changeQty(g, q)} onRemove={() => removeGroup(g, 'remove')} onSave={() => removeGroup(g, 'save')}
                     onOpen={() => nav.navigate('Product', { handle: g.main.merchandise.product.handle })}
-                    rxPending={!!g.lens && isYes(attr(g.main, 'Prescription')) && !rxSent.has(g.key)} onRxDone={() => markRxSent(g.key)} />
+                    rxPending={!!g.lens && needsRxSend(attr(g.main, 'Prescription')) && !rxSent.has(g.key)} onRxDone={() => markRxSent(g.key)} />
                 </SwipeRow>
                 {UPSELL && g.lens && (() => {
                   const lh = g.lens.merchandise.product.handle;
@@ -420,10 +420,6 @@ export default function CartScreen() {
                   </Pressable>
                 </View>
                 {!!promoMsg && <T accessibilityLiveRegion="polite" style={{ color: promoMsg.ok ? colors.muted : colors.red, fontSize: 13 }}>{promoMsg.text}</T>}
-                {feature('qitaf') ? <View style={{ flexDirection: row, alignItems: 'center', gap: 6 }}>
-                  <Ionicons name="information-circle-outline" size={14} color={colors.muted} />
-                  <T style={{ flex: 1, color: colors.muted, fontSize: 12 }}>{s('promoQitaf')}</T>
-                </View> : null}
               </>)}
             </View>
 
