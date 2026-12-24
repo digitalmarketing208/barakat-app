@@ -13,6 +13,9 @@ export const showPaidPlans = plansVisible(Platform.OS, process.env.EXPO_PUBLIC_I
 /** «البركات أضمن» screen: off until the launch date is set (EXPO_PUBLIC_ADMAN=1). */
 export const showAdman = admanEnabled(process.env.EXPO_PUBLIC_ADMAN);
 
+/** Merge game («ادمج البركات»): off until the owner turns it on (EXPO_PUBLIC_GAME=1). Saudi region only. */
+export const showGame = process.env.EXPO_PUBLIC_GAME === '1';
+
 export type RegionCode = 'SA' | 'AE';
 export const REGIONS: Record<RegionCode, { domain: string; token: string; cur: { ar: string; en: string; code: string }; freeOver: number }> = {
   SA: { domain: process.env.EXPO_PUBLIC_SHOPIFY_DOMAIN ?? 'barakatoptical.com.sa', token: process.env.EXPO_PUBLIC_SHOPIFY_STOREFRONT_TOKEN ?? '', cur: { ar: 'ر.س', en: 'SAR', code: 'SAR' }, freeOver: 150 },

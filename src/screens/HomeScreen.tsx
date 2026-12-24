@@ -13,7 +13,8 @@ import { BranchesRail, Brands, CategoryTiles, EyeTestBanner, GamerPromo, HeroCar
 import { GAMER_COLLECTION, Go } from '../siteData';
 import { useProducts } from '../useProducts';
 import { useNearest } from '../useNearest';
-import { CONTACT } from '../config';
+import { CONTACT, REGION, showGame } from '../config';
+import { GameCard } from '../game/GameCard';
 import type { SortKey } from '../shopify';
 import type { RootParams } from '../types';
 import { PersonalSections } from '../discovery/HomePersonal';
@@ -108,6 +109,8 @@ export default function HomeScreen() {
             <Text style={{ fontFamily: font.regular, fontSize: 12, color: '#F3D9DA', textAlign: align, marginTop: 2 }}>{L('اعرف كيف تستخدم تأمينك عند نظارات البركات', 'See how to use your insurance at Barakat Optical')}</Text>
           </View>
         </Pressable>
+
+        {showGame && REGION.code === 'SA' && <View style={{ marginHorizontal: 20, marginTop: 16 }}><GameCard onPress={() => nav.navigate('Game')} /></View>}
 
         {RAILS.map((r, i) => (
           <Later key={r.col} ms={i === 0 ? 0 : 500 * i}><View>

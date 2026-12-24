@@ -20,6 +20,8 @@ import { Product, fetchProduct, sized } from '../shopify';
 import { useProducts } from '../useProducts';
 import { FaceSample, computeFit, speedBoost, stepAngle, stepToward, DEAD_PX } from '../tryon/fit';
 import type { RootParams, TabParams } from '../types';
+import { completeMission } from '../game/storage';
+import { showGame } from '../config';
 
 // Real-time tracking is a native module: it is absent in Expo Go and on web, so load it defensively.
 type AutoMod = typeof import('../tryon/AutoCamera');
@@ -234,6 +236,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
       const uri = await captureRef(frozenRef, { format: 'jpg', quality: 0.92, result: 'tmpfile' });
       if (!mounted.current) return;
       setOutUri(uri);
+      if (showGame) completeMission('tryon');
     } catch {
       if (!mounted.current) return;
       hold.set(false); snap.set(true); setFrozen(null);

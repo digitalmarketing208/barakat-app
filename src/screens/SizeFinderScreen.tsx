@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
@@ -10,6 +10,8 @@ import type { RootParams } from '../types';
 import { ScreenHeader, useL } from '../account/kit';
 import frames from '../size/frames.json';
 import { SizedFrame, fitOfFrame, matchFrames, parseMm } from '../size/match';
+import { completeMission } from '../game/storage';
+import { showGame } from '../config';
 
 const DATA = frames as SizedFrame[];
 const FIT_LABEL = { narrow: ['ضيق', 'Narrow'], medium: ['متوسط', 'Medium'], wide: ['عريض', 'Wide'] } as const;
@@ -20,6 +22,8 @@ export default function SizeFinderScreen() {
   const L = useL();
   const [lens, setLens] = useState(''); const [temple, setTemple] = useState(''); const [bridge, setBridge] = useState('');
   const res = useMemo(() => matchFrames(DATA, { lens: parseMm(lens), temple: parseMm(temple), bridge: parseMm(bridge) }), [lens, temple, bridge]);
+  const searched = !!(lens && (temple || bridge)) && res.length > 0;
+  useEffect(() => { if (showGame && searched) completeMission('size'); }, [searched]);
   const input = (label: string, v: string, set: (s: string) => void) => (
     <View style={{ flex: 1, gap: 4 }}>
       <T style={{ fontSize: 12, color: colors.muted }}>{label}</T>

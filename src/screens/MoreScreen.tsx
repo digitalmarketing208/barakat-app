@@ -11,9 +11,10 @@ import { useI18n } from '../i18n';
 import { TopBar } from '../TopBar';
 import { T } from '../ui';
 import { whatsapp } from '../links';
-import { CONTACT, REGION, showAdman, showPaidPlans, uaeEnabled } from '../config';
+import { CONTACT, REGION, showAdman, showGame, showPaidPlans, uaeEnabled } from '../config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
+import { GameCard } from '../game/GameCard';
 import type { RootParams } from '../types';
 import { EyeHealthHub } from '../account/EyeHealthHub';
 import { alpha, onBrand, onBrandSoft, tintRed, useL } from '../account/kit';
@@ -69,6 +70,8 @@ export default function MoreScreen() {
           {showPaidPlans && <Row icon="diamond-outline" title="Barakat Plus / Max" sub={L('اشتراكات سنوية بمزايا حصرية', 'Annual plans with exclusive perks')} onPress={() => nav.navigate('Plans')} />}
           </>
           )}
+
+          {showGame && REGION.code === 'SA' && <GameCard onPress={() => nav.navigate('Game')} />}
 
           <Group title={L('خدماتنا', 'Services')} />
           <Row icon="calendar-outline" title={t('bookExam')} sub={t('bookExamSub')} onPress={() => nav.navigate('Booking')} />

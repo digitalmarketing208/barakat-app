@@ -6,6 +6,8 @@ import * as Haptics from 'expo-haptics';
 import { Cart, NetworkError, NewLine, cartAddLines, cartCreateLines, cartGet, cartRemove, cartUpdate } from './shopify';
 import { CartApi, CartOp, applyRemote, isLens, matchQty, refOf, replay, withPending } from './net/cartOps';
 import { isOffline, onReconnect } from './net/status';
+import { completeMission } from './game/storage';
+import { showGame } from './config';
 
 type Store = {
   /** The cart to show: last known Shopify cart plus any changes still waiting to sync. */
@@ -160,7 +162,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const toggleWish = useCallback((h: string) => {
     Haptics.selectionAsync().catch(() => {});
-    setWishlist((p) => { const n = p.includes(h) ? p.filter((x) => x !== h) : [h, ...p]; save('wishlist', n); return n; });
+    setWishlist((p) => { const n = p.includes(h) ? p.filter((x) => x !== h) : [h, ...p]; save('wishlist', n); if (showGame && n.length > p.length) completeMission('wishlist'); return n; });
   }, []);
   const pushRecent = useCallback((h: string) => {
     setRecent((p) => { const n = [h, ...p.filter((x) => x !== h)].slice(0, 12); save('recent', n); return n; });

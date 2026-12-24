@@ -27,6 +27,8 @@ import SizeFinderScreen from './screens/SizeFinderScreen';
 import AdmanScreen from './screens/AdmanScreen';
 import PlansScreen from './screens/PlansScreen';
 import RewardsRoute from './screens/RewardsRoute';
+import GameScreen from './game/GameScreen';
+import { showGame } from './config';
 import ReceiptScanScreen from './receipts/ReceiptScanScreen';
 
 const Tab = createBottomTabNavigator<TabParams>();
@@ -100,6 +102,7 @@ export default function Navigation() {
         <Stack.Screen name="Rewards" component={RewardsRoute} />
         <Stack.Screen name="SizeFinder" component={SizeFinderScreen} />
         <Stack.Screen name="Adman" component={AdmanScreen} />
+        {showGame && <Stack.Screen name="Game" component={GameScreen} options={{ gestureEnabled: false }} />}
         <Stack.Screen name="Plans" component={PlansScreen} />
         <Stack.Screen name="ReceiptScan" component={ReceiptScanScreen} />
         <Stack.Screen name="SignIn" component={SignInScreen} options={{ animation: 'slide_from_bottom' }} />
