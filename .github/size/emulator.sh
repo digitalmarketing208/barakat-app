@@ -5,7 +5,14 @@ PKG=sa.com.barakatoptical.app
 OUT="$GITHUB_WORKSPACE/out"
 CRASH='FATAL EXCEPTION|Fatal signal|ClassNotFoundException|NoClassDefFoundError|NoSuchMethodError|NoSuchFieldError|NoSuchMethodException|NoSuchFieldException|UnsatisfiedLinkError|AbstractMethodError|IllegalAccessError|E ReactNativeJS'
 adb install -r "$OUT/emulator.apk" || exit 1
-adb shell pm grant $PKG android.permission.CAMERA
+# Granted up front: a permission dialog pauses the activity, and then the probes' timers never fire.
+for p in CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p; done
+# Crash lines of this app's processes only (system apps on the image log their own).
+appcrash() { # logcat file
+  local pids; pids=$(grep -oE "Start proc [0-9]+:$PKG/" "$1" | grep -oE '[0-9]+' | tr '\n' ' ')
+  awk -v pids=" $pids" 'index(pids, " "$3" ")' "$1" | grep -E "$CRASH|BOSELFTEST|BOPROBE"
+}
+adb logcat -G 16M
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 run() {
   adb logcat -c
@@ -15,7 +22,8 @@ run() {
     sleep 2
     if adb logcat -d | grep -q 'BOPROBE done' && adb logcat -d | grep -q 'BOSELFTEST {'; then break; fi
   done
-  adb logcat -d | grep -E "BOSELFTEST|BOPROBE|$CRASH" | head -80 | tee "$OUT/selftest-$1.txt"
+  adb logcat -d > "$OUT/logcat-$1.txt"
+  appcrash "$OUT/logcat-$1.txt" | head -80 | tee "$OUT/selftest-$1.txt"
 }
 run first
 shot start-first
@@ -33,6 +41,12 @@ open() { # name, path, seconds
   echo "SCREEN $1 pid=$(adb shell pidof $PKG | tr -d '\r') focus=$(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')" | tee -a "$OUT/screens.txt"
 }
 open tryon try-on 25
+read -r W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
+tap() { adb shell input tap $((W * $1 / 1000)) $((H * $2 / 1000)); sleep "$3"; }
+tap 867 940 8; shot tryon-shutter   # take a photo
+adb shell input keyevent KEYCODE_BACK; sleep 3
+open tryon-again try-on 12
+tap 133 184 8; shot tryon-flip      # switch camera
 adb shell dumpsys media.camera | grep -E "Camera ID|$PKG|CONNECT" | head -20 | tee "$OUT/camera.txt"
 adb shell input keyevent KEYCODE_BACK; sleep 3
 open receipt receipt 10
@@ -41,7 +55,7 @@ open prescription prescription 8
 open account account 8
 open checkout zzcheckout 20
 adb logcat -d > "$OUT/logcat-screens.txt"
-grep -E "$CRASH|BOPROBE" "$OUT/logcat-screens.txt" | head -60 | tee "$OUT/screens-errors.txt"
+appcrash "$OUT/logcat-screens.txt" | head -80 | tee "$OUT/screens-errors.txt"
 # pass = probes ran on both launches and none failed, nothing crashed
 for f in selftest-first selftest-second-offline; do
   grep -q 'BOPROBE done' "$OUT/$f.txt" || exit 1
