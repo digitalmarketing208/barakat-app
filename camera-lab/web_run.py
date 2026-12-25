@@ -16,15 +16,15 @@ def engine(n):
     return x if os.environ.get('AS_SERVED') else re.sub(rb'Promise\.resolve\(\)\.then\(function\(\)\{return __toESM\(require\((VISION\+"[^"]+")\)\)\}\)', rb'import(\1)', x)
 def man():
     f = os.environ.get('TRYON_MANIFEST_FILE'); return json.load(open(f)) if f else json.loads(get(MANIFEST))
-WRAP = "import * as V from './real.mjs';export * from './real.mjs';LAB.wrapLandmarker(V.FaceLandmarker.prototype);const F0=V.FaceLandmarker,mk=F0.createFromOptions.bind(F0);F0.createFromOptions=async(a,b)=>{if(window.LAB_CPU)b.baseOptions.delegate='CPU';LAB.delegate=b.baseOptions.delegate;const r=await mk(a,b);LAB.ev.model=performance.now();return r};"
-def page(handle, lang="en"):
-    cfg = dict(lang=lang, handle=handle, variant=1, exact=True, m=None, image=None, manifest=ORIGIN + '/assets/bo-tryon-photo-manifest.json', fit=ORIGIN + '/assets/bo-tryon-photo-fit.js')
+WRAP = "import * as V from './real.mjs';export * from './real.mjs';const LAB=self.LAB||{ev:{}};if(self.LAB)LAB.wrapLandmarker(V.FaceLandmarker.prototype);const F0=V.FaceLandmarker,mk=F0.createFromOptions.bind(F0);F0.createFromOptions=async(a,b)=>{if(self.LAB_CPU)b.baseOptions.delegate='CPU';LAB.delegate=b.baseOptions.delegate;const r=await mk(a,b);LAB.ev.model=performance.now();return r};"
+def page(handle, lang="en", worker=False):
+    cfg = dict(worker=worker, lang=lang, handle=handle, variant=1, exact=True, m=None, image=None, manifest=ORIGIN + '/assets/bo-tryon-photo-manifest.json', fit=ORIGIN + '/assets/bo-tryon-photo-fit.js')
     return f'<!doctype html><html lang="{lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;font-family:sans-serif"><style>img,video{{max-width:100%;height:auto}}</style><script>{(HERE / "hook.js").read_text()}</script><script type="application/json" id="c">{json.dumps(cfg)}</script><button type="button" id="b" data-bo-tryon-photo="c" style="padding:30px">Try on</button><script src="{ORIGIN}/assets/bo-tryon-photo.js" defer></script></body></html>'
 def body(u):
     """every file the page needs: (bytes, content type) or None"""
     if u.startswith(ORIGIN):
         p = u[len(ORIGIN):].split('?')[0]
-        if p.startswith('/p/'): return page(*p.split('/')[2:4]).encode(), 'text/html; charset=utf-8'
+        if p.startswith('/p/'): return page(*p.split('/')[2:4], worker='worker=1' in u).encode(), 'text/html; charset=utf-8'
         if p.endswith('manifest.json'): return json.dumps(man()).encode(), 'application/json'
         if p.endswith('-fit.js'): return engine('bo-tryon-photo-fit.js') + b'\n;window.BoTryOnFit=LAB.wrapFit(window.BoTryOnFit||BoTryOnFit);', 'application/javascript'
         if p.endswith('bo-tryon-photo.js'): return engine('bo-tryon-photo.js'), 'application/javascript'
@@ -35,6 +35,10 @@ def body(u):
         return get(VIS + '/' + n.replace('real.mjs', 'vision_bundle.mjs')), 'application/wasm' if n.endswith('.wasm') else 'application/javascript'
     if 'face_landmarker' in u: return get(MODEL), 'application/octet-stream'
     if 'cdn.shopify.com' in u: return get(u), 'image/webp'
+def far_pd(meta):
+    """LAB_PD=1: the customer knows the PD of the prescription (true far PD of this head, to the half millimetre)"""
+    if not os.environ.get('LAB_PD'): return None
+    e = meta['head']['eye']; return str(round((e['l'][0] - e['r'][0]) * 2) / 2)
 def split(clip):
     b = open(clip, 'rb').read(); i = 0; out = []
     while True:
@@ -52,7 +56,7 @@ def lock(clip, handle, out, shots=None, film=None, lang='en'):
             if '/clip/' in u: return r.fulfill(status=200, body=F[int(u.split('/')[-1].split('.')[0])], content_type='image/jpeg')
             x = body(u); r.fulfill(status=200, body=x[0], content_type=x[1], headers={'access-control-allow-origin': '*'}) if x else r.fulfill(status=404, body='')
         ctx.route('**/*', route); pg = ctx.new_page(); pg.on('console', lambda m: con.append(m.text[:200])); pg.on('pageerror', lambda e: con.append('PAGEERR ' + str(e)[:200])); pg.goto(ORIGIN + '/p/' + handle + '/' + lang)
-        pg.evaluate('c=>{LAB.lockstep(c);window.LAB_WAIT=1;window.LAB_FULL=c.full}', dict(full=bool(os.environ.get('LAB_FULL')), url=ORIGIN + '/clip/', fps=meta['fps'], n=len(F), rate=ph['rate'], w=ph['w'], h=ph['h'])); pg.click('#b')
+        pg.evaluate('c=>{LAB.lockstep(c);window.LAB_WAIT=1;window.LAB_FULL=c.full}', dict(full=bool(os.environ.get('LAB_FULL')), url=ORIGIN + '/clip/', fps=meta['fps'], n=len(F), rate=ph['rate'], w=ph['w'], h=ph['h'])); pg.evaluate('p=>{p&&localStorage.setItem("bo_pd",p)}', far_pd(meta)); pg.click('#b'); pg.wait_for_timeout(150); pg.evaluate("()=>{const g=document.querySelector('.bo-tp-go');if(g)g.click()}")
         try: pg.wait_for_function('LAB.ready()', timeout=90000)
         except Exception as e: print('NOT READY', pg.evaluate('()=>[LAB.ev,LAB.ask,(document.querySelector(".bo-tp-chip")||{}).textContent,LAB.tracks.length]'), con[-6:]); con.append('not ready ' + str(e)[:80])
         stops = [(t, 'shot') for t in (SHOT if shots else [])] + [(i / 10, 'film') for i in range(260 if film else 0)] + [(99, 'end')]
@@ -75,12 +79,12 @@ def run(clip, handle, out, shots=None, wait=True, secs=None, throttle=True):
             q = r.request
             if q.method != 'GET' or q.post_data_buffer: post.append((q.method, q.url[:80]))
             x = body(q.url); r.fulfill(status=200, body=x[0], content_type=x[1], headers={'access-control-allow-origin': '*'}) if x else r.fulfill(status=404, body='')
-        ctx.route('**/*', route); pg = ctx.new_page(); pg.on('console', lambda m: con.append(m.text[:200])); pg.on('pageerror', lambda e: con.append('PAGEERR ' + str(e)[:200])); pg.goto(ORIGIN + '/p/' + handle)
+        ctx.route('**/*', route); pg = ctx.new_page(); pg.on('console', lambda m: con.append(m.text[:200])); pg.on('pageerror', lambda e: con.append('PAGEERR ' + str(e)[:200])); pg.goto(ORIGIN + '/p/' + handle + ('/en?worker=1' if os.environ.get('LAB_WORKER') else ''))
         pg.evaluate('c=>{window.LAB_CAM=c}', [ph['w'], ph['h']])
         if wait: pg.evaluate('window.LAB_WAIT=1')
         cdp = ctx.new_cdp_session(pg)
         if throttle and ph['cpu'] > 1: cdp.send('Emulation.setCPUThrottlingRate', dict(rate=ph['cpu']))
-        t = pg.evaluate('performance.now()'); pg.click('#b')
+        t = pg.evaluate('performance.now()'); pg.evaluate('p=>{p&&localStorage.setItem("bo_pd",p)}', far_pd(meta)); pg.click('#b'); pg.wait_for_timeout(150); pg.evaluate("()=>{const g=document.querySelector('.bo-tp-go');if(g)g.click()}")
         try: pg.wait_for_function('LAB.ev.det', timeout=120000)
         except Exception as e: con.append('no detection: ' + str(e)[:100])
         t1 = time.time(); D = secs or 27.5; k = 0; mem = 0

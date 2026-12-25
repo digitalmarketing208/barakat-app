@@ -1,2 +1,4 @@
-LAB_FULL=1
+# options for every run on this branch (sourced by the workflows; paths are relative to camera-lab)
+ENGINE_DIR=engine
+LAB_PD=1
 PHONES='iphone15,lowend'

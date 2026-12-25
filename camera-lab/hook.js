@@ -30,6 +30,16 @@
     };
     return P;
   };
+  // engine v5 runs the tracker in a worker: watch the messages instead (picture number when it is sent, drawing when the answer has been used)
+  var W0 = window.Worker; if (W0) { window.Worker = function (u, o) {
+    var w = new W0(u, o), sent = {}, post = w.postMessage.bind(w);
+    w.postMessage = function (d, tr) { if (d && d.t === 'f') sent[d.id] = { id: LAB.code(d.b), t: performance.now(), vw: d.b.width, vh: d.b.height }; return post(d, tr); };
+    w.addEventListener('message', function (ev) { var d = ev.data; if (d.t === 'ready') { LAB.ev.model = performance.now(); LAB.delegate = 'worker ' + d.dg; } if (d.t === 'dead') (LAB.err = LAB.err || []).push('worker: ' + d.e); if (d.t !== 'r') return;
+      var e = sent[d.id]; delete sent[d.id]; if (!e) return; e.dt = performance.now() - e.t; e.n = d.lm ? 1 : 0; LAB.delegate = 'worker ' + d.dg; if (!LAB.ev.det) LAB.ev.det = performance.now(); LAB.fit = null;
+      setTimeout(function () { e.d = dom(); e.fit = LAB.fit; if (e.d && e.d.o > .5 && !LAB.ev.glasses) LAB.ev.glasses = performance.now(); LAB.det.push(e); }, 0); });
+    return w; }; }
+  // longest time the page itself was stuck
+  LAB.stall = 0; (function () { var l = performance.now(); setInterval(function () { var n = performance.now(); if (LAB.ev.tap && n - l > LAB.stall) LAB.stall = n - l; l = n; }, 20); document.addEventListener('click', function (e) { if (e.isTrusted || e.target.id === 'b') LAB.ev.tap = LAB.ev.tap || performance.now(); }, true); })();
   var md = navigator.mediaDevices;
   if (md && md.getUserMedia) { var gum = md.getUserMedia.bind(md); md.getUserMedia = function (q) {
     LAB.ev.ask = performance.now(); LAB.ask = JSON.stringify(q);
