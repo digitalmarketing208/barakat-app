@@ -1,9 +1,9 @@
 """Scores one browser run against the known truth. Everything is measured by shooting a ray from the camera through the DRAWN point and meeting the
 plane where a real frame would sit (z = max(15 mm, nose root + 2 mm) in head axes), so results are millimetres on the head, free of perspective."""
 import json, numpy as np, re, math, sys, motion as MO, phone as PN
-PH = PN.PH
+PH = PN.PH; EARS = json.load(open(__file__.rsplit('/', 1)[0] + '/ears.json' if '/' in __file__ else 'ears.json'))   # where an arm rests: root of the upper ear, from the mesh
 LIM = dict(width=3., centre=2., bridge=2., tilt=1., ear=12., jitter=.5, lag=100., lost=2., back=500.)   # first five: PLAN.md rig limits, not loosened. Last four: this lab's own limits for live video.
-BAND = (-.5, 8. + 2.)       # allowed bridge underside: from the sellion to 2 mm above the nasion (nasion = sellion + 8 mm on the canonical face), as in rig_eval.py
+BAND = (-8.5, 2.)           # allowed bridge underside against the deepest point of the nose root: rig_eval.py allows landmark 6 (8 mm below it) - 0.5 mm up to 2 mm above landmark 168
 def quad(m, w, h):
     v = [float(x) for x in re.findall(r'[-\d.e]+', m.split('(')[1])]; M = np.array(v).reshape(4, 4).T; H = M[np.ix_([0, 1, 3], [0, 1, 3])]; return H
 def apply(H, P): q = np.c_[P, np.ones(len(P))] @ H.T; return q[:, :2] / q[:, 2:]
@@ -37,7 +37,7 @@ def rows(r):
                 fa, na = d['d'][far], d['d'][near]; o['far_hidden'] = bool(fa and (fa['o'] < .1 or fa['clip'])); o['near_drawn'] = bool(na and na['o'] > .5)
                 if na and na['tr']:
                     tr = re.findall(r'-?[\d.]+', na['tr']); a = math.radians(float(tr[2])); end = np.array([float(tr[0]) + na['w'] * math.cos(a), float(tr[1]) + na['w'] * math.sin(a)])
-                    ear = np.array([(h['ear']['x'] - 6) * (1 if near == 'r' else -1), h['ear']['y'] - 5, h['ear']['z']]); E = px_of([ear], ph, t, q)[0]; C = MO.to_cam(MO.head_world([ear], q), q)[0]; o['ear'] = float(np.linalg.norm(end - E) / (PN.focal(ph) / -C[2]))
+                    e_ = EARS[r['meta']['person']]; ear = np.array([e_['x'] * (1 if near == 'r' else -1), e_['y'], e_['z']]); E = px_of([ear], ph, t, q)[0]; C = MO.to_cam(MO.head_world([ear], q), q)[0]; o['ear'] = float(np.linalg.norm(end - E) / (PN.focal(ph) / -C[2]))
             if d.get('lm'):
                 L = np.array(d['lm']) * [ph['w'], ph['h']]; ir = np.mean([np.linalg.norm(L[b] - L[b + 2]) for b in (1, 6)]); 
                 pt = px_of(pupils(h, q), ph, t, q); o['iris_px'] = ir; o['iris_true'] = h['iris'] * PN.focal(ph) / q['dist']; o['pupil_err_mm'] = float(np.mean([min(np.linalg.norm(L[i] - g) for g in pt) for i in (0, 5)]) / (PN.focal(ph) / q['dist']))

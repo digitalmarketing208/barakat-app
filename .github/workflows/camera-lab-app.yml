@@ -1,0 +1,82 @@
+# Camera lab: the app itself. Android test build (try-on test flags, debug-signed, x86_64) on an emulator with the simulated video as front camera;
+# iOS: tries to build for the Simulator to find out if the app's own tracker can run there. Branch tryon-camera-lab only, when camera-lab/run/app.txt changes. No secrets.
+name: camera-lab-app
+on:
+  push:
+    branches: [tryon-camera-lab]
+    paths: ['camera-lab/run/app.txt']
+permissions:
+  contents: read
+  actions: read
+env:
+  EXPO_PUBLIC_TRYON_TEST: '1'
+  EXPO_PUBLIC_TRYON: '1'
+  CI: '1'
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild -p android --no-install
+      - run: cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon -q 2>&1 | tail -60; ls -la app/build/outputs/apk/release
+      - uses: actions/upload-artifact@v4
+        with: { name: app-x86, path: android/app/build/outputs/apk/release/*.apk, retention-days: 7 }
+  android:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        person: [f_hijab_light, m_beard_tan]
+    env: { PERSON: '${{ matrix.person }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install -q numpy opencv-python-headless playwright
+      - uses: actions/download-artifact@v4
+        with: { name: app-x86, path: apk }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          camera-lab/get_clip.sh $PERSON daylight work/clip
+          cd camera-lab && mkdir -p dev feed && python phone.py work/clip galaxy_a16 feed/a16.mjpeg
+      - name: virtual webcam on the host
+        run: |
+          sudo sh -c 'echo KERNEL==\"kvm\", MODE=\"0666\" > /etc/udev/rules.d/99-kvm.rules; udevadm control --reload; udevadm trigger --name-match=kvm'
+          sudo apt-get update -qq; sudo apt-get install -y -qq v4l2loopback-dkms v4l-utils ffmpeg linux-headers-$(uname -r) >/tmp/apt.log 2>&1 || tail -5 /tmp/apt.log; sudo apt-get install -y -qq linux-modules-extra-$(uname -r) >/dev/null 2>&1 || echo no modules-extra
+          sudo modprobe v4l2loopback devices=1 video_nr=0 card_label=LabCam exclusive_caps=1; sudo chmod 666 /dev/video0
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          pre-emulator-launch-script: |
+            cd camera-lab && (nohup ffmpeg -loglevel error -re -stream_loop -1 -f mjpeg -framerate 30 -i feed/a16.mjpeg -vf "transpose=2,scale=1280:720" -pix_fmt yuyv422 -f v4l2 /dev/video0 > dev/ffmpeg.log 2>&1 &) ; sleep 4
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front webcam0 -camera-back none
+          script: bash camera-lab/device_app.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'app-android-${{ matrix.person }}', path: camera-lab/dev, retention-days: 14 }
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild -p ios --no-install && cd ios && pod install 2>&1 | tail -30; grep -iE "mlkit|MLImage|GoogleMLKit" Podfile.lock | head
+      - run: |
+          cd ios; W=$(ls -d *.xcworkspace | head -1); S=${W%.xcworkspace}; set -o pipefail
+          xcodebuild -workspace "$W" -scheme "$S" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 2>&1 | grep -E "error|BUILD|building for" | tail -30
