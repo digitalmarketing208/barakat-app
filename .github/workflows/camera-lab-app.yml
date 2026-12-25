@@ -14,6 +14,7 @@ env:
   CI: '1'
 jobs:
   apk:
+    if: ${{ !contains(github.event.head_commit.message, '[reuse apk]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -32,6 +33,7 @@ jobs:
         with: { name: app-x86, path: android/app/build/outputs/apk/release/*.apk, retention-days: 7 }
   android:
     needs: apk
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -44,8 +46,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
       - run: pip install -q numpy opencv-python-headless playwright
-      - uses: actions/download-artifact@v4
-        with: { name: app-x86, path: apk }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download "$(cat camera-lab/run/apk_run.txt | sed "s/^this$/${{ github.run_id }}/")" -R $GITHUB_REPOSITORY -n app-x86 -D apk; ls apk
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           camera-lab/get_clip.sh $PERSON daylight work/clip
