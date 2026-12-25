@@ -4,7 +4,7 @@ Engine: $ENGINE_DIR (folder with bo-tryon-photo.js + bo-tryon-photo-fit.js), els
 import json, os, re, sys, time, pathlib, urllib.request, argparse, subprocess
 from playwright.sync_api import sync_playwright
 HERE = pathlib.Path(__file__).resolve().parent; C = HERE / 'cache' / 'web'; C.mkdir(parents=True, exist_ok=True); PH = json.load(open(HERE / 'phones.json')); PORT = os.environ.get('LAB_PORT', '8765'); ORIGIN = 'http://localhost:' + PORT
-LIVE = os.environ.get('ENGINE_BASE', 'https://barakatoptical.com.sa/cdn/shop/t/96/assets/'); MANIFEST = os.environ.get('TRYON_MANIFEST', 'https://cdn.shopify.com/s/files/1/0620/6888/3755/files/tryon-manifest.json')
+LIVE = os.environ.get('ENGINE_BASE', 'https://barakatoptical.com.sa/cdn/shop/t/96/assets/'); MANIFEST = os.environ.get('TRYON_MANIFEST', 'https://cdn.shopify.com/s/files/1/0620/6888/3755/files/tryon-manifest.json?v=1797951022')
 VIS = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32'; MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
 def get(u):
     n = C / re.sub(r'[^\w.-]', '_', u.split('://')[1])[-150:]
@@ -54,7 +54,7 @@ def lock(clip, handle, out, shots=None, film=None, lang='en'):
         ctx.route('**/*', route); pg = ctx.new_page(); pg.on('console', lambda m: con.append(m.text[:200])); pg.on('pageerror', lambda e: con.append('PAGEERR ' + str(e)[:200])); pg.goto(ORIGIN + '/p/' + handle + '/' + lang)
         pg.evaluate('c=>{LAB.lockstep(c);window.LAB_WAIT=1}', dict(url=ORIGIN + '/clip/', fps=meta['fps'], n=len(F), rate=ph['rate'], w=ph['w'], h=ph['h'])); pg.click('#b')
         try: pg.wait_for_function('LAB.ready()', timeout=90000)
-        except Exception as e: con.append('not ready ' + str(e)[:80])
+        except Exception as e: print('NOT READY', pg.evaluate('()=>[LAB.ev,LAB.ask,(document.querySelector(".bo-tp-chip")||{}).textContent,LAB.tracks.length]'), con[-6:]); con.append('not ready ' + str(e)[:80])
         stops = [(t, 'shot') for t in (SHOT if shots else [])] + [(i / 10, 'film') for i in range(260 if film else 0)] + [(99, 'end')]
         for t, k in sorted(stops):
             r = pg.evaluate('t=>LAB.go(t)', t)
