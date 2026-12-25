@@ -1,0 +1,103 @@
+# Try-on size check: release-type TEST builds (debug key, no secrets) of the baseline and of this branch.
+name: tryon-size
+on:
+  push:
+    branches: [tryon-size]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: before, ref: 038b4362bf646a10be5e9f12624a1a63d685d6cc }
+          - { name: after, ref: '' }
+    env:
+      EXPO_PUBLIC_TRYON: '1'
+      EXPO_PUBLIC_TRYON_TEST: '0'
+      EXPO_PUBLIC_PHOTO_SEARCH: '0'
+      EXPO_PUBLIC_PHOTO_SEARCH_ENGINE: '0'
+      EXPO_PUBLIC_LENS_TRYON: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ matrix.ref || github.sha }}' }
+      - uses: actions/checkout@v4
+        with: { path: ci }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build universal APK and app bundle
+        run: |
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g/' android/gradle.properties
+          cd android && ./gradlew --no-daemon assembleRelease bundleRelease
+      - name: Measure
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/universal.apk
+          python3 ci/.github/size/apk_report.py out/universal.apk out/universal.json
+          curl -fsSL -o /tmp/bundletool.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          ls -l $AAB | tee out/sizes.txt
+          java -jar /tmp/bundletool.jar build-apks --bundle=$AAB --output=/tmp/app.apks --ks=android/app/debug.keystore --ks-pass=pass:android --ks-key-alias=androiddebugkey --key-pass=pass:android
+          for abi in arm64-v8a armeabi-v7a; do
+            echo "{\"supportedAbis\":[\"$abi\"],\"supportedLocales\":[\"ar\",\"en\"],\"screenDensity\":420,\"sdkVersion\":34}" > /tmp/$abi.json
+            echo "store download $abi: $(java -jar /tmp/bundletool.jar get-size total --apks=/tmp/app.apks --device-spec=/tmp/$abi.json | tail -1)" | tee -a out/sizes.txt
+          done
+          ls -l out/universal.apk | tee -a out/sizes.txt
+      - name: arm64 test APK
+        run: |
+          (cd android && ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=arm64-v8a)
+          cp android/app/build/outputs/apk/release/app-release.apk out/barakat-TESTBUILD-debugkey-arm64.apk
+          ls -l out/barakat-TESTBUILD-debugkey-arm64.apk | tee -a out/sizes.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sizes-${{ matrix.name }}
+          path: |
+            out/*.json
+            out/sizes.txt
+          retention-days: 30
+      - if: matrix.name == 'after'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-apk-arm64-debug-signed
+          path: out/barakat-TESTBUILD-debugkey-arm64.apk
+          retention-days: 14
+      - name: Test photos go into try-on test builds only
+        if: matrix.name == 'after'
+        run: |
+          unzip -l out/universal.apk | grep -c 'assets/tryon-test/' | grep -qx 0
+          (cd android && EXPO_PUBLIC_TRYON_TEST=1 ./gradlew --no-daemon :barakat-face-mesh:mergeReleaseAssets)
+          test "$(find ../*/modules/barakat-face-mesh/android/build/intermediates -path '*mergeReleaseAssets*' -name '*.jpg' | wc -l)" -eq 6
+          echo 'test photos: 0 in store build, 6 in test build' | tee out/testphotos.txt
+      - name: Emulator build (x86_64 + CI self-test)
+        if: matrix.name == 'after'
+        run: |
+          cp ci/.github/size/device-selftest.ts src/zz-selftest.ts
+          echo "import './src/zz-selftest';" >> index.ts
+          (cd android && ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=x86_64)
+          cp android/app/build/outputs/apk/release/app-release.apk out/emulator.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emulator - first open, then second open offline
+        if: matrix.name == 'after'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: bash ci/.github/size/emulator.sh
+      - if: matrix.name == 'after' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator
+          path: |
+            out/selftest-*.txt
+            out/screen.png
+            out/testphotos.txt
+          retention-days: 30
