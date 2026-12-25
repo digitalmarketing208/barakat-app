@@ -15,6 +15,10 @@ android {
   androidResources {
     noCompress += ['task']
   }
+  // The still test photos (about 1 MB) go into try-on test builds only (EAS profile "tryon-test").
+  if (System.getenv('EXPO_PUBLIC_TRYON_TEST') == '1') {
+    sourceSets.main.assets.srcDirs += ['src/testPhotos/assets']
+  }
 }
 
 dependencies {

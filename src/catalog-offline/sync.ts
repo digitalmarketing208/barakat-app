@@ -237,6 +237,8 @@ export async function setOfflineEnabled(on: boolean, lang: L) {
 export async function clearOfflineData() {
   stopCatalogSync(); saved = { enabled: false, last: {} }; await persist();
   deleteSnapshots(); await clearThumbs(); await clearGalleryCache();
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy, keeps plain-Node tests free of React
+  await (require('../tryon/frames') as typeof import('../tryon/frames')).clearTryOnCache();
   set({ enabled: false, status: 'off', progress: 0, lastSync: null, sizeBytes: 0, products: 0, error: null, waitingFor: null });
 }
 export async function setStorageCapMB(mb: number) { await hydrateSync(); await setCapMB(mb); set({ capMB: mb }); refreshSize(); }

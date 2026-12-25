@@ -23,6 +23,7 @@ import { emptyManualRx, manualRxAttrs } from '../rx/manualRx';
 import { whatsapp } from '../links';
 import { LENS_TRYON, SITE, UPSELL, sitePage } from '../config';
 import { hasTryOn, tryOnKnown, useTryOnIndex } from '../tryon/index';
+import { prefetchTryOn } from '../tryon/frames';
 import { swatchOf } from '../kit/swatch';
 import { Icon } from '../kit/Icon';
 import { hasBranches } from '../branches';
@@ -141,6 +142,9 @@ export default function ProductScreen() {
     fetchExtras(handle).then((x) => { if (alive) setExtras(x); });
     return () => { alive = false; };
   }, [handle]);
+  // Wi-Fi: fetch this frame's try-on images while the page is open, so "Try it on" is instant.
+  const prefetchHandle = isFrame && p && hasTryOn(p.handle) ? p.handle : null;
+  useEffect(() => { if (prefetchHandle) void prefetchTryOn(prefetchHandle); }, [prefetchHandle]);
   useEffect(() => () => { if (addedTimer.current) clearTimeout(addedTimer.current); }, []);
 
   const variant: Variant | undefined = useMemo(() => p?.variants.find((v) => v.selectedOptions.length > 0 && v.selectedOptions.every((o) => sel[o.name] === o.value)), [p, sel]);
