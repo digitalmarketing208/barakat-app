@@ -1,0 +1,37 @@
+# Camera lab: can the app (with its own tracker, Google ML Kit) be built for and started in the iOS Simulator? Branch tryon-camera-lab, when camera-lab/run/appios.txt changes.
+name: camera-lab-appios
+on:
+  push:
+    branches: [tryon-camera-lab]
+    paths: ['camera-lab/run/appios.txt']
+permissions:
+  contents: read
+env:
+  EXPO_PUBLIC_TRYON_TEST: '1'
+  EXPO_PUBLIC_TRYON: '1'
+  CI: '1'
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { arch: [arm64, x86_64] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild -p ios --no-install && cd ios && pod install 2>&1 | tail -3
+      - run: |
+          cd ios; W=$(ls -d *.xcworkspace | head -1); S=${W%.xcworkspace}
+          xcodebuild -workspace "$W" -scheme "$S" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO ARCHS=${{ matrix.arch }} > /tmp/x.log 2>&1; echo "xcodebuild exit $?" | tee /tmp/r.txt
+          grep -vE "^ *(export|cd|/bin/sh) " /tmp/x.log | grep -nE "error|rror:|ld: |Undefined|building for|failed" | cut -c1-400 | tail -40 | tee -a /tmp/r.txt; grep -A12 "following build commands failed" /tmp/x.log | cut -c1-300 | tee -a /tmp/r.txt
+      - run: |
+          mkdir -p out; cp /tmp/r.txt out/; A=$(ls -d ios/build/Build/Products/Release-iphonesimulator/*.app | head -1); [ -d "$A" ] || exit 0
+          U=$(xcrun simctl list devices available | grep "iPhone 17 (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $U; xcrun simctl bootstatus $U -b | tail -1
+          xcrun simctl install $U "$A" 2>&1 | tee out/install.txt; xcrun simctl privacy $U grant camera sa.com.barakatoptical.app || true
+          xcrun simctl launch $U sa.com.barakatoptical.app | tee out/launch.txt; sleep 25; xcrun simctl io $U screenshot out/ios_home.png; xcrun simctl openurl $U "barakat://try-on/monaco-lite-ml1427-96-eyeglasses"; for i in 1 2 3 4; do sleep 8; xcrun simctl io $U screenshot out/ios_app_$i.png; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'app-ios-${{ matrix.arch }}', path: out, retention-days: 14 }

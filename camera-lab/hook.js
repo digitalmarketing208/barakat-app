@@ -46,7 +46,7 @@
     HTMLVideoElement.prototype.requestVideoFrameCallback = function (f) { cb = f; return 1; };
     Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { get: function () { return cur < 0 ? 0 : 1 + cur / cfg.fps; }, set: function () {}, configurable: true });
     var img = function (i) { return fetch(cfg.url + i + '.jpg').then(function (r) { return r.blob(); }).then(createImageBitmap); };
-    window.LAB_STREAM = function () { return img(0).then(function (b) { x.drawImage(b, 0, 0); st = cv.captureStream(0); var k = setInterval(function () { st.getVideoTracks()[0].requestFrame(); }, 40); setTimeout(function () { clearInterval(k); }, 3000); return st; }); };
+    window.LAB_STREAM = function () { return img(0).then(function (b) { x.drawImage(b, 0, 0); st = cv.captureStream(0); var k = setInterval(function () { x.drawImage(b, 0, 0); st.getVideoTracks()[0].requestFrame(); if (cur >= 0) clearInterval(k); }, 40); return st; }); };
     LAB.src = cv; LAB.ready = function () { return !!cb && !!LAB.ev.model; };
     var base = null, step = 0;
     LAB.go = async function (t1) {   // run until clip time t1 (s)
