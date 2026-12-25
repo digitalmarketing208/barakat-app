@@ -1,4 +1,4 @@
-# Camera lab: the app itself. Android test build (try-on test flags, debug-signed, x86_64) on an emulator with the simulated video as front camera;
+# Camera lab: the app itself, from branch tryon-size (new loading and cache code). Android test build (try-on test flags, debug-signed, x86_64) on an emulator with the simulated video as front camera;
 # iOS: tries to build for the Simulator to find out if the app's own tracker can run there. Branch tryon-camera-lab only, when camera-lab/run/app.txt changes. No secrets.
 name: camera-lab-app
 on:
@@ -14,17 +14,20 @@ env:
   CI: '1'
 jobs:
   apk:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with: { ref: tryon-size }
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - run: npm ci --no-audit --no-fund
-      - run: npx expo prebuild -p android --no-install
-      - run: cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon -q 2>&1 | tail -60; ls -la app/build/outputs/apk/release
+      - run: npx expo prebuild --platform android --no-install
+      - run: |
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g/' android/gradle.properties
+          cd android && ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=x86_64 | tail -20; ls -la app/build/outputs/apk/release/*.apk
       - uses: actions/upload-artifact@v4
         with: { name: app-x86, path: android/app/build/outputs/apk/release/*.apk, retention-days: 7 }
   android:
@@ -62,7 +65,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           pre-emulator-launch-script: |
-            sudo chmod 666 /dev/video0; cd camera-lab && (nohup ffmpeg -loglevel error -re -stream_loop -1 -f mjpeg -framerate 30 -i feed/a16.mjpeg -vf "transpose=2,scale=1280:720" -pix_fmt yuyv422 -f v4l2 /dev/video0 > dev/ffmpeg.log 2>&1 &) ; sleep 4
+            sudo chmod 666 /dev/video0; cd camera-lab && (nohup ffmpeg -loglevel error -re -stream_loop -1 -f mjpeg -framerate 30 -i feed/a16.mjpeg -vf "scale=406:720,pad=1280:720:(ow-iw)/2:0" -pix_fmt yuyv422 -f v4l2 /dev/video0 > dev/ffmpeg.log 2>&1 &) ; sleep 4
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front webcam0 -camera-back none
           script: bash camera-lab/device_app.sh
       - uses: actions/upload-artifact@v4

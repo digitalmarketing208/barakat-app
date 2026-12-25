@@ -42,5 +42,5 @@ for (sc, ph), q in G.items():
     for r in q:
         a = [cv2.imread(x) for x in sorted(glob.glob(r['_d'] + '/*.jpg'))]
         if not a: continue
-        a = [cv2.resize(x[int(x.shape[0] * .14):int(x.shape[0] * .74)], (260, 338)) for x in a]; row = np.hstack(a[:7]); cv2.putText(row, f"{r['person']} | size {float(r['width'] or 0):+.1f}% (iris {float(r['scale_err'] or 0):+.1f}, drawing {float(r['draw_err'] or 0):+.1f}) | {'PASS' if r['passed'] else 'FAIL: ' + r['fails']}", (6, 16), 0, .5, (0, 0, 0), 3, cv2.LINE_AA); cv2.putText(row, f"{r['person']} | size {float(r['width'] or 0):+.1f}% (iris {float(r['scale_err'] or 0):+.1f}, drawing {float(r['draw_err'] or 0):+.1f}) | {'PASS' if r['passed'] else 'FAIL: ' + r['fails']}", (6, 16), 0, .5, (255, 255, 255), 1, cv2.LINE_AA); rows.append(row)
+        a = [cv2.resize(x[int(x.shape[0] * .14):int(x.shape[0] * .74)], (260, 338)) for x in a]; row = np.hstack(a[:7]); bar = np.zeros((22, row.shape[1], 3), np.uint8); cv2.putText(bar, f"{r['person']} | {r['frame']} | size {float(r['width'] or 0):+.1f}% = iris {float(r['scale_err'] or 0):+.1f} and drawing {float(r['draw_err'] or 0):+.1f} | {'PASS' if r['passed'] else 'FAIL ' + r['fails']}", (6, 16), 0, .5, (255, 255, 255), 1, cv2.LINE_AA); row = np.vstack([bar, row]); rows.append(row)
     if rows: cv2.imwrite(f'{out}/sheets/{sc}_{ph}.jpg', np.vstack(rows), [1, 82])
