@@ -1,0 +1,44 @@
+# Camera lab: website engine in headless Chrome on simulated phone cameras. Only on branch tryon-camera-lab, when camera-lab/run/web.txt changes.
+name: camera-lab-web
+on:
+  push:
+    branches: [tryon-camera-lab]
+    paths: ['camera-lab/run/web.txt']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      m: ${{ steps.m.outputs.m }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'P'
+          import json
+          c=[l.split() for l in open('camera-lab/run/web.txt') if l.strip() and l[0]!='#']
+          print('m='+json.dumps([dict(p=l[0],s=l[1],h=h) for l in c for h in ('iphone13,galaxy_a16','iphone15,galaxy_s24','iphone17,lowend')]))
+          P
+  clip:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        x: ${{ fromJson(needs.plan.outputs.m) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install -q numpy opencv-python-headless playwright
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: camera-lab/get_clip.sh ${{ matrix.x.p }} ${{ matrix.x.s }} work/clip
+      - run: |
+          cd camera-lab; python run_clip.py work/clip out --phones ${{ matrix.x.h }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'w-${{ matrix.x.p }}-${{ matrix.x.s }}-${{ strategy.job-index }}', path: camera-lab/out, retention-days: 14 }

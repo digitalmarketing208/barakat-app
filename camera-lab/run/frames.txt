@@ -1,0 +1,11 @@
+# person -> frame handle in the try-on manifest ('*' = everybody else). Change to test new cut-outs.
+* monaco-lite-ml1427-96-eyeglasses
+f_hijab_tan blue-beat-bb1427-92-sunglasses
+m_beard_tan blue-beat-bb1427-92-sunglasses
+f_hair_medium r-b-rb1427-99-eyeglasses
+f_narrow_light r-b-rb1427-99-eyeglasses
+m_wide_deep monaco-lite-ml1427-92-eyeglasses
+m_dark monaco-lite-ml1427-92-eyeglasses
+f_dark monaco-lite-ml1427-97-sunglasses
+kid_boy blue-beat-kids-bb1427-98-eyeglasses
+kid_girl blue-beat-kids-bb1427-98-eyeglasses

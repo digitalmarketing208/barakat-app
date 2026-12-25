@@ -1,0 +1,62 @@
+# Camera lab: website in Chrome on an Android emulator (simulated video fed in as the front camera) and in Safari on an iOS Simulator (no camera: canvas test path).
+name: camera-lab-device
+on:
+  push:
+    branches: [tryon-camera-lab]
+    paths: ['camera-lab/run/device.txt']
+permissions:
+  contents: read
+  actions: read
+env:
+  PERSON: f_hijab_light
+  FRAME: monaco-lite-ml1427-96-eyeglasses
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install -q numpy opencv-python-headless playwright
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          camera-lab/get_clip.sh $PERSON daylight work/clip
+          cd camera-lab && mkdir -p dev feed && python phone.py work/clip galaxy_a16 feed/a16.mjpeg
+      - name: virtual webcam on the host
+        run: |
+          sudo sh -c 'echo KERNEL==\"kvm\", MODE=\"0666\" > /etc/udev/rules.d/99-kvm.rules; udevadm control --reload; udevadm trigger --name-match=kvm'
+          sudo apt-get update -qq; sudo apt-get install -y -qq v4l2loopback-dkms v4l-utils ffmpeg linux-headers-$(uname -r) linux-modules-extra-$(uname -r) >/tmp/apt.log 2>&1 || tail -5 /tmp/apt.log
+          sudo modprobe v4l2loopback devices=1 video_nr=0 card_label=LabCam exclusive_caps=1 || true; sudo chmod 666 /dev/video0; ls -l /dev/video*
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          pre-emulator-launch-script: |
+            cd camera-lab && (nohup ffmpeg -loglevel error -re -stream_loop -1 -f mjpeg -framerate 30 -i feed/a16.mjpeg -vf "transpose=2,scale=1280:720" -pix_fmt yuyv422 -f v4l2 /dev/video0 > dev/ffmpeg.log 2>&1 &) ; sleep 4; v4l2-ctl -d /dev/video0 --get-fmt-video | head -5; $ANDROID_HOME/emulator/emulator -webcam-list
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front webcam0 -camera-back none
+          script: bash camera-lab/device_android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dev-android, path: camera-lab/dev, retention-days: 14 }
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install -q numpy opencv-python-headless playwright
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          camera-lab/get_clip.sh $PERSON daylight work/clip
+          cd camera-lab && mkdir -p dev feed && python phone.py work/clip iphone17 feed/ip17.mjpeg
+      - run: bash camera-lab/device_ios.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dev-ios, path: camera-lab/dev, retention-days: 14 }
