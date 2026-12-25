@@ -6,7 +6,8 @@ export type CacheIO = {
   read(name: string): Promise<Uint8Array | null>;
   /** Downloads url into the file `name`; rejects on any HTTP or network error. */
   download(url: string, name: string): Promise<void>;
-  rename(from: string, to: string): void;
+  /** Must be awaited: expo-file-system's move() finishes later. */
+  rename(from: string, to: string): Promise<void>;
   remove(name: string): void;
   uri(name: string): string;
   readIndex(): Promise<string | null>;
@@ -52,7 +53,6 @@ export function createFrameCache(io: CacheIO, maxBytes = FRAME_CACHE_MAX_BYTES, 
   let ready: Promise<Map<string, Ent>> | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const inflight = new Map<string, Promise<string>>();
-  const checked = new Set<string>(); // fully verified in this run
   let cleared = 0;
 
   const save = () => {
@@ -76,7 +76,7 @@ export function createFrameCache(io: CacheIO, maxBytes = FRAME_CACHE_MAX_BYTES, 
   })());
 
   const bytes = () => { let n = 0; idx?.forEach((e) => { n += e.s; }); return n; };
-  const drop = (name: string) => { io.remove(name); idx?.delete(name); checked.delete(name); later(); };
+  const drop = (name: string) => { io.remove(name); idx?.delete(name); later(); };
 
   function evict(keep: string) {
     if (!idx || bytes() <= maxBytes) return;
@@ -99,9 +99,8 @@ export function createFrameCache(io: CacheIO, maxBytes = FRAME_CACHE_MAX_BYTES, 
       if (!intactImage(b)) throw new Error('damaged download');
       if (gen !== cleared) throw new Error('cache cleared');
       io.remove(name);
-      io.rename(part, name);
+      await io.rename(part, name);
       m.set(name, { s: b!.length, t: io.now() });
-      checked.add(name);
     } finally { if (t) clearTimeout(t); io.remove(part); }
   }
 
@@ -109,8 +108,9 @@ export function createFrameCache(io: CacheIO, maxBytes = FRAME_CACHE_MAX_BYTES, 
     const m = await init();
     const e = m.get(name);
     if (e) {
-      if (checked.has(name) || intactImage(await io.read(name))) {
-        checked.add(name); e.t = io.now(); later();
+      // read on every hit: the system may have emptied the cache folder, or the file may be damaged
+      if (intactImage(await io.read(name))) {
+        e.t = io.now(); later();
         return io.uri(name);
       }
       drop(name); // corrupted: download again
@@ -138,7 +138,7 @@ export function createFrameCache(io: CacheIO, maxBytes = FRAME_CACHE_MAX_BYTES, 
       const m = await init();
       cleared++;
       for (const f of io.list()) io.remove(f.name);
-      m.clear(); checked.clear(); save();
+      m.clear(); save();
     },
     async stats() { const m = await init(); return { files: m.size, bytes: bytes() }; },
     /** Writes the index now (tests). */

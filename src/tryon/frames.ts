@@ -25,7 +25,7 @@ export function frameCache(): FrameCache | null {
       list: () => { ensureDir(); return dir.list().filter((x) => x instanceof fs.File && x.name !== INDEX).map((x) => ({ name: x.name, size: (x as InstanceType<FS['File']>).size ?? 0 })); },
       read: async (n) => { const f = file(n); return f.exists ? f.bytes() : null; },
       download: async (url, n) => { ensureDir(); await fs.File.downloadFileAsync(url, file(n), { idempotent: true, headers: FRAME_HEADERS }); },
-      rename: (a, b) => { file(a).move(file(b)); },
+      rename: async (a, b) => { await file(a).move(file(b)); },
       remove: (n) => { try { const f = file(n); if (f.exists) f.delete(); } catch { /* already gone */ } },
       uri: (n) => file(n).uri,
       readIndex: async () => { const f = file(INDEX); return f.exists ? f.text() : null; },

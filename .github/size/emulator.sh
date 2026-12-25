@@ -17,4 +17,6 @@ run first
 adb exec-out screencap -p > "$GITHUB_WORKSPACE/out/screen.png"
 adb shell svc wifi disable; adb shell svc data disable; sleep 5
 run second-offline
-grep -q 'BOSELFTEST {' "$GITHUB_WORKSPACE/out/selftest-first.txt" && grep -q 'BOSELFTEST {' "$GITHUB_WORKSPACE/out/selftest-second-offline.txt"
+# pass = both ran, and the offline launch still had all the files and no errors
+grep -q 'BOSELFTEST {' "$GITHUB_WORKSPACE/out/selftest-first.txt" &&
+  grep 'BOSELFTEST {' "$GITHUB_WORKSPACE/out/selftest-second-offline.txt" | grep '"before":{"files":12,' | grep -qv '"error"'

@@ -1,5 +1,6 @@
 // CI only: copied into the emulator build (never part of the app). Times the try-on's real file-system path on
 // Android and prints one line to logcat: BOSELFTEST {json}.
+import { File } from 'expo-file-system';
 import { FaceMesh } from '../modules/barakat-face-mesh/src';
 import { tryOnAsset } from './tryon/assets';
 import { frameCache } from './tryon/frames';
@@ -18,8 +19,8 @@ async function run() {
       const a = (await tryOnAsset(h))!;
       try {
         const [ms] = await t(() => Promise.all([c.ensure(a.front), a.temple ? c.ensure(a.temple) : null]));
-        const [again] = await t(() => c.ensure(a.front));
-        rows.push({ ms, again });
+        const [again, uri] = await t(() => c.ensure(a.front));
+        rows.push({ ms, again, bytesOnDisk: new File(uri).size });
       } catch (e) { rows.push({ error: String(e) }); }
     }
     out.rows = rows;

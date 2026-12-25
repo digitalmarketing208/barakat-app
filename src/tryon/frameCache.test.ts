@@ -27,7 +27,8 @@ function disk() {
       const b = net.get(url); if (!b) throw new Error('404');
       files.set(n, b);
     },
-    rename: (a, b) => { files.set(b, files.get(a)!); files.delete(a); },
+    // like expo-file-system: the move happens later, and fails if the source is gone by then
+    rename: async (a, b) => { await new Promise((r) => setTimeout(r, 2)); const f = files.get(a); if (!f) throw new Error('no source'); files.set(b, f); files.delete(a); },
     remove: (n) => { files.delete(n); },
     uri: (n) => `file:///c/${n}`,
     readIndex: async () => state.index,
@@ -54,6 +55,13 @@ const throws = (p: Promise<unknown>) => p.then(() => false, () => true);
   ok(u1 === u2 && u1.startsWith('file://') && d.state.downloads === 1, 'one shared download');
   await c.ensure(A);
   ok(d.state.downloads === 1, 'second open: no download');
+
+  ok(d.files.has(frameFileName(A)) && intactImage(d.files.get(frameFileName(A))), 'the file is really on disk after ensure');
+
+  // the system empties the cache folder while the app runs
+  d.files.delete(frameFileName(A));
+  await c.ensure(A);
+  ok(d.state.downloads === 2 && d.files.has(frameFileName(A)), 'purged file downloaded again');
 
   // offline
   d.state.online = false;
