@@ -1,5 +1,0 @@
-# person scene phone
-m_shemagh daylight iphone15
-f_hijab_tan daylight galaxy_a16
-m_beard_tan indoor iphone17
-f_hair_medium daylight lowend
