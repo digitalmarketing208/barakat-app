@@ -2,7 +2,7 @@
 name: camera-lab-device
 on:
   push:
-    branches: [tryon-camera-lab]
+    branches: [tryon-engine-v5]
     paths: ['camera-lab/run/device.txt']
 permissions:
   contents: read
@@ -40,7 +40,7 @@ jobs:
           pre-emulator-launch-script: |
             sudo chmod 666 /dev/video0; cd camera-lab && (nohup ffmpeg -loglevel error -re -stream_loop -1 -f mjpeg -framerate 30 -i feed/a16.mjpeg -vf "scale=406:720,pad=1280:720:0:0" -pix_fmt yuyv422 -f v4l2 /dev/video0 > dev/ffmpeg.log 2>&1 &) ; sleep 4; v4l2-ctl -d /dev/video0 --get-fmt-video | head -5; $ANDROID_HOME/emulator/emulator -webcam-list
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front webcam0 -camera-back none
-          script: bash camera-lab/device_android.sh
+          script: bash -c 'set -a; . camera-lab/run/opts.txt; set +a; bash camera-lab/device_android.sh'
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dev-android, path: camera-lab/dev, retention-days: 14 }
@@ -57,7 +57,7 @@ jobs:
         run: |
           camera-lab/get_clip.sh $PERSON daylight work/clip
           cd camera-lab && mkdir -p dev feed && python phone.py work/clip iphone17 feed/ip17.mjpeg
-      - run: bash camera-lab/device_ios.sh
+      - run: set -a; . camera-lab/run/opts.txt; set +a; bash camera-lab/device_ios.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dev-ios, path: camera-lab/dev, retention-days: 14 }

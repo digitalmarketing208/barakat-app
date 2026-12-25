@@ -52,7 +52,7 @@ def lock(clip, handle, out, shots=None, film=None, lang='en'):
             if '/clip/' in u: return r.fulfill(status=200, body=F[int(u.split('/')[-1].split('.')[0])], content_type='image/jpeg')
             x = body(u); r.fulfill(status=200, body=x[0], content_type=x[1], headers={'access-control-allow-origin': '*'}) if x else r.fulfill(status=404, body='')
         ctx.route('**/*', route); pg = ctx.new_page(); pg.on('console', lambda m: con.append(m.text[:200])); pg.on('pageerror', lambda e: con.append('PAGEERR ' + str(e)[:200])); pg.goto(ORIGIN + '/p/' + handle + '/' + lang)
-        pg.evaluate('c=>{LAB.lockstep(c);window.LAB_WAIT=1}', dict(url=ORIGIN + '/clip/', fps=meta['fps'], n=len(F), rate=ph['rate'], w=ph['w'], h=ph['h'])); pg.click('#b')
+        pg.evaluate('c=>{LAB.lockstep(c);window.LAB_WAIT=1;window.LAB_FULL=c.full}', dict(full=bool(os.environ.get('LAB_FULL')), url=ORIGIN + '/clip/', fps=meta['fps'], n=len(F), rate=ph['rate'], w=ph['w'], h=ph['h'])); pg.click('#b')
         try: pg.wait_for_function('LAB.ready()', timeout=90000)
         except Exception as e: print('NOT READY', pg.evaluate('()=>[LAB.ev,LAB.ask,(document.querySelector(".bo-tp-chip")||{}).textContent,LAB.tracks.length]'), con[-6:]); con.append('not ready ' + str(e)[:80])
         stops = [(t, 'shot') for t in (SHOT if shots else [])] + [(i / 10, 'film') for i in range(260 if film else 0)] + [(99, 'end')]

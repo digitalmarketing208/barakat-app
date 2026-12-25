@@ -23,6 +23,7 @@
     P.detectForVideo = function (v, ts) {
       var id = LAB.code(LAB.src || v), t = performance.now(), r = od.call(this, LAB.src || v, ts), dt = performance.now() - t, lm = r.faceLandmarks && r.faceLandmarks[0], e = { id: id, t: t, dt: dt, n: lm ? 1 : 0, vw: v.videoWidth, vh: v.videoHeight };
       if (lm) e.lm = [468, 469, 470, 471, 472, 473, 474, 475, 476, 477, 168, 6, 33, 263, 234, 454].map(function (k) { return [+lm[k].x.toFixed(5), +lm[k].y.toFixed(5)]; });
+      if (lm && window.LAB_FULL) { var q = new Int16Array(478 * 3); for (var i = 0; i < 478; i++) { q[i * 3] = Math.round(lm[i].x * 16000); q[i * 3 + 1] = Math.round(lm[i].y * 16000); q[i * 3 + 2] = Math.round(lm[i].z * 16000); } e.full = btoa(String.fromCharCode.apply(null, new Uint8Array(q.buffer))); }
       LAB.fit = null; if (!LAB.ev.det) LAB.ev.det = t;
       queueMicrotask(function () { e.d = dom(); e.fit = LAB.fit; e.ms = performance.now() - t; if (e.d && e.d.o > .5 && !LAB.ev.glasses) LAB.ev.glasses = performance.now(); LAB.det.push(e); });
       return r;

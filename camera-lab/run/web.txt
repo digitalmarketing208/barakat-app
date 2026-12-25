@@ -1,4 +1,26 @@
-# person scene. Changing this file starts the website runs (all six phones per clip).
+f_hijab_light daylight
+f_hijab_tan daylight
+f_hair_medium daylight
+f_narrow_light daylight
+m_beard_tan daylight
+m_shemagh daylight
+m_ghutra_old daylight
+m_dark daylight
+m_wide_deep daylight
+f_dark daylight
 kid_boy daylight
 kid_girl daylight
+m_wearer daylight
+f_wearer_hijab daylight
+f_hijab_tan indoor
+m_beard_tan indoor
+m_dark indoor
+f_hair_medium indoor
+f_hijab_tan dark
+m_beard_tan dark
+m_dark dark
+f_hair_medium dark
+f_hijab_tan backlight
+m_beard_tan backlight
+m_dark backlight
 f_hair_medium backlight

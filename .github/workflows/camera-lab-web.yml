@@ -1,8 +1,8 @@
-# Camera lab: website engine in headless Chrome on simulated phone cameras. Only on branch tryon-camera-lab, when camera-lab/run/web.txt changes.
+# Camera lab: website engine in headless Chrome on simulated phone cameras. Copy of the camera lab for engine v5: only on branch tryon-engine-v5, when camera-lab/run/web.txt changes.
 name: camera-lab-web
 on:
   push:
-    branches: [tryon-camera-lab]
+    branches: [tryon-engine-v5]
     paths: ['camera-lab/run/web.txt']
 permissions:
   contents: read
@@ -18,8 +18,9 @@ jobs:
         run: |
           python3 - >> "$GITHUB_OUTPUT" <<'P'
           import json
+          O=dict(l.strip().split('=',1) for l in open('camera-lab/run/opts.txt').read().replace(chr(39),'').splitlines() if '=' in l and l[0]!='#')
           c=[l.split() for l in open('camera-lab/run/web.txt') if l.strip() and l[0]!='#']
-          print('m='+json.dumps([dict(p=l[0],s=l[1],h=h) for l in c for h in ('iphone13,galaxy_a16','iphone15,galaxy_s24','iphone17,lowend')]))
+          print('m='+json.dumps([dict(p=l[0],s=l[1],h=h) for l in c for h in O.get('PHONES','iphone13,galaxy_a16;iphone15,galaxy_s24;iphone17,lowend').split(';')]))
           P
   clip:
     needs: plan
@@ -38,7 +39,7 @@ jobs:
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: camera-lab/get_clip.sh ${{ matrix.x.p }} ${{ matrix.x.s }} work/clip
       - run: |
-          cd camera-lab; python run_clip.py work/clip out --phones ${{ matrix.x.h }}
+          cd camera-lab; set -a; . run/opts.txt; set +a; python run_clip.py work/clip out --phones ${{ matrix.x.h }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'w-${{ matrix.x.p }}-${{ matrix.x.s }}-${{ strategy.job-index }}', path: camera-lab/out, retention-days: 14 }
@@ -52,6 +53,7 @@ jobs:
       - run: pip install -q numpy opencv-python-headless playwright; which ffmpeg || sudo apt-get install -y -qq ffmpeg
       - env: { GH_TOKEN: '${{ github.token }}', OUT: '${{ github.workspace }}/films' }
         run: |
+          set -a; . camera-lab/run/opts.txt; set +a
           grep -v '^#' camera-lab/run/films.txt | while read -r l; do [ -n "$l" ] && camera-lab/films.sh "$l" < /dev/null; done; ls -la films
       - uses: actions/upload-artifact@v4
         if: always()
