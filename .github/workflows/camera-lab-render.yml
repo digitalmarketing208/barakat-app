@@ -1,0 +1,47 @@
+# Camera lab: renders the fictional 3D people (no real faces). Runs only on branch tryon-camera-lab when camera-lab/run/render.txt changes.
+name: camera-lab-render
+on:
+  push:
+    branches: [tryon-camera-lab]
+    paths: ['camera-lab/run/render.txt']
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      m: ${{ steps.m.outputs.m }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'P'
+          import json
+          c=[l.split() for l in open('camera-lab/run/render.txt') if l.strip() and l[0]!='#']
+          print('m='+json.dumps([dict(p=p,s=s,k=k) for p,s in c for k in range(4)]))
+          P
+  clip:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        x: ${{ fromJson(needs.plan.outputs.m) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - uses: actions/cache@v4
+        with: { path: camera-lab/cache, key: lab-assets-1 }
+      - run: camera-lab/fetch_assets.sh
+      - run: pip install -q bpy numpy scipy && sudo apt-get install -qq -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 >/dev/null
+      - run: |
+          k=${{ matrix.x.k }}
+          python camera-lab/render.py ${{ matrix.x.p }} ${{ matrix.x.s }} out --range $((k*72)) $((k*72+72)) --spp 14 | grep -c Saved
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r-${{ matrix.x.p }}-${{ matrix.x.s }}-${{ matrix.x.k }}
+          path: out
+          retention-days: 30
