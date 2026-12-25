@@ -14,6 +14,7 @@ import { whatsapp } from '../links';
 import { CONTACT, REGION, showAdman, showGame, showPaidPlans, uaeEnabled } from '../config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
+import { LensGameCard } from '../lensgame/LensGameCard';
 import { GameCard } from '../game/GameCard';
 import type { RootParams } from '../types';
 import { EyeHealthHub } from '../account/EyeHealthHub';
@@ -71,7 +72,7 @@ export default function MoreScreen() {
           </>
           )}
 
-          {showGame && REGION.code === 'SA' && <GameCard onPress={() => nav.navigate('Game')} />}
+          {showGame && REGION.code === 'SA' && <><GameCard onPress={() => nav.navigate('Game')} /><LensGameCard onPress={() => nav.navigate('LensGame')} /></>}
 
           <Group title={L('خدماتنا', 'Services')} />
           <Row icon="calendar-outline" title={t('bookExam')} sub={t('bookExamSub')} onPress={() => nav.navigate('Booking')} />

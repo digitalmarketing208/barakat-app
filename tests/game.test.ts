@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_ACTIONS, MAX_TICKS, SETTLE_TICKS, act, createGame, points, replay, settle, step } from '../src/game/engine';
-import { DROP_COOLDOWN, RADII, WORLD, type Action, type Body, type GameEvent, type GameState } from '../src/game/types';
+import { FRAMES } from '../src/game/frames';
+import { DROP_COOLDOWN, WORLD, type Action, type Body, type GameEvent, type GameState } from '../src/game/types';
 import { greedyBot, play, prng, randomBot, type Bot } from '../scripts/game-tune';
 
 const run = (s: GameState, ticks: number) => {
@@ -13,7 +14,7 @@ const put = (s: GameState, level: number, x: number) => {
   s.cur = level;
   assert.ok(act(s, { t: 0, k: 'drop', x }));
 };
-const snapshot = (s: GameState) => JSON.stringify(s.bodies.map((b: Body) => [b.id, b.level, b.x, b.y]));
+const snapshot = (s: GameState) => JSON.stringify(s.bodies.map((b: Body) => [b.id, b.level, b.x, b.y, b.ux, b.uy]));
 
 /** Live game with irregular timing and boosters. */
 function live(seed: number, bot: Bot, maxDrops: number): GameState {
@@ -50,7 +51,22 @@ test('score cannot change after the settle window', () => {
   assert.ok(SETTLE_TICKS > 0);
 });
 
+const shape = (b: Body) => ({ r: FRAMES[b.level].h / 2, hl: (FRAMES[b.level].w - FRAMES[b.level].h) / 2 });
+/** How deep two capsules overlap (brute force along one core, exact point-to-segment on the other). */
+function overlap(a: Body, b: Body): number {
+  const A = shape(a), B = shape(b);
+  let least = 1e9;
+  for (let i = 0; i <= 200; i++) {
+    const s = -A.hl + (2 * A.hl * i) / 200;
+    const x = a.x + a.ux * s, y = a.y + a.uy * s;
+    const t = Math.max(-B.hl, Math.min(B.hl, (x - b.x) * b.ux + (y - b.y) * b.uy));
+    least = Math.min(least, Math.hypot(x - b.x - b.ux * t, y - b.y - b.uy * t));
+  }
+  return A.r + B.r - least;
+}
+
 test('pieces stay inside the walls and barely overlap at rest', () => {
+  let worst = 0;
   for (let seed = 1; seed <= 15; seed++) {
     const s = createGame(seed);
     const rnd = prng(seed);
@@ -60,36 +76,54 @@ test('pieces stay inside the walls and barely overlap at rest', () => {
       for (let i = 0; i < 60; i++) {
         step(s);
         for (const b of s.bodies) {
-          const r = RADII[b.level];
-          assert.ok(b.x >= r - 0.01 && b.x <= WORLD.w - r + 0.01 && b.y <= WORLD.h - r + 0.01, `seed ${seed} out of walls`);
+          const { r, hl } = shape(b);
+          const ex = Math.abs(b.ux) * hl + r, ey = Math.abs(b.uy) * hl + r;
+          assert.ok(b.x >= ex - 0.01 && b.x <= WORLD.w - ex + 0.01 && b.y <= WORLD.h - ey + 0.01, `seed ${seed} out of walls`);
+          assert.ok(Math.abs(b.ux * b.ux + b.uy * b.uy - 1) < 1e-9 && b.ux >= -0.26, `seed ${seed} axis`);
         }
       }
     }
     run(s, 400);
     for (let i = 0; i < s.bodies.length; i++) {
       for (let j = i + 1; j < s.bodies.length; j++) {
-        const a = s.bodies[i], b = s.bodies[j];
-        const overlap = RADII[a.level] + RADII[b.level] - Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
-        assert.ok(overlap < 3, `seed ${seed}: overlap ${overlap}`);
+        const o = overlap(s.bodies[i], s.bodies[j]);
+        worst = Math.max(worst, o);
+        assert.ok(o < 3.5, `seed ${seed}: overlap ${o}`);
       }
     }
     if (s.over) continue;
     const before = snapshot(s);
     run(s, 60);
-    assert.equal(snapshot(s), before, `seed ${seed}: no jitter at rest`);
+    assert.equal(snapshot(s), before, `seed ${seed}: no jitter or spin at rest`);
+    assert.ok(s.bodies.every((b) => b.vx === 0 && b.vy === 0 && b.w === 0));
   }
+  console.log(`worst resting overlap ${worst.toFixed(2)}`);
+});
+
+test('a single frame rests flat, and two different frames stack flat', () => {
+  const s = createGame(1);
+  put(s, 4, 180);
+  run(s, 300);
+  assert.ok(Math.abs(s.bodies[0].uy) < 0.01);
+  assert.ok(Math.abs(s.bodies[0].y - (WORLD.h - shape(s.bodies[0]).r)) < 0.5);
+  put(s, 3, 180);
+  run(s, 300);
+  const [a, b] = s.bodies;
+  assert.ok(Math.abs(b.uy) < 0.02 && b.ux > 0.99, `top tilt ${b.uy}`);
+  assert.ok(Math.abs(a.y - b.y - shape(a).r - shape(b).r) < 1.5);
+  assert.ok(Math.abs(b.x - a.x) < 3);
 });
 
 test('drop: cooldown, clamping and logging', () => {
   const s = createGame(1);
   assert.ok(act(s, { t: 999, k: 'drop', x: -50 }));
-  assert.deepEqual(s.log[0], { t: 0, k: 'drop', x: RADII[s.bodies[0].level] });
+  assert.deepEqual(s.log[0], { t: 0, k: 'drop', x: Math.ceil(FRAMES[s.bodies[0].level].w / 2) });
   assert.equal(act(s, { t: 0, k: 'drop', x: 100 }), false);
   run(s, DROP_COOLDOWN);
   assert.equal(act(s, { t: 0, k: 'drop', x: NaN }), false);
   assert.ok(act(s, { t: 0, k: 'drop', x: 9999 }));
   const last = s.bodies[s.bodies.length - 1];
-  assert.equal(last.x, WORLD.w - RADII[last.level]);
+  assert.equal(last.x, Math.floor(WORLD.w - FRAMES[last.level].w / 2));
 });
 
 test('boosters work once each', () => {

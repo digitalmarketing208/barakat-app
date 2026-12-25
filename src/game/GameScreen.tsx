@@ -9,6 +9,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { StatusBar } from 'expo-status-bar';
 import Svg, { Line } from 'react-native-svg';
 import type { RootParams } from '../types';
 import { font } from '../theme';
@@ -21,7 +22,8 @@ import { readToken } from '../rewards/session';
 import { gameApi } from './api';
 import * as storage from './storage';
 import type { Action, BoardResponse, Coupon, FinishResponse, GameConfig, GameError, GameState, MeGameResponse, RewardTier, StartResponse } from './types';
-import { PIECE_NAMES, Piece, pal } from './art';
+import { FRAMES } from './frames';
+import { ClothIcon, PIECE_NAMES, Piece, PreloadPieces, SELFIE, pal, pieceHeight } from './art';
 import { GameBoard, boardHeight, FRAME, type BoardHandle, type BoardHud } from './GameBoard';
 import { buzz } from './fx';
 import { fill, num, shortDate, useGameStrings, type GameStrings } from './strings';
@@ -68,25 +70,25 @@ const rgba = (hex: string, a: number) => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
 const C = {
-  bg: pal.ink, card: pal.velvet, white: pal.white, soft: rgba(pal.beige, 0.72), hair: rgba(pal.gold, 0.38), faint: rgba(pal.white, 0.08),
-  gold: pal.gold, red: pal.red, beige: pal.beige, ink: pal.ink,
+  bg: pal.page, card: pal.white, white: pal.white, text: pal.ink, soft: pal.soft, hair: '#C9C9C6', faint: pal.line, mist: pal.mist,
+  gold: pal.gold, red: pal.red, ink: pal.ink,
 };
 const LOCKUP_WHITE = require('../../assets/brand/logo-lockup-white.png');
 const LOCKUP_COLOR = require('../../assets/brand/logo-lockup-color.png');
 const LOCKUP_RATIO = 1200 / 159;
 
 // ---------- small parts ----------
-function Lockup({ height, tone = 'white' }: { height: number; tone?: 'white' | 'color' }) {
+function Lockup({ height, tone = 'color' }: { height: number; tone?: 'white' | 'color' }) {
   const S = useGameStrings();
   return <Image source={tone === 'white' ? LOCKUP_WHITE : LOCKUP_COLOR} contentFit="contain" accessibilityLabel={S.brand} style={{ height, width: height * LOCKUP_RATIO }} />;
 }
 
-function Cta({ title, onPress, icon, kind = 'red', busy, style }: { title: string; onPress: () => void; icon?: keyof typeof Ionicons.glyphMap; kind?: 'red' | 'line' | 'beige'; busy?: boolean; style?: StyleProp<ViewStyle> }) {
+function Cta({ title, onPress, icon, kind = 'red', busy, style }: { title: string; onPress: () => void; icon?: keyof typeof Ionicons.glyphMap; kind?: 'red' | 'line' | 'ink'; busy?: boolean; style?: StyleProp<ViewStyle> }) {
   const { row } = useDir();
-  const fg = kind === 'red' ? C.white : kind === 'beige' ? C.ink : C.white;
+  const fg = kind === 'line' ? C.ink : C.white;
   return (
     <PressableScale onPress={() => { buzz.tap(); onPress(); }} disabled={busy} to={0.97} accessibilityRole="button" accessibilityLabel={title}
-      style={[s.cta, { flexDirection: row }, kind === 'red' && { backgroundColor: C.red }, kind === 'beige' && { backgroundColor: C.beige }, kind === 'line' && { borderWidth: 1.5, borderColor: C.hair }, style]}>
+      style={[s.cta, { flexDirection: row }, kind === 'red' && { backgroundColor: C.red }, kind === 'ink' && { backgroundColor: C.ink }, kind === 'line' && { borderWidth: 1.5, borderColor: C.ink, backgroundColor: C.white }, style]}>
       {busy ? <ActivityIndicator color={fg} /> : (<>
         {icon && <Ionicons name={icon} size={19} color={fg} />}
         <T numberOfLines={1} style={{ color: fg, fontFamily: font.bold, fontSize: 16, textAlign: 'center' }}>{title}</T>
@@ -98,7 +100,7 @@ function Cta({ title, onPress, icon, kind = 'red', busy, style }: { title: strin
 function RoundBtn({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
   return (
     <Pressable onPress={() => { buzz.tap(); onPress(); }} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} style={s.roundBtn}>
-      <Ionicons name={icon} size={21} color={C.white} />
+      <Ionicons name={icon} size={21} color={C.ink} />
     </Pressable>
   );
 }
@@ -110,7 +112,7 @@ function Header({ title, onBack, right }: { title?: string; onBack: () => void; 
     <View style={[s.header, { flexDirection: row }]}>
       <RoundBtn icon={title ? back : 'close'} label={title ? S.back : S.close} onPress={onBack} />
       {title
-        ? <T numberOfLines={1} style={{ flex: 1, color: C.white, fontFamily: font.black, fontSize: 20 }}>{title}</T>
+        ? <T numberOfLines={1} style={{ flex: 1, color: C.text, fontFamily: font.black, fontSize: 20 }}>{title}</T>
         : <View style={{ flex: 1, alignItems: 'center' }}><Lockup height={20} /></View>}
       {right ?? <View style={{ width: 44 }} />}
     </View>
@@ -118,37 +120,72 @@ function Header({ title, onBack, right }: { title?: string; onBack: () => void; 
 }
 
 const Label = ({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) => (
-  <T style={[{ color: C.gold, fontFamily: font.bold, fontSize: 13 }, style]}>{children}</T>
+  <T style={[{ color: C.red, fontFamily: font.bold, fontSize: 13 }, style]}>{children}</T>
 );
 const Card = ({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.card, style]}>{children}</View>;
 
-/** The chain as a dial: nine pieces growing clockwise around the golden frame. */
-function Orbit({ size }: { size: number }) {
-  const ring = size * 0.385;
-  const sizes = [0.07, 0.082, 0.095, 0.108, 0.122, 0.136, 0.15, 0.166, 0.182].map((k) => k * size);
-  const total = sizes.reduce((a, b) => a + b, 0);
-  const gap = (2 * Math.PI * ring - total) / sizes.length;
-  // the walk starts just after 12 o'clock and widens as it goes round
-  let at = -Math.PI / 2 + (sizes[0] / 2 + gap * 0.5) / ring;
-  const spots = sizes.map((d, i) => {
-    if (i > 0) at += (sizes[i - 1] / 2 + gap + d / 2) / ring;
-    return { d, x: size / 2 + Math.cos(at) * ring, y: size / 2 + Math.sin(at) * ring };
-  });
-  const core = size * 0.46;
+/** The top of the ladder, lying on a lit shelf. */
+function Showcase({ width }: { width: number }) {
   return (
-    <View style={{ width: size, height: size, direction: 'ltr' }} accessible={false}>
-      <View style={{ position: 'absolute', left: size / 2 - ring, top: size / 2 - ring, width: ring * 2, height: ring * 2, borderRadius: ring, borderWidth: 1, borderColor: C.hair }} />
-      <View style={{ position: 'absolute', left: (size - core) / 2, top: (size - core) / 2 }}><Piece level={9} size={core} /></View>
-      {spots.map((p, i) => (
-        <View key={i} style={{ position: 'absolute', left: p.x - p.d / 2, top: p.y - p.d / 2, borderRadius: p.d, backgroundColor: C.bg, padding: 0 }}>
-          <Piece level={i} size={p.d} />
-        </View>
-      ))}
+    <View style={{ alignItems: 'center', direction: 'ltr', marginTop: 8 }} accessible={false}>
+      <View style={s.heroTag}><T style={{ color: C.ink, fontFamily: font.black, fontSize: 13, textAlign: 'center' }}>{FRAMES[SELFIE].brand}</T></View>
+      <Piece level={SELFIE} width={width} shadow />
+      <View style={[s.shelfLine, { width: width + 44 }]} />
     </View>
   );
 }
 
-function Dash({ width, vertical, color = pal.gold }: { width: number; vertical?: boolean; color?: string }) {
+/** The ten home brands, smallest frame to Selfie: what merges into what. */
+function Ladder({ width }: { width: number }) {
+  const S = useGameStrings();
+  const { row } = useDir();
+  // every frame keeps its true relative size; Selfie fills the photo column
+  const col = Math.min(170, width * 0.48);
+  const unit = col / FRAMES[SELFIE].w;
+  return (
+    <View style={s.card}>
+      <Label>{S.chain}</Label>
+      <T style={{ color: C.soft, fontSize: 13, marginBottom: 6 }}>{S.chainSub}</T>
+      {FRAMES.map((f, i) => {
+        const top = i === SELFIE, w = Math.max(40, f.w * unit);
+        return (
+          <View key={f.handle} style={[s.rung, { flexDirection: row, minHeight: Math.max(40, pieceHeight(i, w) + 14) }, i > 0 && { borderTopWidth: 1, borderTopColor: C.faint }]}
+            accessible accessibilityLabel={`${i + 1}. ${f.brand}`}>
+            <View style={[s.rungNo, top && { backgroundColor: C.gold }]}><T style={{ color: top ? C.ink : C.white, fontFamily: font.black, fontSize: 12, textAlign: 'center' }}>{i + 1}</T></View>
+            <View style={{ flex: 1 }}>
+              <T style={{ color: C.ink, fontFamily: font.black, fontSize: 15, writingDirection: 'ltr' }}>{f.brand}</T>
+            </View>
+            <View style={{ width: col, alignItems: 'center' }}><Piece level={i} width={w} shadow /></View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Real photos of the frames built in the round. A tap opens the product; nothing in the game depends on it. */
+function BuiltStrip({ levels, onOpen }: { levels: number[]; onOpen: (handle: string) => void }) {
+  const S = useGameStrings();
+  const { row } = useDir();
+  if (levels.length === 0) return null;
+  return (
+    <View style={{ gap: 4 }}>
+      <Label>{S.builtTitle}</Label>
+      <T style={{ color: C.soft, fontSize: 12.5 }}>{S.builtSub}</T>
+      <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 8, paddingVertical: 6 }}>
+        {[...levels].reverse().map((l) => (
+          <PressableScale key={l} onPress={() => { buzz.tap(); onOpen(FRAMES[l].handle); }} accessibilityRole="button" accessibilityLabel={`${FRAMES[l].brand}. ${S.view}`} style={s.built}>
+            <View style={{ height: 40, justifyContent: 'center' }}><Piece level={l} width={86} shadow /></View>
+            <T numberOfLines={1} style={{ color: C.ink, fontFamily: font.black, fontSize: 14, textAlign: 'center', writingDirection: 'ltr' }}>{FRAMES[l].brand}</T>
+            <T style={{ color: C.red, fontFamily: font.bold, fontSize: 12.5, textAlign: 'center' }}>{S.view}</T>
+          </PressableScale>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function Dash({ width, vertical, color = pal.soft }: { width: number; vertical?: boolean; color?: string }) {
   return (
     <Svg width={vertical ? 3 : width} height={vertical ? width : 3}>
       <Line x1={vertical ? 1.5 : 0} y1={vertical ? 0 : 1.5} x2={vertical ? 1.5 : width} y2={vertical ? width : 1.5} stroke={color} strokeWidth={1.6} strokeDasharray="3 6" strokeLinecap="round" />
@@ -160,8 +197,8 @@ function StepTile({ n, text, children }: { n: number; text: string; children: Re
   return (
     <View style={s.step}>
       <View style={s.stepArt}>{children}</View>
-      <View style={s.stepNo}><T style={{ color: C.ink, fontFamily: font.black, fontSize: 12, textAlign: 'center' }}>{n}</T></View>
-      <T style={{ color: C.white, fontSize: 12.5, textAlign: 'center', fontFamily: font.bold }}>{text}</T>
+      <View style={s.stepNo}><T style={{ color: C.white, fontFamily: font.black, fontSize: 12, textAlign: 'center' }}>{n}</T></View>
+      <T style={{ color: C.text, fontSize: 12.5, textAlign: 'center', fontFamily: font.bold }}>{text}</T>
     </View>
   );
 }
@@ -172,31 +209,31 @@ function HowTo() {
   return (
     <View style={{ flexDirection: row, gap: 8 }}>
       <StepTile n={1} text={S.step1}>
-        <View style={{ alignItems: 'center', direction: 'ltr' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <Ionicons name="caret-back" size={11} color={C.gold} />
-            <Piece level={2} size={30} />
-            <Ionicons name="caret-forward" size={11} color={C.gold} />
+        <View style={{ alignItems: 'center', gap: 3, direction: 'ltr' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Ionicons name="caret-back" size={11} color={C.ink} />
+            <Piece level={0} width={56} />
+            <Ionicons name="caret-forward" size={11} color={C.ink} />
           </View>
           <Dash width={30} vertical />
         </View>
       </StepTile>
       <StepTile n={2} text={S.step2}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, direction: 'ltr' }}>
-          <Piece level={4} size={21} />
-          <Piece level={4} size={21} />
-          <Ionicons name="arrow-forward" size={12} color={C.gold} />
-          <Piece level={5} size={32} />
+        <View style={{ alignItems: 'center', gap: 2, direction: 'ltr' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+            <Piece level={2} width={38} />
+            <Ionicons name="add" size={11} color={C.ink} />
+            <Piece level={2} width={38} />
+          </View>
+          <Ionicons name="arrow-down" size={12} color={C.red} />
+          <Piece level={3} width={60} />
         </View>
       </StepTile>
       <StepTile n={3} text={S.step3}>
         <View style={{ alignItems: 'center', gap: 5, direction: 'ltr' }}>
-          <Dash width={76} />
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
-            <Piece level={3} size={24} />
-            <Piece level={6} size={36} />
-            <Piece level={1} size={18} />
-          </View>
+          <Dash width={80} color={C.red} />
+          <Piece level={4} width={52} />
+          <Piece level={5} width={78} />
         </View>
       </StepTile>
     </View>
@@ -227,7 +264,7 @@ function PrizeCard({ cfg }: { cfg: GameConfig }) {
             <Label>{S.prizeTitle}</Label>
             {!!left && <T style={{ color: C.soft, fontSize: 12 }}>{left}</T>}
           </View>
-          <T style={{ color: C.white, fontFamily: font.black, fontSize: 19 }}>{lang === 'ar' ? prize.ar : prize.en}</T>
+          <T style={{ color: C.text, fontFamily: font.black, fontSize: 19 }}>{lang === 'ar' ? prize.ar : prize.en}</T>
           <T style={{ color: C.soft, fontSize: 13 }}>{S.prizeRule}{prize.winners > 1 ? ` · ${fill(S.prizeWinners, { n: prize.winners })}` : ''}</T>
         </View>
       )}
@@ -291,8 +328,8 @@ function CouponTicket({ c, onUse }: { c: Coupon; onUse: (code: string) => void }
 function Notice({ icon, title, sub, children }: { icon: keyof typeof Ionicons.glyphMap; title: string; sub?: string; children?: React.ReactNode }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 12 }}>
-      <View style={s.noticeIcon}><Ionicons name={icon} size={30} color={C.gold} /></View>
-      <T style={{ color: C.white, fontFamily: font.black, fontSize: 21, textAlign: 'center' }}>{title}</T>
+      <View style={s.noticeIcon}><Ionicons name={icon} size={30} color={C.red} /></View>
+      <T style={{ color: C.text, fontFamily: font.black, fontSize: 21, textAlign: 'center' }}>{title}</T>
       {!!sub && <T style={{ color: C.soft, fontSize: 14.5, textAlign: 'center' }}>{sub}</T>}
       {children}
     </View>
@@ -303,12 +340,14 @@ function Notice({ icon, title, sub, children }: { icon: keyof typeof Ionicons.gl
 type Result = {
   score: number; level: number; newBest: boolean; over: boolean;
   gameId: string | null; log: Action[];
+  /** levels built by merging in the round */
+  built: number[];
   submit: 'none' | 'sending' | 'ok' | 'fail' | 'rejected';
   resp: FinishResponse | null;
 };
 type Round = { key: number; seed: number; gameId: string | null };
 
-export function GameView({ services = REAL, demo }: { services?: GameServices; demo?: GameDemo }) {
+function GameBody({ services = REAL, demo }: { services?: GameServices; demo?: GameDemo }) {
   const S = useGameStrings();
   const { lang } = useI18n();
   const { row } = useDir();
@@ -328,7 +367,7 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
   const [from, setFrom] = useState<GameViewName>('intro');
   const [round, setRound] = useState<Round | null>(null);
   const [starting, setStarting] = useState(false);
-  const [hud, setHud] = useState<BoardHud>({ score: 0, cur: 0, next: 0, best: 0, used: { wipe: false, shake: false } });
+  const [hud, setHud] = useState<BoardHud>({ score: 0, cur: 0, next: 0, best: 0, used: { wipe: false, shake: false }, built: [] });
   const [paused, setPaused] = useState(false);
   const [hint, setHint] = useState(true);
   const [note, setNote] = useState('');
@@ -336,6 +375,8 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
   const [ranking, setRanking] = useState<{ state: 'idle' | 'loading' | 'ok' | 'fail'; data: BoardResponse | null }>({ state: 'idle', data: null });
   const [mine, setMine] = useState<MeGameResponse | null>(null);
   const boardRef = useRef<BoardHandle>(null);
+  const builtRef = useRef<number[]>([]);
+  const onHud = useCallback((h: BoardHud) => { builtRef.current = h.built; setHud(h); }, []);
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; if (noteTimer.current) clearTimeout(noteTimer.current); }; }, []);
@@ -414,8 +455,8 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
     }
   }, [api, loadMine, loadRanking, store]);
 
-  const conclude = useCallback((g: { score: number; best: number; over: boolean; log: Action[] }, gameId: string | null) => {
-    const r: Result = { score: g.score, level: g.best, newBest: g.score > best && g.score > 0, over: g.over, gameId, log: g.log.slice(), submit: gameId ? 'sending' : 'none', resp: null };
+  const conclude = useCallback((g: { score: number; best: number; over: boolean; log: Action[] }, gameId: string | null, built: number[]) => {
+    const r: Result = { score: g.score, level: g.best, newBest: g.score > best && g.score > 0, over: g.over, gameId, log: g.log.slice(), built, submit: gameId ? 'sending' : 'none', resp: null };
     if (r.newBest) { setBest(g.score); void store.saveBest(g.score).catch(() => {}); }
     setResult(r);
     setPaused(false);
@@ -432,20 +473,21 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
     }
     if (!alive.current) return;
     setStarting(false);
-    setHud({ score: 0, cur: 0, next: 0, best: 0, used: { wipe: false, shake: false } });
+    setHud({ score: 0, cur: 0, next: 0, best: 0, used: { wipe: false, shake: false }, built: [] });
     setRound((r) => ({ key: (r?.key ?? 0) + 1, seed, gameId }));
+    builtRef.current = [];
     setResult(null); setPaused(false); setHint(true); setNote('');
     setView('play');
   }, [api, boot, member, starting]);
 
   const onOver = useCallback((g: GameState) => {
     // let the full case sit for a beat before the result slides in
-    setTimeout(() => { if (alive.current) conclude(g, round?.gameId ?? null); }, 900);
+    setTimeout(() => { if (alive.current) conclude(g, round?.gameId ?? null, builtRef.current); }, 900);
   }, [conclude, round]);
 
   const endRound = useCallback(() => {
     const g = boardRef.current?.finish();
-    if (g) conclude(g, round?.gameId ?? null);
+    if (g) conclude(g, round?.gameId ?? null, builtRef.current);
   }, [conclude, round]);
 
   const fireBooster = useCallback((k: BoosterKey) => {
@@ -478,7 +520,7 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
     if (!demo || demoDone.current || boot === 'loading') return;
     demoDone.current = true;
     setTimeout(() => {
-      if (demo.result) conclude({ score: demo.result.score, best: demo.result.level, over: true, log: [] }, member ? 'demo' : null);
+      if (demo.result) conclude({ score: demo.result.score, best: demo.result.level, over: true, log: [] }, member ? 'demo' : null, Array.from({ length: demo.result.level }, (_, i) => i + 1));
       else if (demo.view === 'play') void begin();
       else if (demo.view) open(demo.view);
     }, 0);
@@ -486,7 +528,7 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
 
   const boardCopy = useMemo(() => ({
     combo: (n: number) => (n >= 5 ? S.combo5 : n === 4 ? S.combo4 : n === 3 ? S.combo3 : n === 2 ? S.combo2 : null),
-    goldenMade: S.goldenMade, goldenBurst: S.goldenBurst, wiped: (n: number) => fill(S.wiped, { n }),
+    selfieMade: S.selfieMade, selfieBurst: S.selfieBurst, wiped: (n: number) => fill(S.wiped, { n }),
   }), [S]);
   const interrupt = useCallback(() => setPaused(true), []);
   const firstDrop = useCallback(() => setHint(false), []);
@@ -500,8 +542,8 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
       <View style={[s.root, pad]}>
         <Header onBack={leave} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18 }}>
-          <Piece level={9} size={96} />
-          <ActivityIndicator color={C.gold} />
+          <Piece level={SELFIE} width={200} shadow />
+          <ActivityIndicator color={C.red} />
           <T style={{ color: C.soft, fontSize: 15, textAlign: 'center' }}>{S.loading}</T>
         </View>
       </View>
@@ -521,7 +563,7 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
     const hudH = 92, footH = 96;
     const room = win.height - pad.paddingTop - pad.paddingBottom - hudH - footH;
     const bw = Math.floor(Math.max(200, Math.min(win.width - 24 - FRAME * 2, 520, ((room - FRAME * 2 - 12) * 360) / 520)));
-    const nextD = Math.min(44, 20 + hud.next * 6);
+    const nextD = Math.min(58, 34 + hud.next * 5);
     return (
       <View style={[s.root, pad]}>
         <View style={[s.hud, { flexDirection: row, height: hudH }]}>
@@ -536,14 +578,14 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
             </View>
           </View>
           <View style={{ width: 72, alignItems: 'center', gap: 1 }} accessibilityLabel={`${S.next}: ${PIECE_NAMES[hud.next][lang]}`}>
-            <View style={s.nextWell}><Piece level={hud.next} size={nextD} /></View>
+            <View style={s.nextWell}><Piece level={hud.next} width={nextD} /></View>
             <T style={{ color: C.soft, fontSize: 11, textAlign: 'center' }}>{S.next}</T>
           </View>
         </View>
 
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: boardHeight(bw) }}>
           <GameBoard key={round.key} ref={boardRef} seed={round.seed} width={bw} paused={paused} reduce={reduce} copy={boardCopy}
-            onHud={setHud} onOver={onOver} onInterrupt={interrupt} onFirstDrop={firstDrop} />
+            onHud={onHud} onOver={onOver} onInterrupt={interrupt} onFirstDrop={firstDrop} />
         </View>
 
         <View style={{ height: footH, paddingHorizontal: 16, paddingTop: 12, gap: 4 }}>
@@ -554,14 +596,14 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
                 <PressableScale key={k} onPress={() => { buzz.tap(); fireBooster(k); }} to={0.96}
                   accessibilityRole="button" accessibilityLabel={k === 'wipe' ? `${S.cloth}. ${S.clothHint}` : `${S.shake}. ${S.shakeHint}`} accessibilityState={{ disabled: left === 0 }}
                   style={[s.booster, { flexDirection: row, opacity: left ? 1 : 0.45 }]}>
-                  {k === 'wipe' ? <Piece level={3} size={30} /> : <View style={s.shakeIcon}><Ionicons name="swap-horizontal" size={18} color={C.ink} /></View>}
-                  <T numberOfLines={1} style={{ flex: 1, color: C.white, fontFamily: font.bold, fontSize: 15 }}>{k === 'wipe' ? S.cloth : S.shake}</T>
-                  <View style={[s.count, left > 0 && { backgroundColor: C.gold }]}><T style={{ color: left ? C.ink : C.soft, fontFamily: font.black, fontSize: 13, textAlign: 'center' }}>{left}</T></View>
+                  {k === 'wipe' ? <ClothIcon size={30} /> : <View style={s.shakeIcon}><Ionicons name="swap-horizontal" size={18} color={C.white} /></View>}
+                  <T numberOfLines={1} style={{ flex: 1, color: C.text, fontFamily: font.bold, fontSize: 15 }}>{k === 'wipe' ? S.cloth : S.shake}</T>
+                  <View style={[s.count, left > 0 && { backgroundColor: C.ink }]}><T style={{ color: left ? C.white : C.soft, fontFamily: font.black, fontSize: 13, textAlign: 'center' }}>{left}</T></View>
                 </PressableScale>
               );
             })}
           </View>
-          <T numberOfLines={1} style={{ color: note ? C.gold : C.soft, fontSize: 12, textAlign: 'center' }}>
+          <T numberOfLines={1} style={{ color: note ? C.red : C.soft, fontSize: 12, textAlign: 'center' }}>
             {note || (hint ? S.dragHint : !round.gameId ? S.practice : '')}
           </T>
         </View>
@@ -569,7 +611,7 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
         {paused && (
           <View style={[StyleSheet.absoluteFill, s.veil]} accessibilityViewIsModal>
             <View style={s.sheet}>
-              <T style={{ color: C.white, fontFamily: font.black, fontSize: 24, textAlign: 'center' }}>{S.paused}</T>
+              <T style={{ color: C.text, fontFamily: font.black, fontSize: 24, textAlign: 'center' }}>{S.paused}</T>
               <View style={{ gap: 6 }}>
                 <BoosterHelp k="wipe" />
                 <BoosterHelp k="shake" />
@@ -603,26 +645,26 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
           <View style={s.plaque}>
             <T style={{ color: C.soft, fontFamily: font.bold, fontSize: 14, textAlign: 'center' }}>{result.over ? S.overTitle : S.endedTitle}</T>
             <CountUp to={result.score} reduce={reduce} />
-            {result.newBest && <View style={s.bestTag}><T style={{ color: C.ink, fontFamily: font.black, fontSize: 13, textAlign: 'center' }}>{S.newBest}</T></View>}
+            {result.newBest && <View style={s.bestTag}><T style={{ color: C.white, fontFamily: font.black, fontSize: 13, textAlign: 'center' }}>{S.newBest}</T></View>}
             <View style={{ flexDirection: row, alignItems: 'center', gap: 12, marginTop: 6 }}>
-              <Piece level={result.level} size={64} />
+              <Piece level={result.level} width={Math.min(150, 70 + result.level * 9)} shadow />
               <View style={{ flexShrink: 1 }}>
                 <T style={{ color: C.soft, fontSize: 12 }}>{S.reached}</T>
-                <T style={{ color: C.white, fontFamily: font.black, fontSize: 18 }}>{PIECE_NAMES[result.level][lang]}</T>
+                <T style={{ color: C.text, fontFamily: font.black, fontSize: 18 }}>{PIECE_NAMES[result.level][lang]}</T>
               </View>
             </View>
             <View style={s.plaqueFoot}>
-              <T style={{ color: C.gold, fontFamily: font.black, fontSize: 14 }}>{S.name}</T>
+              <T style={{ color: C.red, fontFamily: font.black, fontSize: 14 }}>{S.name}</T>
               <Lockup height={15} />
             </View>
           </View>
 
           {result.submit === 'sending' && (
-            <View style={[s.status, { flexDirection: row }]}><ActivityIndicator color={C.gold} size="small" /><T style={{ color: C.soft, fontSize: 13.5 }}>{S.checking}</T></View>
+            <View style={[s.status, { flexDirection: row }]}><ActivityIndicator color={C.red} size="small" /><T style={{ color: C.soft, fontSize: 13.5 }}>{S.checking}</T></View>
           )}
           {result.submit === 'ok' && (
             <View style={[s.status, { flexDirection: row }]}>
-              <Ionicons name="shield-checkmark" size={17} color={C.gold} />
+              <Ionicons name="shield-checkmark" size={17} color={C.red} />
               <T style={{ color: C.soft, fontSize: 13.5, flexShrink: 1 }}>
                 {S.verified}{result.resp?.rank ? ` · ${S.rankWeek} \u200E#${result.resp.rank}` : ''}
               </T>
@@ -630,9 +672,9 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
           )}
           {result.submit === 'fail' && (
             <Card style={{ gap: 10 }}>
-              <T style={{ color: C.white, fontFamily: font.bold, fontSize: 15 }}>{S.submitFail}</T>
+              <T style={{ color: C.text, fontFamily: font.bold, fontSize: 15 }}>{S.submitFail}</T>
               <T style={{ color: C.soft, fontSize: 13 }}>{S.submitFailSub}</T>
-              <Cta title={S.retry} icon="refresh" kind="beige" onPress={() => { void submit(result); }} />
+              <Cta title={S.retry} icon="refresh" kind="ink" onPress={() => { void submit(result); }} />
             </Card>
           )}
           {result.submit === 'rejected' && <Card><T style={{ color: C.soft, fontSize: 14 }}>{S.submitRejected}</T></Card>}
@@ -645,12 +687,14 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
             </View>
           )}
 
+          <BuiltStrip levels={result.built} onOpen={(handle) => nav.navigate('Product', { handle })} />
+
           {tiers.length > 0 && member && (
             <Card style={{ gap: 10 }}>
-              <T style={{ color: C.white, fontFamily: font.bold, fontSize: 15 }}>
+              <T style={{ color: C.text, fontFamily: font.bold, fontSize: 15 }}>
                 {nextTier ? fill(S.nextReward, { n: nextTier.score - result.score, p: nextTier.percent }) : S.allRewards}
               </T>
-              <ProgressBar value={nextTier ? (result.score - prevScore) / Math.max(1, nextTier.score - prevScore) : 1} color={C.gold} track={C.faint} height={8} />
+              <ProgressBar value={nextTier ? (result.score - prevScore) / Math.max(1, nextTier.score - prevScore) : 1} color={C.red} track={C.mist} height={8} />
             </Card>
           )}
 
@@ -680,7 +724,7 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
     return (
       <View style={[s.root, pad]}>
         <Header title={S.boardTitle} onBack={() => setView(from)} />
-        {ranking.state === 'loading' && <View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={C.gold} /></View>}
+        {ranking.state === 'loading' && <View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={C.red} /></View>}
         {ranking.state === 'fail' && <Notice icon="cloud-offline-outline" title={S.boardFail}><Cta title={S.tryAgain} kind="line" onPress={() => { void loadRanking(); }} style={{ alignSelf: 'stretch' }} /></Notice>}
         {ranking.state === 'ok' && data && data.rows.length === 0 && <Notice icon="podium-outline" title={S.boardEmpty} />}
         {ranking.state === 'ok' && data && data.rows.length > 0 && (
@@ -694,11 +738,11 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
             {member && mine && (
               <View style={[s.toggle, { flexDirection: row }]}>
                 <View style={{ flex: 1 }}>
-                  <T style={{ color: C.white, fontFamily: font.bold, fontSize: 14.5 }}>{S.showName}</T>
+                  <T style={{ color: C.text, fontFamily: font.bold, fontSize: 14.5 }}>{S.showName}</T>
                   <T style={{ color: C.soft, fontSize: 12 }}>{S.showNameSub}</T>
                 </View>
                 <Switch value={mine.show_name} accessibilityLabel={S.showName}
-                  trackColor={{ true: C.gold, false: rgba(pal.white, 0.2) }} thumbColor={C.white}
+                  trackColor={{ true: C.red, false: '#BDBDBA' }} thumbColor={C.white}
                   {...(Platform.OS === 'web' ? { activeThumbColor: C.white } : null)}
                   onValueChange={(v) => {
                     setMine((m) => (m ? { ...m, show_name: v } : m));
@@ -745,9 +789,9 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
             {(['wipe', 'shake'] as const).map((k) => (
               <Card key={k} style={{ flex: 1, padding: 12, gap: 6 }}>
                 <View style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
-                  {k === 'wipe' ? <Piece level={3} size={30} /> : <View style={s.shakeIcon}><Ionicons name="swap-horizontal" size={18} color={C.ink} /></View>}
-                  <T style={{ flex: 1, color: C.white, fontFamily: font.bold, fontSize: 15 }}>{k === 'wipe' ? S.cloth : S.shake}</T>
-                  <T style={{ color: C.gold, fontFamily: font.black, fontSize: 18 }}>{boosters[k]}</T>
+                  {k === 'wipe' ? <ClothIcon size={30} /> : <View style={s.shakeIcon}><Ionicons name="swap-horizontal" size={18} color={C.white} /></View>}
+                  <T style={{ flex: 1, color: C.text, fontFamily: font.bold, fontSize: 15 }}>{k === 'wipe' ? S.cloth : S.shake}</T>
+                  <T style={{ color: C.ink, fontFamily: font.black, fontSize: 18 }}>{boosters[k]}</T>
                 </View>
                 <T style={{ color: C.soft, fontSize: 12 }}>{k === 'wipe' ? S.clothHint : S.shakeHint}</T>
               </Card>
@@ -757,13 +801,13 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
             const done = missions[m.k];
             return (
               <Card key={m.k} style={{ flexDirection: row, alignItems: 'center', gap: 12, padding: 12 }}>
-                <View style={s.missionIcon}><Ionicons name={m.icon} size={22} color={C.gold} /></View>
+                <View style={s.missionIcon}><Ionicons name={m.icon} size={22} color={C.red} /></View>
                 <View style={{ flex: 1 }}>
-                  <T style={{ color: C.white, fontFamily: font.bold, fontSize: 15 }}>{m.title}</T>
+                  <T style={{ color: C.text, fontFamily: font.bold, fontSize: 15 }}>{m.title}</T>
                   <T style={{ color: C.soft, fontSize: 12.5 }}>{fill(S.mGives, { b: m.gives === 'wipe' ? S.cloth : S.shake })}</T>
                 </View>
                 {done
-                  ? <View style={[s.done, { flexDirection: row }]}><Ionicons name="checkmark" size={16} color={C.gold} /><T style={{ color: C.gold, fontFamily: font.bold, fontSize: 13 }}>{S.mDone}</T></View>
+                  ? <View style={[s.done, { flexDirection: row }]}><Ionicons name="checkmark" size={16} color={C.ink} /><T style={{ color: C.ink, fontFamily: font.bold, fontSize: 13 }}>{S.mDone}</T></View>
                   : (
                     <Pressable onPress={() => { buzz.tap(); goMission(m.k); }} accessibilityRole="button" accessibilityLabel={`${S.mGo}: ${m.title}`} style={s.go}>
                       <T style={{ color: C.white, fontFamily: font.bold, fontSize: 14, textAlign: 'center' }}>{S.mGo}</T>
@@ -788,11 +832,11 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
         <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 12 }} showsVerticalScrollIndicator={false}>
           {lines.map((l, i) => (
             <View key={i} style={{ flexDirection: row, gap: 12, alignItems: 'flex-start' }}>
-              <View style={s.ruleNo}><T style={{ color: C.ink, fontFamily: font.black, fontSize: 12, textAlign: 'center' }}>{i + 1}</T></View>
-              <T style={{ flex: 1, color: C.white, fontSize: 14.5 }}>{l}</T>
+              <View style={s.ruleNo}><T style={{ color: C.white, fontFamily: font.black, fontSize: 12, textAlign: 'center' }}>{i + 1}</T></View>
+              <T style={{ flex: 1, color: C.text, fontSize: 14.5 }}>{l}</T>
             </View>
           ))}
-          {prizes && !!cfg?.licence_no && <T style={{ color: C.gold, fontFamily: font.bold, fontSize: 13.5, marginTop: 6 }}>{fill(S.licence, { n: cfg.licence_no })}</T>}
+          {prizes && !!cfg?.licence_no && <T style={{ color: C.ink, fontFamily: font.bold, fontSize: 13.5, marginTop: 6 }}>{fill(S.licence, { n: cfg.licence_no })}</T>}
           <View style={{ alignItems: 'center', marginTop: 16 }}><Lockup height={18} /></View>
         </ScrollView>
       </View>
@@ -802,22 +846,22 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
   // ---------- intro (also the offline entrance) ----------
   const offline = boot === 'offline';
   const online = boot === 'ready';
-  const orbit = Math.min(win.width - 72, 300, Math.max(210, win.height * 0.36));
+  const showW = Math.min(win.width - 96, 300);
   return (
     <View style={[s.root, { paddingTop: pad.paddingTop }]}>
       <Header onBack={leave} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 16 }} showsVerticalScrollIndicator={false}>
         <Enter style={{ alignItems: 'center', gap: 2 }}>
-          <Orbit size={orbit} />
-          <T accessibilityRole="header" style={{ color: C.white, fontFamily: font.black, fontSize: 32, lineHeight: 48, textAlign: 'center', marginTop: 2 }}>{S.name}</T>
+          <Showcase width={showW} />
+          <T accessibilityRole="header" style={{ color: C.text, fontFamily: font.black, fontSize: 32, lineHeight: 48, textAlign: 'center', marginTop: 10 }}>{S.name}</T>
           <T style={{ color: C.soft, fontSize: 14.5, textAlign: 'center', paddingHorizontal: 8 }}>{S.tagline}</T>
         </Enter>
 
         {offline && (
           <Card style={{ gap: 8 }}>
             <View style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
-              <Ionicons name="cloud-offline-outline" size={20} color={C.gold} />
-              <T style={{ flex: 1, color: C.white, fontFamily: font.black, fontSize: 16 }}>{S.offlineTitle}</T>
+              <Ionicons name="cloud-offline-outline" size={20} color={C.red} />
+              <T style={{ flex: 1, color: C.text, fontFamily: font.black, fontSize: 16 }}>{S.offlineTitle}</T>
             </View>
             <T style={{ color: C.soft, fontSize: 13.5 }}>{S.offlineSub}</T>
             <Cta title={S.tryAgain} icon="refresh" kind="line" onPress={() => { void loadConfig(); }} />
@@ -826,8 +870,10 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
 
         <HowTo />
 
+        <Ladder width={Math.min(win.width, 480) - 66} />
+
         {online && cfg && (prizes ? <PrizeCard cfg={cfg} /> : (
-          <View style={[s.status, { flexDirection: row }]}><Ionicons name="podium-outline" size={17} color={C.gold} /><T style={{ color: C.soft, fontSize: 13.5, flexShrink: 1 }}>{S.funOnly}</T></View>
+          <View style={[s.status, { flexDirection: row }]}><Ionicons name="podium-outline" size={17} color={C.red} /><T style={{ color: C.soft, fontSize: 13.5, flexShrink: 1 }}>{S.funOnly}</T></View>
         ))}
 
         {boot !== 'ready' && (
@@ -849,7 +895,7 @@ export function GameView({ services = REAL, demo }: { services?: GameServices; d
         {best > 0 && (
           <View style={{ minWidth: 76 }}>
             <T style={{ color: C.soft, fontSize: 11.5 }}>{S.best}</T>
-            <T style={{ color: C.white, fontFamily: font.black, fontSize: 22, lineHeight: 30 }}>{num(best)}</T>
+            <T style={{ color: C.text, fontFamily: font.black, fontSize: 22, lineHeight: 30 }}>{num(best)}</T>
           </View>
         )}
         <Cta title={offline ? S.playOffline : S.play} icon="play" onPress={() => { void begin(); }} busy={starting} style={{ flex: 1 }} />
@@ -863,7 +909,7 @@ function BoosterHelp({ k }: { k: BoosterKey }) {
   const { row } = useDir();
   return (
     <View style={{ flexDirection: row, alignItems: 'center', gap: 10 }}>
-      {k === 'wipe' ? <Piece level={3} size={26} /> : <View style={[s.shakeIcon, { width: 26, height: 26 }]}><Ionicons name="swap-horizontal" size={15} color={C.ink} /></View>}
+      {k === 'wipe' ? <ClothIcon size={26} /> : <View style={[s.shakeIcon, { width: 26, height: 26 }]}><Ionicons name="swap-horizontal" size={15} color={C.white} /></View>}
       <T style={{ flex: 1, color: C.soft, fontSize: 12.5 }}>{k === 'wipe' ? S.clothHint : S.shakeHint}</T>
     </View>
   );
@@ -873,10 +919,10 @@ function MenuTile({ icon, label, onPress, dot }: { icon: keyof typeof Ionicons.g
   return (
     <PressableScale onPress={() => { buzz.tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={label} style={s.menu}>
       <View>
-        <Ionicons name={icon} size={22} color={C.gold} />
+        <Ionicons name={icon} size={22} color={C.red} />
         {dot && <View style={s.dot} />}
       </View>
-      <T numberOfLines={1} style={{ color: C.white, fontFamily: font.bold, fontSize: 12.5, textAlign: 'center' }}>{label}</T>
+      <T numberOfLines={1} style={{ color: C.text, fontFamily: font.bold, fontSize: 12.5, textAlign: 'center' }}>{label}</T>
     </PressableScale>
   );
 }
@@ -886,14 +932,14 @@ function RankRow({ rank, name, score, level, me }: { rank: number; name: string;
   const { row } = useDir();
   const top = rank <= 3;
   return (
-    <View style={[s.rank, { flexDirection: row }, me && { backgroundColor: C.beige, borderColor: C.beige }]}>
-      <View style={[s.rankNo, top && { backgroundColor: C.gold }, me && !top && { backgroundColor: C.ink }]}>
-        <T style={{ color: top ? C.ink : C.white, fontFamily: font.black, fontSize: rank > 99 ? 11 : 14, textAlign: 'center' }}>{rank}</T>
+    <View style={[s.rank, { flexDirection: row }, me && { backgroundColor: C.ink, borderColor: C.ink }]}>
+      <View style={[s.rankNo, top && { backgroundColor: C.ink }, me && { backgroundColor: C.white }]}>
+        <T style={{ color: top && !me ? C.white : C.ink, fontFamily: font.black, fontSize: rank > 99 ? 11 : 14, textAlign: 'center' }}>{rank}</T>
       </View>
-      {level >= 0 ? <Piece level={level} size={30} /> : <View style={{ width: 30 }} />}
-      <T numberOfLines={1} style={{ flex: 1, color: me ? C.ink : C.white, fontFamily: font.bold, fontSize: 15 }}>{name}</T>
-      <T style={{ color: me ? C.ink : C.white, fontFamily: font.black, fontSize: 17 }}>{num(score)}</T>
-      <T style={{ color: me ? C.ink : C.soft, fontSize: 11 }}>{S.pts}</T>
+      <View style={s.rankPic}>{level >= 0 && <Piece level={level} width={44} />}</View>
+      <T numberOfLines={1} style={{ flex: 1, color: me ? C.white : C.text, fontFamily: font.bold, fontSize: 15 }}>{name}</T>
+      <T style={{ color: me ? C.white : C.text, fontFamily: font.black, fontSize: 17 }}>{num(score)}</T>
+      <T style={{ color: me ? C.white : C.soft, fontSize: 11 }}>{S.pts}</T>
     </View>
   );
 }
@@ -910,7 +956,18 @@ function CountUp({ to, reduce }: { to: number; reduce: boolean }) {
     }, 32);
     return () => clearInterval(id);
   }, [reduce, to]);
-  return <T accessibilityLabel={String(to)} style={{ color: C.white, fontFamily: font.black, fontSize: 64, lineHeight: 80, textAlign: 'center', fontVariant: ['tabular-nums'] }}>{num(reduce || to <= 0 ? to : n)}</T>;
+  return <T accessibilityLabel={String(to)} style={{ color: C.text, fontFamily: font.black, fontSize: 64, lineHeight: 80, textAlign: 'center', fontVariant: ['tabular-nums'] }}>{num(reduce || to <= 0 ? to : n)}</T>;
+}
+
+/** The whole game. `services` and `demo` exist for the standalone preview; the app uses the defaults. */
+export function GameView(props: { services?: GameServices; demo?: GameDemo }) {
+  return (
+    <>
+      <StatusBar style="dark" />
+      <PreloadPieces />
+      <GameBody {...props} />
+    </>
+  );
 }
 
 export default function GameScreen() {
@@ -920,41 +977,47 @@ export default function GameScreen() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   header: { height: 52, paddingHorizontal: 12, alignItems: 'center', gap: 10 },
-  roundBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: C.faint },
+  roundBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: C.white, borderWidth: 1, borderColor: C.faint },
   cta: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 8 },
   card: { backgroundColor: C.card, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: C.faint },
   step: { flex: 1, backgroundColor: C.card, borderRadius: 16, paddingHorizontal: 6, paddingBottom: 12, alignItems: 'center', gap: 6, borderWidth: 1, borderColor: C.faint },
   stepArt: { height: 78, alignItems: 'center', justifyContent: 'center' },
-  stepNo: { width: 22, height: 22, borderRadius: 11, backgroundColor: C.gold, justifyContent: 'center' },
-  tier: { flex: 1, backgroundColor: C.beige, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 4 },
-  ticket: { backgroundColor: C.beige, borderRadius: 16, overflow: 'hidden' },
+  stepNo: { width: 22, height: 22, borderRadius: 11, backgroundColor: C.ink, justifyContent: 'center' },
+  tier: { flex: 1, backgroundColor: C.mist, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 4 },
+  ticket: { backgroundColor: C.white, borderRadius: 16, overflow: 'hidden', borderWidth: 1.5, borderColor: C.ink },
   ticketStub: { width: 88, alignItems: 'center', justifyContent: 'center', paddingVertical: 12 },
   ticketBtn: { minHeight: 44, borderRadius: 999, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', gap: 6 },
   noticeIcon: { width: 68, height: 68, borderRadius: 34, borderWidth: 1, borderColor: C.hair, alignItems: 'center', justifyContent: 'center' },
   hud: { alignItems: 'center', paddingHorizontal: 6 },
-  score: { color: C.white, fontFamily: font.black, fontSize: 40, lineHeight: 52, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  score: { color: C.text, fontFamily: font.black, fontSize: 40, lineHeight: 52, textAlign: 'center', fontVariant: ['tabular-nums'] },
   hudStat: { color: C.soft, fontSize: 12.5 },
-  hudNum: { color: C.white, fontFamily: font.bold, fontSize: 12.5 },
-  nextWell: { width: 54, height: 54, borderRadius: 27, borderWidth: 1, borderColor: C.hair, alignItems: 'center', justifyContent: 'center', backgroundColor: C.card },
+  hudNum: { color: C.text, fontFamily: font.bold, fontSize: 12.5 },
+  nextWell: { width: 66, height: 40, borderRadius: 12, borderWidth: 1, borderColor: C.hair, alignItems: 'center', justifyContent: 'center', backgroundColor: C.card },
   booster: { flex: 1, minHeight: 52, borderRadius: 16, backgroundColor: C.card, borderWidth: 1, borderColor: C.hair, alignItems: 'center', gap: 10, paddingHorizontal: 12 },
-  shakeIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.beige, alignItems: 'center', justifyContent: 'center' },
-  count: { minWidth: 26, height: 26, borderRadius: 13, backgroundColor: C.faint, justifyContent: 'center', paddingHorizontal: 6 },
-  veil: { backgroundColor: rgba(pal.ink, 0.86), justifyContent: 'center', padding: 20 },
+  shakeIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
+  count: { minWidth: 26, height: 26, borderRadius: 13, backgroundColor: C.mist, justifyContent: 'center', paddingHorizontal: 6 },
+  veil: { backgroundColor: rgba(pal.ink, 0.55), justifyContent: 'center', padding: 20 },
   sheet: { backgroundColor: C.card, borderRadius: 24, padding: 20, gap: 12, borderWidth: 1, borderColor: C.hair, maxWidth: 440, width: '100%', alignSelf: 'center' },
   link: { minHeight: 44, justifyContent: 'center' },
-  plaque: { backgroundColor: C.card, borderWidth: 1, borderColor: C.gold, borderTopLeftRadius: 120, borderTopRightRadius: 120, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, paddingTop: 34, paddingHorizontal: 20, alignItems: 'center' },
-  bestTag: { backgroundColor: C.gold, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 3 },
+  plaque: { backgroundColor: C.card, borderWidth: 1, borderColor: C.hair, borderTopLeftRadius: 120, borderTopRightRadius: 120, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, paddingTop: 34, paddingHorizontal: 20, alignItems: 'center' },
+  bestTag: { backgroundColor: C.red, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 3 },
   plaqueFoot: { alignSelf: 'stretch', marginTop: 18, marginHorizontal: -20, paddingHorizontal: 18, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.hair, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', direction: 'ltr' },
   status: { alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 28 },
-  pitch: { backgroundColor: C.beige, borderRadius: 18, padding: 16, gap: 8 },
+  pitch: { backgroundColor: C.white, borderRadius: 18, padding: 16, gap: 8, borderWidth: 1.5, borderColor: C.ink },
   rank: { minHeight: 54, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.faint, alignItems: 'center', gap: 10, paddingHorizontal: 10 },
-  rankNo: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.faint, justifyContent: 'center' },
-  toggle: { alignItems: 'center', gap: 12, marginTop: 10, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: C.faint },
+  rankNo: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.mist, justifyContent: 'center' },
+  rankPic: { width: 52, height: 30, borderRadius: 8, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
+  toggle: { alignItems: 'center', gap: 12, marginTop: 10, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: C.faint, backgroundColor: C.white },
   missionIcon: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.hair, alignItems: 'center', justifyContent: 'center' },
   done: { alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 6 },
   go: { minWidth: 64, minHeight: 44, borderRadius: 999, backgroundColor: C.red, justifyContent: 'center', paddingHorizontal: 16 },
-  ruleNo: { width: 24, height: 24, borderRadius: 12, backgroundColor: C.gold, justifyContent: 'center', marginTop: 1 },
+  ruleNo: { width: 24, height: 24, borderRadius: 12, backgroundColor: C.ink, justifyContent: 'center', marginTop: 1 },
   dock: { paddingHorizontal: 16, paddingTop: 12, gap: 14, alignItems: 'center', borderTopWidth: 1, borderTopColor: C.faint, backgroundColor: C.bg },
-  menu: { flex: 1, minHeight: 68, borderRadius: 16, borderWidth: 1, borderColor: C.faint, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4 },
+  menu: { flex: 1, minHeight: 68, borderRadius: 16, borderWidth: 1, borderColor: C.faint, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4 },
+  heroTag: { backgroundColor: C.gold, borderRadius: 999, paddingHorizontal: 14, height: 26, justifyContent: 'center', marginBottom: 10 },
+  shelfLine: { height: 3, borderRadius: 2, backgroundColor: C.ink, marginTop: 8 },
+  rung: { alignItems: 'center', gap: 10, paddingVertical: 4 },
+  rungNo: { width: 24, height: 24, borderRadius: 12, backgroundColor: C.ink, justifyContent: 'center' },
+  built: { flexBasis: '31%', flexGrow: 1, maxWidth: '32.5%', backgroundColor: C.white, borderRadius: 14, borderWidth: 1, borderColor: C.faint, paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center', gap: 1, minHeight: 100 },
   dot: { position: 'absolute', top: -2, right: -4, width: 8, height: 8, borderRadius: 4, backgroundColor: C.red },
 });

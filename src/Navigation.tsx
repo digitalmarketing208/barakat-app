@@ -28,6 +28,7 @@ import AdmanScreen from './screens/AdmanScreen';
 import PlansScreen from './screens/PlansScreen';
 import RewardsRoute from './screens/RewardsRoute';
 import GameScreen from './game/GameScreen';
+import LensGameScreen from './lensgame/LensGameScreen';
 import { showGame } from './config';
 import ReceiptScanScreen from './receipts/ReceiptScanScreen';
 
@@ -103,6 +104,7 @@ export default function Navigation() {
         <Stack.Screen name="SizeFinder" component={SizeFinderScreen} />
         <Stack.Screen name="Adman" component={AdmanScreen} />
         {showGame && <Stack.Screen name="Game" component={GameScreen} options={{ gestureEnabled: false }} />}
+        {showGame && <Stack.Screen name="LensGame" component={LensGameScreen} options={{ gestureEnabled: false }} />}
         <Stack.Screen name="Plans" component={PlansScreen} />
         <Stack.Screen name="ReceiptScan" component={ReceiptScanScreen} />
         <Stack.Screen name="SignIn" component={SignInScreen} options={{ animation: 'slide_from_bottom' }} />

@@ -14,7 +14,7 @@ const fail = (code: string) => Promise.reject(Object.assign(new Error(code), { c
 const inDays = (d: number) => new Date(Date.now() + d * 86400000).toISOString();
 
 const NAMES = ['نورة ع.', 'Faisal M.', 'ريم الحربي', 'عبدالله', 'Sara K.', 'محمد ق.', 'لمى', 'Omar', 'هيفاء س.', 'تركي'];
-const SCORES = [5640, 5115, 4820, 4390, 3975, 3540, 3120, 2890, 2440, 1980];
+const SCORES = [3460, 3120, 2985, 2740, 2510, 2285, 2060, 1840, 1610, 1290];
 const LEVELS = [9, 9, 8, 8, 8, 7, 7, 7, 6, 6];
 
 export function createMock(o: MockOptions): GameServices {
@@ -26,9 +26,9 @@ export function createMock(o: MockOptions): GameServices {
   const config: GameConfig = {
     enabled: !o.disabled, prizes_on: o.prizes, licence_no: o.prizes && o.licence ? 'SAMPLE-0000' : null,
     tiers: [
-      { id: 't1', score: 3200, percent: 5, min_order_sar: 0 },
-      { id: 't2', score: 4000, percent: 10, min_order_sar: 200 },
-      { id: 't3', score: 4700, percent: 15, min_order_sar: 400 },
+      { id: 't1', score: 1600, percent: 5, min_order_sar: 0 },
+      { id: 't2', score: 2100, percent: 10, min_order_sar: 200 },
+      { id: 't3', score: 2900, percent: 15, min_order_sar: 400 },
     ],
     weekly_prize: o.weeklyPrize ? { ar: 'نظارة شمسية من اختيارك (عيّنة)', en: 'Sunglasses of your choice (sample)', winners: 1 } : null,
     week_ends_at: inDays(3.4),

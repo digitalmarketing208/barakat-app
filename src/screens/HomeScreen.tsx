@@ -14,6 +14,7 @@ import { GAMER_COLLECTION, Go } from '../siteData';
 import { useProducts } from '../useProducts';
 import { useNearest } from '../useNearest';
 import { CONTACT, REGION, showGame } from '../config';
+import { LensGameCard } from '../lensgame/LensGameCard';
 import { GameCard } from '../game/GameCard';
 import type { SortKey } from '../shopify';
 import type { RootParams } from '../types';
@@ -110,7 +111,7 @@ export default function HomeScreen() {
           </View>
         </Pressable>
 
-        {showGame && REGION.code === 'SA' && <View style={{ marginHorizontal: 20, marginTop: 16 }}><GameCard onPress={() => nav.navigate('Game')} /></View>}
+        {showGame && REGION.code === 'SA' && <View style={{ marginHorizontal: 20, marginTop: 16, gap: 12 }}><GameCard onPress={() => nav.navigate('Game')} /><LensGameCard onPress={() => nav.navigate('LensGame')} /></View>}
 
         {RAILS.map((r, i) => (
           <Later key={r.col} ms={i === 0 ? 0 : 500 * i}><View>

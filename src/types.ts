@@ -25,5 +25,6 @@ export type RootParams = {
   InsuranceGuide: undefined;
   Adman: undefined;
   Game: undefined;
+  LensGame: undefined;
   SizeFinder: undefined;
 };

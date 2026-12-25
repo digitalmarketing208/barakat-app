@@ -1,7 +1,8 @@
--- Barakat Merge (D1). Members are stored only as HMAC(member id); no mobile numbers, no tokens.
+-- Barakat Merge and Lens Rush (D1). Members are stored only as HMAC(member id); no mobile numbers, no tokens.
 CREATE TABLE IF NOT EXISTS games (
   id          TEXT PRIMARY KEY,
   member      TEXT NOT NULL,
+  game        TEXT NOT NULL DEFAULT 'merge' CHECK (game IN ('merge','lens')),
   seed        INTEGER NOT NULL,
   created_at  INTEGER NOT NULL,            -- ms
   expires_at  INTEGER NOT NULL,            -- ms
@@ -16,7 +17,7 @@ CREATE TABLE IF NOT EXISTS games (
   prize       INTEGER NOT NULL DEFAULT 0   -- 1 = finished while prizes were on
 );
 CREATE INDEX IF NOT EXISTS games_member ON games (member, created_at);
-CREATE INDEX IF NOT EXISTS games_week ON games (week, state, score);
+CREATE INDEX IF NOT EXISTS games_week ON games (game, week, state, score);
 
 CREATE TABLE IF NOT EXISTS players (
   member TEXT PRIMARY KEY,

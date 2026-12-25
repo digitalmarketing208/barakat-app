@@ -12,7 +12,7 @@
 //   ?failsubmit=1      first score upload fails     ?empty=1      empty ranking
 //   ?best=1240         stored best score            ?licence=0    no licence number line
 //   ?view=play|board|coupons|missions|rules         ?score=1620&level=6   open on the result of that score
-//   ?card=1            the Home/More promo card     ?art=1        the ten pieces at 26 px and 168 px
+//   ?card=1            the Home/More promo card     ?art=1        the ten frames at their in-game size
 //   ?bare=1            hide the sample-data strip (for screenshots)
 // This file and mockApi.ts are not part of the app bundle: nothing in src/ imports them.
 import React, { useEffect, useMemo, useState } from 'react';
@@ -27,7 +27,8 @@ import { useFonts, Almarai_400Regular, Almarai_700Bold, Almarai_800ExtraBold } f
 import { I18nProvider } from '../../src/i18n';
 import { GameView, type GameDemo, type GameViewName } from '../../src/game/GameScreen';
 import { GameCard } from '../../src/game/GameCard';
-import { PIECE_NAMES, Piece, pal } from '../../src/game/art';
+import { FRAMES } from '../../src/game/frames';
+import { Piece, pal } from '../../src/game/art';
 import { createMock, setPending } from './mockApi';
 
 const q = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
@@ -40,11 +41,11 @@ const Stack = createNativeStackNavigator();
 function Elsewhere({ route }: { route: { name: string } }) {
   const nav = useNavigation();
   return (
-    <View style={{ flex: 1, backgroundColor: pal.ink, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 }}>
-      <Text style={{ color: pal.white, fontFamily: 'Almarai_700Bold', fontSize: 16, lineHeight: 26, textAlign: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: pal.white, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 }}>
+      <Text style={{ color: pal.ink, fontFamily: 'Almarai_700Bold', fontSize: 16, lineHeight: 26, textAlign: 'center' }}>
         {lang === 'ar' ? `هنا يفتح التطبيق شاشة «${route.name}». المعاينة للعبة فقط` : `The app opens “${route.name}” here. This preview covers the game only`}
       </Text>
-      <Text onPress={() => nav.goBack()} style={{ color: pal.gold, fontFamily: 'Almarai_700Bold', fontSize: 16, lineHeight: 44 }}>{lang === 'ar' ? 'رجوع للعبة' : 'Back to the game'}</Text>
+      <Text onPress={() => nav.goBack()} style={{ color: pal.red, fontFamily: 'Almarai_700Bold', fontSize: 16, lineHeight: 44 }}>{lang === 'ar' ? 'رجوع للعبة' : 'Back to the game'}</Text>
     </View>
   );
 }
@@ -65,12 +66,11 @@ function Game() {
 
 function Art() {
   return (
-    <ScrollView style={{ backgroundColor: pal.ink }} contentContainerStyle={{ padding: 16, gap: 14 }}>
-      {PIECE_NAMES.map((n, i) => (
-        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-          <Piece level={i} size={26} />
-          <Piece level={i} size={168} />
-          <Text style={{ color: pal.white, fontFamily: 'Almarai_700Bold', fontSize: 14, lineHeight: 22 }}>{i} · {n.en}{'\n'}{n.ar}</Text>
+    <ScrollView style={{ backgroundColor: pal.white }} contentContainerStyle={{ padding: 16, gap: 18 }}>
+      {FRAMES.map((f, i) => (
+        <View key={i} style={{ gap: 4 }}>
+          <Text style={{ color: pal.ink, fontFamily: 'Almarai_700Bold', fontSize: 13, lineHeight: 20 }}>{i} · {f.brand} · {f.ar}</Text>
+          <Piece level={i} width={f.w * (328 / 360)} shadow />
         </View>
       ))}
     </ScrollView>
@@ -92,7 +92,7 @@ function Preview() {
   const [round, setRound] = useState(0);
   useEffect(() => { AsyncStorage.setItem('lang', lang).catch(() => {}).finally(() => setReady(true)); }, [round]);
   const swap = () => { lang = lang === 'ar' ? 'en' : 'ar'; setReady(false); setRound((n) => n + 1); };
-  if (!fonts || !ready) return <View style={{ flex: 1, backgroundColor: pal.ink }} />;
+  if (!fonts || !ready) return <View style={{ flex: 1, backgroundColor: pal.page }} />;
   const body = q.has('art') ? <Art /> : q.has('card') ? <Cards /> : (
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -100,18 +100,19 @@ function Preview() {
         <Stack.Screen name="Tabs" component={Elsewhere} />
         <Stack.Screen name="SizeFinder" component={Elsewhere} />
         <Stack.Screen name="Rewards" component={Elsewhere} />
+        <Stack.Screen name="Product" component={Elsewhere} />
       </Stack.Navigator>
     </NavigationContainer>
   );
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000' }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#DADAD8' }}>
       <SafeAreaProvider>
         <I18nProvider>
           <View style={{ flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' }}>
             {!q.has('bare') && (
-              <View style={{ backgroundColor: pal.beige, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
-                <Text style={{ fontFamily: 'Almarai_700Bold', fontSize: 11, lineHeight: 18, textAlign: 'center', color: pal.ink }}>بيانات تجريبية للعرض فقط · Sample data, preview only</Text>
-                <Text accessibilityRole="button" onPress={swap} style={{ fontFamily: 'Almarai_700Bold', fontSize: 14, lineHeight: 36, minWidth: 64, textAlign: 'center', color: pal.ink, textDecorationLine: 'underline' }}>{lang === 'ar' ? 'English' : 'العربية'}</Text>
+              <View style={{ backgroundColor: pal.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
+                <Text style={{ fontFamily: 'Almarai_700Bold', fontSize: 11, lineHeight: 18, textAlign: 'center', color: pal.white }}>بيانات تجريبية للعرض فقط · Sample data, preview only</Text>
+                <Text accessibilityRole="button" onPress={swap} style={{ fontFamily: 'Almarai_700Bold', fontSize: 14, lineHeight: 36, minWidth: 64, textAlign: 'center', color: pal.white, textDecorationLine: 'underline' }}>{lang === 'ar' ? 'English' : 'العربية'}</Text>
               </View>
             )}
             <View style={{ flex: 1 }}>{body}</View>

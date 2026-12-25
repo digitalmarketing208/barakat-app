@@ -1,8 +1,9 @@
-// Barakat Merge – typed client for game-worker (docs/GAME.md). Off while EXPO_PUBLIC_GAME_API is empty.
+// Barakat Merge and Lens Rush – typed client for game-worker (docs/GAME.md). Off while EXPO_PUBLIC_GAME_API is empty.
 import { readToken } from '../rewards/session';
 import type {
-  Action, BoardResponse, FinishResponse, GameConfig, GameError, MeGameResponse, StartResponse,
+  Action, BoardResponse, FinishResponse, GameConfig, GameError, GameKind, MeGameResponse, StartResponse,
 } from './types';
+import type { LensAction } from '../lensgame/types';
 
 const GAME_API = (process.env.EXPO_PUBLIC_GAME_API || '').replace(/\/+$/, '');
 const TIMEOUT_MS = 12000;
@@ -67,11 +68,11 @@ async function call<T>(path: string, body?: Json, auth = true): Promise<T> {
 
 export const gameApi = {
   config: () => call<GameConfig>('/game/config', undefined, false),
-  start: () => call<StartResponse>('/game/start', {}),
+  start: (game: GameKind = 'merge') => call<StartResponse>('/game/start', { game }),
   /** `log` is state.log, taken after settle(state) */
-  finish: (game_id: string, log: Action[]) => call<FinishResponse>('/game/finish', { game_id, log }),
+  finish: (game_id: string, log: Action[] | LensAction[]) => call<FinishResponse>('/game/finish', { game_id, log }),
   /** works signed out; with a token the answer also has `me` */
-  board: () => call<BoardResponse>('/game/board'),
+  board: (game: GameKind = 'merge') => call<BoardResponse>('/game/board?game=' + game),
   me: () => call<MeGameResponse>('/game/me'),
   setShowName: (v: boolean) => call<{ ok: true }>('/game/me', { show_name: v }),
 };

@@ -1,6 +1,7 @@
 // Balance simulation: `npx tsx scripts/game-tune.ts [games]`
 import { act, createGame, points, replay, step } from '../src/game/engine';
-import { RADII, TICK_HZ, WORLD, type GameState } from '../src/game/types';
+import { FRAMES } from '../src/game/frames';
+import { TICK_HZ, WORLD, type GameState } from '../src/game/types';
 
 export type Bot = (s: GameState, rnd: () => number) => number;
 
@@ -16,21 +17,27 @@ export function prng(seed: number): () => number {
 
 export const randomBot: Bot = (s, rnd) => Math.floor(rnd() * WORLD.w);
 
-/** Where a piece dropped at x would come to rest, ignoring later movement. */
-function landing(s: GameState, x: number, r: number): { y: number; hit: number } {
+/** Where a level `level` piece dropped flat at x would first come to rest. */
+function landing(s: GameState, x: number, level: number): { y: number; hit: number } {
+  const r = FRAMES[level].h / 2, hl = FRAMES[level].w / 2 - r;
   let y = WORLD.h - r, hit = -1;
   for (const b of s.bodies) {
-    const dx = b.x - x, rs = r + RADII[b.level];
-    if (dx >= rs || dx <= -rs) continue;
-    const top = b.y - Math.sqrt(rs * rs - dx * dx);
-    if (top < y) { y = top; hit = b.level; }
+    const br = FRAMES[b.level].h / 2, bl = FRAMES[b.level].w / 2 - br, rs = r + br;
+    if (Math.abs(b.x - x) >= hl + bl + rs) continue;
+    for (let i = -3; i <= 3; i++) {
+      const px = b.x + (b.ux * bl * i) / 3, py = b.y + (b.uy * bl * i) / 3;
+      const dx = Math.max(0, Math.abs(px - x) - hl);
+      if (dx >= rs) continue;
+      const top = py - Math.sqrt(rs * rs - dx * dx);
+      if (top < y) { y = top; hit = b.level; }
+    }
   }
   return { y, hit };
 }
 
 function evaluate(s: GameState, x: number, level: number): number {
-  const r = RADII[level];
-  const { y, hit } = landing(s, x, r);
+  const r = FRAMES[level].h / 2;
+  const { y, hit } = landing(s, x, level);
   // deep is good; landing on an equal piece is best; landing on a smaller one traps it
   let v = y + r;
   if (hit === level) v += 300;
@@ -41,13 +48,16 @@ function evaluate(s: GameState, x: number, level: number): number {
   return v;
 }
 
-const columns = (r: number) => Array.from({ length: 25 }, (_, i) => Math.floor(r + (i * (WORLD.w - 2 * r)) / 24));
+const columns = (level: number) => {
+  const half = FRAMES[level].w / 2;
+  return Array.from({ length: 25 }, (_, i) => Math.floor(half + (i * (WORLD.w - 2 * half)) / 24));
+};
 
 /** "Casual player": aims at the same level, with a shaky thumb and one careless drop in three. */
 export const casualBot: Bot = (s, rnd) => {
   if (rnd() < 0.33) return Math.floor(rnd() * WORLD.w);
   let best = 0, bv = -1e9;
-  for (const x of columns(RADII[s.cur])) {
+  for (const x of columns(s.cur)) {
     const v = evaluate(s, x, s.cur) + rnd() * 60;
     if (v > bv) { bv = v; best = x; }
   }
@@ -56,7 +66,7 @@ export const casualBot: Bot = (s, rnd) => {
 
 export const greedyBot: Bot = (s) => {
   let best = 0, bv = -1e9;
-  for (const x of columns(RADII[s.cur])) {
+  for (const x of columns(s.cur)) {
     const v = evaluate(s, x, s.cur);
     if (v > bv) { bv = v; best = x; }
   }
@@ -66,12 +76,11 @@ export const greedyBot: Bot = (s) => {
 /** Also considers where the next piece could go afterwards. */
 export const lookBot: Bot = (s) => {
   let best = 0, bv = -1e9;
-  for (const x of columns(RADII[s.cur])) {
-    const r = RADII[s.cur];
-    const { y, hit } = landing(s, x, r);
-    const ghost = { ...s, bodies: hit === s.cur ? s.bodies : [...s.bodies, { id: -1, level: s.cur, x, y, vx: 0, vy: 0, angle: 0 }] };
+  for (const x of columns(s.cur)) {
+    const { y, hit } = landing(s, x, s.cur);
+    const ghost = { ...s, bodies: hit === s.cur ? s.bodies : [...s.bodies, { id: -1, level: s.cur, x, y, vx: 0, vy: 0, ux: 1, uy: 0, w: 0 }] };
     let nv = -1e9;
-    for (const nx of columns(RADII[s.next])) nv = Math.max(nv, evaluate(ghost, nx, s.next));
+    for (const nx of columns(s.next)) nv = Math.max(nv, evaluate(ghost, nx, s.next));
     const v = evaluate(s, x, s.cur) + 0.5 * nv;
     if (v > bv) { bv = v; best = x; }
   }

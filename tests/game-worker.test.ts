@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { createApp, memberRef, suspicious, weekOf, weekEndsAt, type D1Like, type D1Statement, type Env } from '../game-worker/src/index';
+import { createApp, memberRef, suspicious, suspiciousLens, weekOf, weekEndsAt, type D1Like, type D1Statement, type Env } from '../game-worker/src/index';
 import { act, createGame, replay, settle, step } from '../src/game/engine';
 import type { Action } from '../src/game/types';
+import { createLensGame, pick, replayLens, stepLens } from '../src/lensgame/engine';
+import { CUSTOMERS, LENSES } from '../src/lensgame/content';
 import { applyMission, applySpend, normalise } from '../src/game/storage';
 
 // ---- D1 on node:sqlite ----
@@ -28,7 +30,7 @@ const LOG: Action[] = [{ t: 0, k: 'drop', x: 180 }];
 function setup(vars: Partial<Env> = {}, realReplay = false) {
   const db = d1();
   const env: Env = {
-    DB: db, REWARDS_API: 'https://rewards.test', TIERS: JSON.stringify([{ id: 't5', score: 1500, percent: 5, min_order_sar: 0 }, { id: 't10', score: 3500, percent: 10, min_order_sar: 200 }, { id: 't15', score: 7000, percent: 15, min_order_sar: 400 }]), TOKEN_SECRET: 'test-secret', ADMIN_KEY: 'test-admin-key',
+    DB: db, REWARDS_API: 'https://rewards.test', FLAG_SCORE: '12000', LENS_TIERS: '[{"id":"t5","score":6500},{"id":"t10","score":10000},{"id":"t15","score":12500}]', TIERS: JSON.stringify([{ id: 't5', score: 1500, percent: 5, min_order_sar: 0 }, { id: 't10', score: 3500, percent: 10, min_order_sar: 200 }, { id: 't15', score: 7000, percent: 15, min_order_sar: 400 }]), TOKEN_SECRET: 'test-secret', ADMIN_KEY: 'test-admin-key',
     LICENCE_NO: 'LIC-1', ENABLED: '1', START_AT: '2027-02-01T00:00:00+03:00', END_AT: '2027-02-28T23:59:59+03:00',
     ...vars,
   };
@@ -239,4 +241,76 @@ test('missions: once per Riyadh day, cap 3, spend', () => {
   assert.equal(applySpend(d, 'wipe').data.inv.wipe, 2);
   assert.equal(applySpend(d, 'shake').ok, false);
   assert.equal(normalise('garbage', T0).inv.shake, 0);
+});
+
+// ---- Lens Rush ----
+/** Plays a real round: `rights` right answers after `wait(i)` ticks each, then stops. */
+function lensRound(seed: number, rights: number, wait = (i: number) => 90 + ((i * 53) % 100)) {
+  const g = createLensGame(seed);
+  while (!g.over && g.right < rights) {
+    const turn = g.turn;
+    if (turn && g.tick - turn.shownAt >= wait(g.right)) {
+      const answer = CUSTOMERS[turn.customer].answer;
+      pick(g, turn.tray.findIndex((i) => LENSES[i].id === answer));
+    }
+    stepLens(g);
+  }
+  return g;
+}
+
+test('lens: server score, per-game board and week best, shared weekly code', async () => {
+  const w = setup({}, true);
+  await w.load('t5', 'CODE-T5-1', 'CODE-T5-2');
+  async function playLens(rights: number) {
+    w.s.now += 4000;
+    const g = await w.call('POST', '/game/start', 1, { game: 'lens' });
+    const state = lensRound(g.seed, rights);
+    w.s.now += (state.tick / 60) * 1000;
+    const r = await w.call('POST', '/game/finish', 1, { game_id: g.game_id, log: state.log });
+    return { ...r, expected: replayLens(g.seed, state.log).score };
+  }
+  const r = await playLens(14);
+  assert.equal(r.ok, true);
+  assert.equal(r.score, r.expected);
+  assert.ok(r.score >= 6500);
+  assert.equal(r.coupons[0].tier, 't5');
+  assert.equal((await w.call('GET', '/game/board?game=lens')).rows[0].best, 14);
+  assert.equal((await w.call('GET', '/game/board')).rows.length, 0);
+  const me = await w.call('GET', '/game/me', 1);
+  assert.deepEqual([me.week_best, me.week_bests.lens], [0, r.score]);
+  assert.equal((await w.admin('/admin/winners?game=lens')).winners.length, 1);
+  assert.equal((await w.admin('/admin/winners')).winners.length, 0);
+  assert.equal((await w.call('GET', '/game/board?game=chess')).error, 'bad_request');
+  assert.equal((await w.call('POST', '/game/start', 2, { game: 'chess' })).error, 'bad_request');
+});
+
+test('lens: the tier code is shared with merge', async () => {
+  const w = setup({ LENS_TIERS: '[{"id":"t5","score":100}]' }); // merge replay faked, lens replay real
+  await w.load('t5', 'CODE-T5-1', 'CODE-T5-2');
+  assert.deepEqual((await w.call('GET', '/game/config')).lens_tiers, [{ id: 't5', score: 100, percent: 5, min_order_sar: 0 }]);
+  assert.equal((await w.play(1, 3300)).coupons.length, 1);
+  w.s.now += 4000;
+  const g = await w.call('POST', '/game/start', 1, { game: 'lens' });
+  const round = lensRound(g.seed, 3);
+  w.s.now += (round.tick / 60) * 1000;
+  const r = await w.call('POST', '/game/finish', 1, { game_id: g.game_id, log: round.log });
+  assert.ok(r.score >= 100);
+  assert.deepEqual(r.coupons, []);
+});
+
+test('lens: fast-forwarded, merge-shaped and impossible logs are refused', async () => {
+  const w = setup({}, true);
+  for (const log of [[{ t: 5000, pick: 0 }], LOG, [{ t: 3, pick: 0 }], [{ t: 60, pick: 7 }]]) {
+    w.s.now += 4000;
+    const g = await w.call('POST', '/game/start', 1, { game: 'lens' });
+    w.s.now += 2000;
+    assert.equal((await w.call('POST', '/game/finish', 1, { game_id: g.game_id, log })).error, 'invalid_log');
+  }
+});
+
+test('lens: superhuman rounds are flagged, human ones are not', () => {
+  const run = (reactions: number[], wrong = 1) => suspiciousLens({ score: 100, wrong, reactions }, 1000);
+  assert.deepEqual(run(Array(20).fill(20)), ['superhuman', 'cadence']);
+  assert.deepEqual(run(Array.from({ length: 20 }, (_, i) => 90 + ((i * 53) % 100))), []);
+  assert.deepEqual(run(Array.from({ length: 60 }, (_, i) => 90 + ((i * 53) % 100)), 0), ['perfect_run']);
 });

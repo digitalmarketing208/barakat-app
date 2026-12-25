@@ -1,8 +1,10 @@
 // Barakat Merge – Cloudflare Worker + D1. Endpoints: docs/GAME.md. Deploy: game-worker/README.md.
 import { replay as engineReplay, MAX_ACTIONS } from '../../src/game/engine';
+import { replayLens as engineReplayLens } from '../../src/lensgame/engine';
 import { TICK_HZ } from '../../src/game/types';
+import type { LensAction } from '../../src/lensgame/types';
 import type {
-  Action, BoardResponse, BoardRow, Coupon, FinishResponse, GameConfig, GameError,
+  Action, BoardResponse, BoardRow, Coupon, FinishResponse, GameConfig, GameError, GameKind,
   MeGameResponse, RewardTier,
 } from '../../src/game/types';
 
@@ -25,6 +27,8 @@ export interface Env {
   TOKEN_SECRET: string;
   ADMIN_KEY: string;
   TIERS?: string;
+  /** same tier ids as TIERS, only the scores are read */
+  LENS_TIERS?: string;
   WEEKLY_PRIZE?: string;
   LICENCE_NO?: string;
   ENABLED?: string;
@@ -32,16 +36,19 @@ export interface Env {
   END_AT?: string;
   /** games scoring at least this are held for review */
   FLAG_SCORE?: string;
+  LENS_FLAG_SCORE?: string;
   /** "0" stops new games */
   GAME_ONLINE?: string;
 }
 
 export const DEFAULT_TIERS: RewardTier[] = [
-  { id: 't5', score: 3200, percent: 5, min_order_sar: 0 },
-  { id: 't10', score: 4000, percent: 10, min_order_sar: 200 },
-  { id: 't15', score: 4700, percent: 15, min_order_sar: 400 },
+  { id: 't5', score: 1600, percent: 5, min_order_sar: 0 },
+  { id: 't10', score: 2100, percent: 10, min_order_sar: 200 },
+  { id: 't15', score: 2900, percent: 15, min_order_sar: 400 },
 ];
-const DEFAULT_FLAG_SCORE = 12000;
+const DEFAULT_FLAG_SCORE = 7000;
+export const DEFAULT_LENS_SCORES: Record<string, number> = { t5: 10000, t10: 30000, t15: 50000 }; // scripts/lens-tune.ts: players learn, so levels follow good and expert rounds
+const DEFAULT_LENS_FLAG_SCORE = 75000;
 
 const DAY = 86400_000;
 const RIYADH = 3 * 3600_000; // UTC+3, no daylight saving
@@ -66,7 +73,7 @@ class Fail extends Error {
 }
 const badRequest = () => new Fail('bad_request', 400);
 
-function tiersOf(env: Env): RewardTier[] {
+function mergeTiers(env: Env): RewardTier[] {
   try {
     const t = JSON.parse(env.TIERS || '') as RewardTier[];
     const good = Array.isArray(t) && t.length > 0 && t.every((x) =>
@@ -74,6 +81,26 @@ function tiersOf(env: Env): RewardTier[] {
     if (good) return t;
   } catch { /* default */ }
   return DEFAULT_TIERS;
+}
+
+/** Lens tiers share ids, percent and minimum order with TIERS (one code per tier per week covers both games). */
+function tiersOf(env: Env, game: GameKind = 'merge'): RewardTier[] {
+  const base = mergeTiers(env);
+  if (game === 'merge') return base;
+  let scores = DEFAULT_LENS_SCORES;
+  try {
+    const t = JSON.parse(env.LENS_TIERS || '') as { id: string; score: number }[];
+    if (Array.isArray(t) && t.length && t.every((x) => typeof x?.id === 'string' && x.score > 0)) {
+      scores = Object.fromEntries(t.map((x) => [x.id, x.score]));
+    }
+  } catch { /* default */ }
+  return base.filter((t) => scores[t.id] > 0).map((t) => ({ ...t, score: scores[t.id] }));
+}
+
+function gameOf(v: unknown): GameKind {
+  if (v === undefined || v === null) return 'merge';
+  if (v === 'merge' || v === 'lens') return v;
+  throw badRequest();
 }
 
 /** Saudi competition rules: a licence with fixed dates. Anything missing means no prizes and no codes. */
@@ -85,7 +112,7 @@ export function prizesOn(env: Env, now: number): boolean {
 function weeklyPrize(env: Env): GameConfig['weekly_prize'] {
   try {
     const p = JSON.parse(env.WEEKLY_PRIZE || 'null') as GameConfig['weekly_prize'];
-    return p && p.ar && p.en && p.winners > 0 ? p : null;
+    return p && p.ar && p.en && p.winners > 0 ? { ...p, game: p.game === 'lens' ? 'lens' : 'merge' } : null;
   } catch { return null; }
 }
 
@@ -124,17 +151,32 @@ export function suspicious(log: Action[], score: number, flagScore: number): str
   return out;
 }
 
+/** Same idea for Lens Rush: answers no person gives, or gives that evenly. `reactions` are ticks per pick. */
+export function suspiciousLens(r: { score: number; wrong: number; reactions: number[] }, flagScore: number): string[] {
+  const out: string[] = [];
+  if (r.score >= flagScore) out.push('score');
+  const n = r.reactions.length;
+  if (n >= 10) {
+    const mean = r.reactions.reduce((s, t) => s + t, 0) / n;
+    if (mean < 0.75 * TICK_HZ) out.push('superhuman');
+    const sd = Math.sqrt(r.reactions.reduce((s, t) => s + (t - mean) * (t - mean), 0) / n);
+    if (n >= 15 && sd / mean < 0.12) out.push('cadence');
+  }
+  if (n >= 60 && r.wrong === 0) out.push('perfect_run');
+  return out;
+}
+
 // ---------- shared queries ----------
 interface Ranked { member: string; score: number; best: number; game_id: string; flags: string; rank: number; name: string | null }
 
 /** Weekly best per member, best first, ties by earliest. `top` rows plus the row of `member`. */
-async function ranking(env: Env, week: string, top: number, member: string, prizeOnly = false): Promise<Ranked[]> {
+async function ranking(env: Env, game: GameKind, week: string, top: number, member: string, prizeOnly = false): Promise<Ranked[]> {
   const { results } = await env.DB.prepare(
     `WITH mine AS (
        SELECT id, member, score, best, flags, finished_at,
               ROW_NUMBER() OVER (PARTITION BY member ORDER BY score DESC, finished_at, id) AS rn
        FROM games
-       WHERE week = ? AND state = 'done' AND flagged = 0 AND removed = 0 AND score > 0 AND prize >= ?
+       WHERE game = ? AND week = ? AND state = 'done' AND flagged = 0 AND removed = 0 AND score > 0 AND prize >= ?
          AND member NOT IN (SELECT member FROM excluded)
      ), ranked AS (
        SELECT id AS game_id, member, score, best, flags,
@@ -143,14 +185,14 @@ async function ranking(env: Env, week: string, top: number, member: string, priz
      )
      SELECT r.*, p.name FROM ranked r LEFT JOIN players p ON p.member = r.member
      WHERE r.rank <= ? OR r.member = ? ORDER BY r.rank`,
-  ).bind(week, prizeOnly ? 1 : 0, top, member).all<Ranked>();
+  ).bind(game, week, prizeOnly ? 1 : 0, top, member).all<Ranked>();
   return results;
 }
 
-async function weekBest(env: Env, member: string, week: string): Promise<number> {
+async function weekBest(env: Env, game: GameKind, member: string, week: string): Promise<number> {
   const r = await env.DB.prepare(
-    `SELECT MAX(score) AS s FROM games WHERE member = ? AND week = ? AND state = 'done' AND removed = 0`,
-  ).bind(member, week).first<{ s: number | null }>();
+    `SELECT MAX(score) AS s FROM games WHERE member = ? AND game = ? AND week = ? AND state = 'done' AND removed = 0`,
+  ).bind(member, game, week).first<{ s: number | null }>();
   return r?.s ?? 0;
 }
 
@@ -161,8 +203,8 @@ const isExcluded = async (env: Env, member: string) =>
  * Claims one code for the highest tier that `score` reaches, unless the member already has that tier or a
  * higher one this week. One statement, so two requests can never get the same code or two for one tier.
  */
-async function issueCoupon(env: Env, member: string, week: string, score: number, gameId: string, now: number): Promise<Coupon[]> {
-  const tiers = tiersOf(env).slice().sort((a, b) => b.score - a.score);
+async function issueCoupon(env: Env, game: GameKind, member: string, week: string, score: number, gameId: string, now: number): Promise<Coupon[]> {
+  const tiers = tiersOf(env, game).slice().sort((a, b) => b.score - a.score);
   const tier = tiers.find((t) => score >= t.score);
   if (!tier || (await isExcluded(env, member))) return [];
   const covered = tiers.filter((t) => t.score >= tier.score).map((t) => t.id);
@@ -203,11 +245,13 @@ export interface Deps {
   now?: () => number;
   fetch?: (url: string, init?: RequestInit) => Promise<Response>;
   replay?: typeof engineReplay;
+  replayLens?: typeof engineReplayLens;
 }
 
 export function createApp(deps: Deps = {}) {
   const clock = deps.now ?? (() => Date.now());
   const replay = deps.replay ?? engineReplay;
+  const replayLens = deps.replayLens ?? engineReplayLens;
   /** SHA-256(token) -> member; per isolate, never persisted */
   const authCache = new Map<string, Who & { until: number }>();
 
@@ -251,13 +295,15 @@ export function createApp(deps: Deps = {}) {
       prizes_on: on,
       licence_no: on ? env.LICENCE_NO!.trim() : null,
       tiers: tiersOf(env),
+      lens_tiers: tiersOf(env, 'lens'),
       weekly_prize: on ? weeklyPrize(env) : null,
       week_ends_at: weekEndsAt(weekOf(now)),
     };
   }
 
-  async function start(env: Env, who: Who) {
+  async function start(env: Env, who: Who, body: Record<string, unknown>) {
     if (env.GAME_ONLINE === '0') throw new Fail('disabled', 503);
+    const game = gameOf(body.game);
     const now = clock();
     await env.DB.prepare(
       `DELETE FROM games WHERE member = ? AND created_at < ? AND state IN ('open','deleted')`,
@@ -266,24 +312,24 @@ export function createApp(deps: Deps = {}) {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
     // both limits are checked by the insert itself, so parallel requests cannot pass them
     const r = await env.DB.prepare(
-      `INSERT INTO games (id, member, seed, created_at, expires_at)
-       SELECT ?, ?, ?, ?, ?
+      `INSERT INTO games (id, member, game, seed, created_at, expires_at)
+       SELECT ?, ?, ?, ?, ?, ?
        WHERE (SELECT COUNT(*) FROM games WHERE member = ? AND created_at > ?) < ?
          AND NOT EXISTS (SELECT 1 FROM games WHERE member = ? AND created_at > ?)`,
-    ).bind(id, who.ref, seed, now, now + GAME_TTL, who.ref, now - DAY, STARTS_PER_DAY, who.ref, now - START_GAP).run();
+    ).bind(id, who.ref, game, seed, now, now + GAME_TTL, who.ref, now - DAY, STARTS_PER_DAY, who.ref, now - START_GAP).run();
     if (!r.meta.changes) throw new Fail('rate_limited', 429);
     return { game_id: id, seed };
   }
 
   async function finish(env: Env, who: Who, body: Record<string, unknown>): Promise<FinishResponse> {
-    const gameId = body.game_id, log = body.log as Action[];
+    const gameId = body.game_id, log = body.log as (Action | LensAction)[];
     if (typeof gameId !== 'string' || gameId.length > 64 || !Array.isArray(log) || log.length > MAX_ACTIONS) throw badRequest();
     const now = clock();
     // claim first: a game is replayed once, even when two requests arrive together
     const game = await env.DB.prepare(
       `UPDATE games SET state = 'finishing' WHERE id = ? AND member = ? AND state = 'open' AND expires_at >= ?
-       RETURNING seed, created_at`,
-    ).bind(gameId, who.ref, now).first<{ seed: number; created_at: number }>();
+       RETURNING game, seed, created_at`,
+    ).bind(gameId, who.ref, now).first<{ game: GameKind; seed: number; created_at: number }>();
     if (!game) {
       const g = await env.DB.prepare('SELECT state FROM games WHERE id = ? AND member = ?')
         .bind(gameId, who.ref).first<{ state: string }>();
@@ -296,34 +342,45 @@ export function createApp(deps: Deps = {}) {
       return new Fail('invalid_log', 422);
     };
     // the last input cannot be later than the time that has really passed (checked before the costly replay)
-    const lastTick = Number((log[log.length - 1] as Action | undefined)?.t ?? 0);
+    const lastTick = Number(log[log.length - 1]?.t ?? 0);
     if (!(lastTick <= ((now - game.created_at) / 1000) * TICK_HZ + SLACK_TICKS)) throw await reject();
-    const result = replay(game.seed, log);
-    if (!result.valid) throw await reject();
+    let score = 0, best = 0, flags: string[] = [];
+    if (game.game === 'lens') {
+      const result = replayLens(game.seed, log as LensAction[]);
+      if (!result.valid) throw await reject();
+      score = result.score;
+      best = result.right; // shown on the board
+      flags = suspiciousLens(result, Number(env.LENS_FLAG_SCORE) || DEFAULT_LENS_FLAG_SCORE);
+    } else {
+      const result = replay(game.seed, log as Action[]);
+      if (!result.valid) throw await reject();
+      score = result.score;
+      best = result.best;
+      flags = suspicious(log as Action[], score, Number(env.FLAG_SCORE) || DEFAULT_FLAG_SCORE);
+    }
 
     const week = weekOf(now);
-    const flags = suspicious(log, result.score, Number(env.FLAG_SCORE) || DEFAULT_FLAG_SCORE);
-    const before = await weekBest(env, who.ref, week);
+    const before = await weekBest(env, game.game, who.ref, week);
     const prize = prizesOn(env, now);
     await env.DB.prepare(
       `UPDATE games SET state = 'done', finished_at = ?, week = ?, score = ?, best = ?, flags = ?, flagged = ?, prize = ?
        WHERE id = ? AND state = 'finishing'`,
-    ).bind(now, week, result.score, result.best, flags.join(','), flags.length ? 1 : 0, prize ? 1 : 0, gameId).run();
+    ).bind(now, week, score, best, flags.join(','), flags.length ? 1 : 0, prize ? 1 : 0, gameId).run();
 
-    const coupons = prize && !flags.length ? await issueCoupon(env, who.ref, week, result.score, gameId, now) : [];
-    const mine = (await ranking(env, week, 0, who.ref))[0];
+    const coupons = prize && !flags.length ? await issueCoupon(env, game.game, who.ref, week, score, gameId, now) : [];
+    const mine = (await ranking(env, game.game, week, 0, who.ref))[0];
     return {
-      score: result.score,
-      week_best: Math.max(before, result.score),
+      score,
+      week_best: Math.max(before, score),
       rank: mine?.rank ?? null,
-      new_best: result.score > before,
+      new_best: score > before,
       coupons,
     };
   }
 
-  async function board(env: Env, who: Who | null): Promise<BoardResponse> {
+  async function board(env: Env, who: Who | null, game: GameKind): Promise<BoardResponse> {
     const week = weekOf(clock());
-    const list = await ranking(env, week, 50, who?.ref ?? '');
+    const list = await ranking(env, game, week, 50, who?.ref ?? '');
     const rows: BoardRow[] = list.filter((r) => r.rank <= 50).map((r) => ({
       rank: r.rank,
       name: r.name || 'لاعب ' + String(parseInt(r.member.slice(0, 8), 16) % 10000).padStart(4, '0'),
@@ -342,7 +399,10 @@ export function createApp(deps: Deps = {}) {
        WHERE member = ? AND expires_at > ? ORDER BY claimed_at DESC LIMIT 20`,
     ).bind(who.ref, new Date(now).toISOString()).all<Coupon>();
     const p = await env.DB.prepare('SELECT 1 AS x FROM players WHERE member = ?').bind(who.ref).first();
-    return { coupons: results, show_name: !!p, week_best: await weekBest(env, who.ref, weekOf(now)) };
+    const week = weekOf(now);
+    const merge = await weekBest(env, 'merge', who.ref, week);
+    const lens = await weekBest(env, 'lens', who.ref, week);
+    return { coupons: results, show_name: !!p, week_best: merge, week_bests: { merge, lens } };
   }
 
   async function setShowName(env: Env, who: Who, body: Record<string, unknown>) {
@@ -388,15 +448,16 @@ export function createApp(deps: Deps = {}) {
       const t = q ? Date.parse(q + 'T12:00:00Z') : now;
       if (!Number.isFinite(t)) throw badRequest();
       const week = weekOf(t);
+      const game = gameOf(url.searchParams.get('game'));
       // only games finished while prizes were on can win
-      const winners = (await ranking(env, week, 10, '', true)).map((r) => ({
+      const winners = (await ranking(env, game, week, 10, '', true)).map((r) => ({
         rank: r.rank, ref: r.member, name: r.name, score: r.score, game_id: r.game_id, flags: r.flags,
       }));
       const { results: review } = await env.DB.prepare(
         `SELECT id AS game_id, member AS ref, score, flags, prize FROM games
-         WHERE week = ? AND state = 'done' AND flagged = 1 AND removed = 0 ORDER BY score DESC LIMIT 50`,
-      ).bind(week).all();
-      return { week, winners, review };
+         WHERE game = ? AND week = ? AND state = 'done' AND flagged = 1 AND removed = 0 ORDER BY score DESC LIMIT 50`,
+      ).bind(game, week).all();
+      return { week, game, winners, review };
     }
 
     if (request.method !== 'POST') throw new Fail('not_found', 404);
@@ -428,9 +489,9 @@ export function createApp(deps: Deps = {}) {
 
     if (url.pathname === '/admin/remove' || url.pathname === '/admin/clear') {
       if (typeof body.game_id !== 'string') throw badRequest();
-      const g = await env.DB.prepare(`SELECT member, week, score, prize, flagged, removed FROM games WHERE id = ? AND state = 'done'`)
+      const g = await env.DB.prepare(`SELECT game, member, week, score, prize, flagged, removed FROM games WHERE id = ? AND state = 'done'`)
         .bind(body.game_id)
-        .first<{ member: string; week: string; score: number; prize: number; flagged: number; removed: number }>();
+        .first<{ game: GameKind; member: string; week: string; score: number; prize: number; flagged: number; removed: number }>();
       if (!g) throw new Fail('not_found', 404);
       if (url.pathname === '/admin/remove') {
         await env.DB.prepare('UPDATE games SET removed = 1 WHERE id = ?').bind(body.game_id).run();
@@ -440,7 +501,7 @@ export function createApp(deps: Deps = {}) {
       }
       await env.DB.prepare('UPDATE games SET flagged = 0 WHERE id = ?').bind(body.game_id).run();
       const coupons = g.flagged && g.prize && !g.removed
-        ? await issueCoupon(env, g.member, g.week, g.score, body.game_id, now) : [];
+        ? await issueCoupon(env, g.game, g.member, g.week, g.score, body.game_id, now) : [];
       return { coupons };
     }
     throw new Fail('not_found', 404);
@@ -455,9 +516,12 @@ export function createApp(deps: Deps = {}) {
       case 'GET /game/board': {
         // the token is optional here: a bad one still gets the public board
         const who = request.headers.has('Authorization') ? await auth(request, env).catch(() => null) : null;
-        return board(env, who);
+        return board(env, who, gameOf(url.searchParams.get('game')));
       }
-      case 'POST /game/start': return start(env, await auth(request, env));
+      case 'POST /game/start': {
+        const who = await auth(request, env);
+        return start(env, who, await readJson(request));
+      }
       case 'POST /game/finish': {
         const who = await auth(request, env);
         return finish(env, who, await readJson(request));

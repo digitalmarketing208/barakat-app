@@ -6,6 +6,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
 import { Button, T } from '../ui';
+import { LensGameCard } from '../lensgame/LensGameCard';
+import { REGION, showGame } from '../config';
 import type { RootParams } from '../types';
 import { FadeIn, ScreenHeader, tintRed } from '../account/kit';
 
@@ -45,6 +47,7 @@ export default function LensGuideScreen() {
             </View>
           </FadeIn>
         ))}
+        {showGame && REGION.code === 'SA' && <LensGameCard onPress={() => nav.navigate('LensGame')} />}
         <Button title={t('bookExam')} icon="calendar-outline" onPress={() => nav.navigate('Booking')} style={{ marginTop: 6 }} />
         <Button title={t('uploadRx')} icon="document-text-outline" variant="ghost" onPress={() => nav.navigate('Prescription')} />
       </ScrollView>

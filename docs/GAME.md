@@ -1,6 +1,6 @@
 # Barakat Merge / «ادمج البركات»
-Merge-drop puzzle. Drop eyewear pieces in the display case; two equal pieces merge into the next one. The pile crossing the line ends the game.
-Levels: 0 screw, 1 nose pad, 2 contact lens, 3 cleaning cloth, 4 glasses case, 5 round frame, 6 cat-eye, 7 aviator sunglasses, 8 gamer glasses (orange lens), 9 golden Barakat frame. Two golden frames burst for a big bonus.
+Merge-drop puzzle. Drop frames in the display case; two of the same brand merge into the next brand. The pile crossing the line ends the game.
+Ten real home-brand frames (src/game/frames.ts), cut out of their store photos: Aziz, She, Galia, Ultra Lite, Badaro, Monaco Lite, Rossi Club, R&B, Blue Beat, Selfie. Two Selfie frames burst for a big bonus.
 
 ## Files
 - `src/game/types.ts` contract (imports nothing; shared with the Worker)
@@ -19,17 +19,23 @@ Levels: 0 screw, 1 nose pad, 2 contact lens, 3 cleaning cloth, 4 glasses case, 5
 
 ## Endpoints (Bearer = Rewards customer token)
 GET /game/config (public) -> GameConfig
-POST /game/start {} -> StartResponse
-POST /game/finish {game_id, log} -> FinishResponse
-GET /game/board (public, Bearer optional) -> BoardResponse
-GET /game/me -> MeGameResponse
+POST /game/start {game?: 'merge'|'lens'} -> StartResponse (default merge)
+POST /game/finish {game_id, log} -> FinishResponse (the server replays with the engine of the started game)
+GET /game/board?game=merge|lens (public, Bearer optional) -> BoardResponse (lens: `best` = right answers)
+GET /game/me -> MeGameResponse (week_best = merge; week_bests per game)
 POST /game/me {show_name} -> {ok}
 DELETE /game/me -> {ok} (scores and name)
-Admin (X-Admin-Key): POST /admin/clear {game_id} (release a held game), POST /admin/exclude {member_id|ref} (employees), POST /admin/codes {tier, expires_at, codes[]}, GET /admin/winners?week=YYYY-MM-DD, POST /admin/remove {game_id}
+Admin (X-Admin-Key): POST /admin/clear {game_id} (release a held game), POST /admin/exclude {member_id|ref} (employees), POST /admin/codes {tier, expires_at, codes[]}, GET /admin/winners?week=YYYY-MM-DD&game=merge|lens, POST /admin/remove {game_id}
 Week = Sunday 00:00 to Saturday 24:00, Asia/Riyadh.
 
+## Lens Rush on the server (docs/LENS-GAME.md)
+`config.lens_tiers` has the same tier ids as `tiers`, so one code per tier per member per week covers both games.
+Bot simulation (average player, 75% knowledge, ~3 s a pick): median about 5,600 points, about 1 minute.
+Lens Rush (scripts/lens-tune.ts, simulated): 10,000 = 5%, 30,000 = 10%, 50,000 = 15%. Average players reach about 29 / 1 / 0%, experts 97 / 75 / 21%. Levels are high because players learn the answers.
+
+
 ## Reward levels (bot simulation, 25 Dec 2026; recheck with real scores)
-Casual play: median about 2,860 points, 2.5 minutes. 3,200 = 5% (~40% of games), 4,000 = 10% from SAR 200 (~15%), 4,700 = 15% from SAR 400 (~4%).
+Casual play: median about 1.9 minutes, 80 drops. 1,600 = 5% (~40% of games), 2,100 = 10% from SAR 200 (~15%), 2,900 = 15% from SAR 400 (~4%). Replay of a long game: about 0.6 s of CPU.
 `config.enabled` follows GAME_ONLINE; ENABLED only gates prizes. Boosters are client-side, so everyone could have both.
 
 ## Preview
