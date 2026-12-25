@@ -11,11 +11,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - run: nproc; free -g; ls -l /dev/kvm; python3 -V; google-chrome --version; ls $ANDROID_HOME/system-images 2>/dev/null; java -version
-      - run: sudo apt-get update -q && apt-cache policy makehuman-data
-      - run: curl -sI https://archive.ubuntu.com/ubuntu/pool/universe/m/makehuman/makehuman-data_1.1.1-1_all.deb | head -3; pip download bpy --no-deps -d /tmp/b | tail -1; pip download "bpy>=4.2" --python-version 3.11 --only-binary=:all: --no-deps -d /tmp/b2 | tail -1
+      - run: |
+          nproc; free -g; ls -l /dev/kvm; python3 -V; google-chrome --version; ls $ANDROID_HOME/system-images 2>/dev/null; java -version
+      - run: |
+          sudo apt-get update -q && apt-cache policy makehuman-data
+      - run: |
+          curl -sI https://archive.ubuntu.com/ubuntu/pool/universe/m/makehuman/makehuman-data_1.1.1-1_all.deb | head -3; pip download bpy --no-deps -d /tmp/b | tail -1; pip download "bpy>=4.2" --python-version 3.11 --only-binary=:all: --no-deps -d /tmp/b2 | tail -1
   mac:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - run: sw_vers; sysctl -n hw.ncpu; xcodebuild -version; xcrun simctl list devices available | head -60
+      - run: |
+          sw_vers; sysctl -n hw.ncpu; xcodebuild -version; xcrun simctl list devices available | head -60
