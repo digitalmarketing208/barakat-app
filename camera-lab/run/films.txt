@@ -1,0 +1,5 @@
+# person scene phone: side-by-side videos
+m_dark dark lowend
+f_hair_medium backlight galaxy_s24
+kid_girl daylight iphone13
+f_hijab_tan indoor iphone17

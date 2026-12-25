@@ -42,3 +42,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'w-${{ matrix.x.p }}-${{ matrix.x.s }}-${{ strategy.job-index }}', path: camera-lab/out, retention-days: 14 }
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install -q numpy opencv-python-headless playwright; which ffmpeg || sudo apt-get install -y -qq ffmpeg
+      - env: { GH_TOKEN: '${{ github.token }}', OUT: '${{ github.workspace }}/films' }
+        run: |
+          grep -v '^#' camera-lab/run/films.txt | while read -r l; do [ -n "$l" ] && camera-lab/films.sh "$l" < /dev/null; done; ls -la films
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: films, path: films, retention-days: 14 }
