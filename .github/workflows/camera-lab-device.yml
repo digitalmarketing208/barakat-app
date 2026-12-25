@@ -45,6 +45,7 @@ jobs:
         if: always()
         with: { name: dev-android, path: camera-lab/dev, retention-days: 14 }
   ios:
+    if: ${{ !contains(github.event.head_commit.message, '[android only]') }}
     runs-on: macos-latest
     timeout-minutes: 45
     steps:

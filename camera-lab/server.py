@@ -15,7 +15,8 @@ if(mode==='lock'){for(let i=0;i<900&&!LAB.ready();i++)await sl(100);for(const t 
 else{const S=+q.get('secs')||30;for(let i=0;i<S;i++){await sl(1000);if(i%3==2)await mark('shot'+i)}}
 let gl='';try{const g=document.createElement('canvas').getContext('webgl2');const e=g.getExtension('WEBGL_debug_renderer_info');gl=g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)}catch(e){gl='none '+e}
 const v=document.querySelector('.bo-tp video');const st=v&&v.srcObject&&v.srcObject.getVideoTracks()[0];const set=st&&st.getSettings?st.getSettings():null,lab=st?st.label:'';
-const chip=(document.querySelector('.bo-tp-chip')||{}).textContent;const o={mode,ua:navigator.userAgent,gl,set,lab,chip,t0,det:LAB.det,show:LAB.show.length,ev:LAB.ev,ask:LAB.ask,err:LAB.err,delegate:LAB.delegate,dpr:devicePixelRatio,vw:innerWidth,vh:innerHeight};
+let frame='';try{const c=document.createElement('canvas');c.width=270;c.height=Math.round(270*v.videoHeight/v.videoWidth)||480;const g=c.getContext('2d');g.drawImage(v,0,0,c.width,c.height);frame=c.toDataURL('image/jpeg',.8)}catch(e){frame=String(e)}
+const chip=(document.querySelector('.bo-tp-chip')||{}).textContent;const o={mode,frame,ua:navigator.userAgent,gl,set,lab,chip,t0,det:LAB.det,show:LAB.show.length,ev:LAB.ev,ask:LAB.ask,err:LAB.err,delegate:LAB.delegate,dpr:devicePixelRatio,vw:innerWidth,vh:innerHeight};
 const x=document.querySelector('.bo-tp-x');x&&x.click();await sl(500);o.live_after_close=LAB.tracks.filter(t=>t.readyState==='live').length;o.dom_after_close=document.querySelectorAll('.bo-tp').length;
 await fetch('/log?run='+q.get('run'),{method:'POST',body:JSON.stringify(o)});document.body.textContent='LAB DONE'})</script>"""
 def fix(b): return b.replace(W.VIS.encode(), (W.ORIGIN + '/cdn/tasks-vision@0.10.32').encode()).replace(W.MODEL.encode(), (W.ORIGIN + '/cdn/face_landmarker.task').encode())
