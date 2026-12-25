@@ -189,6 +189,16 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "extraProguardRules": "# Barakat: R8 keep rules. These are used by name (JNI or reflection), which R8 cannot see.\n# MediaPipe Face Landmarker (modules/barakat-face-mesh) and its protobuf classes\n-keep class com.google.mediapipe.** { *; }\n-keep class com.google.protobuf.** { *; }\n-keep class expo.modules.barakatfacemesh.** { *; }\n-dontwarn com.google.mediapipe.**\n-dontwarn com.google.protobuf.**\n# ML Kit face detection and barcode scanning\n-keep class com.google.mlkit.** { *; }\n-keep class com.google.android.gms.internal.mlkit_** { *; }\n-dontwarn com.google.mlkit.**\n# VisionCamera and Nitro (the C++ side looks classes up by name)\n-keep class com.margelo.nitro.** { *; }\n-keep class com.mrousavy.camera.** { *; }\n# Hermes and React Native\n-keep class com.facebook.hermes.** { *; }\n-keep class com.facebook.jni.** { *; }\n-keep @com.facebook.proguard.annotations.DoNotStrip class * { *; }\n-keepclassmembers class * { @com.facebook.proguard.annotations.DoNotStrip *; }\n# Shopify checkout is a hosted web page (expo-web-browser): no checkout SDK, so no rule is needed."
+          }
+        }
+      ],
       "expo-dev-client",
       "expo-updates",
       "expo-image",

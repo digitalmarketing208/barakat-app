@@ -1,8 +1,8 @@
-# Try-on size check: release-type TEST builds (debug key, no secrets) of the baseline and of this branch.
-name: tryon-size
+# R8 check: release-type TEST builds (debug key, no secrets) without ("before", tryon-size) and with R8 + resource shrinking.
+name: tryon-r8
 on:
   push:
-    branches: [tryon-size]
+    branches: [tryon-r8]
 permissions:
   contents: read
 jobs:
@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: before, ref: 038b4362bf646a10be5e9f12624a1a63d685d6cc }
+          - { name: before, ref: 683f162f7a8c438e4b126332e05fbbf33b4ba582 }
           - { name: after, ref: '' }
     env:
       EXPO_PUBLIC_TRYON: '1'
@@ -50,6 +50,8 @@ jobs:
             echo "store download $abi: $(java -jar /tmp/bundletool.jar get-size total --apks=/tmp/app.apks --device-spec=/tmp/$abi.json | tail -1)" | tee -a out/sizes.txt
           done
           ls -l out/universal.apk | tee -a out/sizes.txt
+          "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2" dump resources out/universal.apk | grep -oE 'drawable/(assets_|node_modules_|src_|splash|notification)[a-z0-9_]*' | sort -u > out/resources.txt
+          cp android/app/build/outputs/mapping/release/mapping.txt out/ 2>/dev/null || true
       - name: arm64 test APK
         run: |
           (cd android && ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=arm64-v8a)
@@ -61,6 +63,8 @@ jobs:
           path: |
             out/*.json
             out/sizes.txt
+            out/resources.txt
+            out/mapping.txt
           retention-days: 30
       - if: matrix.name == 'after'
         uses: actions/upload-artifact@v4
@@ -76,28 +80,29 @@ jobs:
           test "$(find ../*/modules/barakat-face-mesh/android/build/intermediates -path '*mergeReleaseAssets*' -name '*.jpg' | wc -l)" -eq 6
           echo 'test photos: 0 in store build, 6 in test build' | tee out/testphotos.txt
       - name: Emulator build (x86_64 + CI self-test)
-        if: matrix.name == 'after'
         run: |
           cp ci/.github/size/device-selftest.ts src/zz-selftest.ts
           echo "import './src/zz-selftest';" >> index.ts
+          cp ci/.github/size/device-probes.ts src/zz-probes.ts
+          echo "import './src/zz-probes';" >> index.ts
+          printf "export const FACE = '%s';\nexport const QR = '%s';\n" "$(base64 -w0 ci/.github/size/face-synthetic.png)" "$(base64 -w0 ci/.github/size/qr-synthetic.png)" > src/zz-images.ts
           (cd android && ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=x86_64)
           cp android/app/build/outputs/apk/release/app-release.apk out/emulator.apk
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Emulator - first open, then second open offline
-        if: matrix.name == 'after'
+      - name: Emulator - start-up, probes, offline, camera screens
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
           script: bash ci/.github/size/emulator.sh
-      - if: matrix.name == 'after' && always()
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: emulator
+          name: emulator-${{ matrix.name }}
           path: |
-            out/selftest-*.txt
-            out/screen.png
-            out/testphotos.txt
+            out/*.txt
+            out/*.png
           retention-days: 30
