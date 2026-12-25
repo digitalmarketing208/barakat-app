@@ -38,7 +38,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           pre-emulator-launch-script: |
-            sudo chmod 666 /dev/video0; cd camera-lab && (nohup ffmpeg -loglevel error -re -stream_loop -1 -f mjpeg -framerate 30 -i feed/a16.mjpeg -vf "scale=406:720,pad=1280:720:(ow-iw)/2:0" -pix_fmt yuyv422 -f v4l2 /dev/video0 > dev/ffmpeg.log 2>&1 &) ; sleep 4; v4l2-ctl -d /dev/video0 --get-fmt-video | head -5; $ANDROID_HOME/emulator/emulator -webcam-list
+            sudo chmod 666 /dev/video0; cd camera-lab && (nohup ffmpeg -loglevel error -re -stream_loop -1 -f mjpeg -framerate 30 -i feed/a16.mjpeg -vf "scale=406:720,pad=1280:720:0:0" -pix_fmt yuyv422 -f v4l2 /dev/video0 > dev/ffmpeg.log 2>&1 &) ; sleep 4; v4l2-ctl -d /dev/video0 --get-fmt-video | head -5; $ANDROID_HOME/emulator/emulator -webcam-list
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front webcam0 -camera-back none
           script: bash camera-lab/device_android.sh
       - uses: actions/upload-artifact@v4

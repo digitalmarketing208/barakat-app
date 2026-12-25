@@ -67,8 +67,10 @@ def summary(r):
     a = [o for o in R if o['t'] > 21.0 and o['inview']]; b = [o for o in a if o['on']]; m['back'] = (b[0]['t'] - a[0]['t']) * 1000 if a and b else float('nan')
     fh = g('far_hidden', ('turn',)); m['far_hidden'] = 100 * np.mean(fh) if fh else float('nan'); m['ear'] = med(g('ear', ('turn',)))
     m['closed'] = r.get('live_after_close') == 0; m['n'] = len(R); m['pupil_mm'] = med(g('pupil_err_mm', st, late))
-    c = dict(width=abs(m['width']) <= LIM['width'], centre=abs(m['centre']) <= LIM['centre'], bridge=abs(m['bridge']) <= LIM['bridge'], tilt=abs(m['tilt']) <= LIM['tilt'], jitter=m['jitter'] <= LIM['jitter'], lag=m.get('lag', 999) <= LIM['lag'], lost=m['lost'] <= LIM['lost'], back=m['back'] <= LIM['back'], gone=m['gone_hidden'], far=m['far_hidden'] >= 99, ear=m['ear'] <= LIM['ear'], closed=m['closed'])
-    m['checks'] = {k: bool(v) for k, v in c.items()}; m['draw_ok'] = abs(m['draw_err']) <= LIM['width']; m['fails'] = [k for k, v in c.items() if not v]; return m, R
+    t20 = lambda o: 15 <= abs(o['q']['yaw']) <= 25; m['slide20'] = med(np.abs(g('cx', ('turn',), t20))); sc_ = 1 + m['scale_err'] / 100
+    m['size20'] = med([((1 + w / 100) / sc_ - 1) * 100 for w in g('width', ('turn',), t20)]); m['size_closer'] = p95([((1 + w / 100) / sc_ - 1) * 100 for w in g('width', ('closer',))])   # iris error taken out
+    c = dict(slide20=m['slide20'] <= LIM['centre'], size20=abs(m['size20']) <= LIM['width'], size_closer=m['size_closer'] <= LIM['width'], width=abs(m['width']) <= LIM['width'], centre=abs(m['centre']) <= LIM['centre'], bridge=abs(m['bridge']) <= LIM['bridge'], tilt=abs(m['tilt']) <= LIM['tilt'], jitter=m['jitter'] <= LIM['jitter'], lag=m.get('lag', 999) <= LIM['lag'], lost=m['lost'] <= LIM['lost'], back=m['back'] <= LIM['back'], gone=m['gone_hidden'], far=m['far_hidden'] >= 99, ear=m['ear'] <= LIM['ear'], closed=m['closed'])
+    m['checks'] = {k: bool(v) for k, v in c.items()}; m['draw_ok'] = abs(m['draw_err']) <= LIM['width']; m['still_ok'] = bool(m['draw_ok'] and all(c[k] for k in ('centre', 'bridge', 'tilt', 'jitter', 'lost', 'gone', 'back', 'closed'))); m['fails'] = [k for k, v in c.items() if not v]; return m, R
 if __name__ == '__main__':
     for f in sys.argv[1:]:
         r = json.load(open(f)); m, _ = summary(r); print(r['meta']['person'], r['meta']['scene'], r['meta']['phone'], r['handle'], {k: (round(float(v), 2) if isinstance(v, float) else v) for k, v in m.items() if k != 'checks'})
