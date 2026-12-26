@@ -1,5 +1,6 @@
 // Prepared try-on assets: the product's own photo cut out once, offline (tools/build_assets.py), with its metric
-// calibration. One manifest.json keyed by product handle sits next to the images at EXPO_PUBLIC_TRYON_ASSETS_URL.
+// calibration. One manifest.json keyed by product handle sits next to the images at EXPO_PUBLIC_TRYON_ASSETS_URL
+// (a snapshot of it ships inside the app: see store.ts).
 // No manifest, or no entry for a product: the screen falls back to the on-device cut-out (cutout.ts) and the old fit.
 import type { FrameSpec } from './fit3d';
 import { TRYON_ASSETS_URL } from '../config';
@@ -27,26 +28,14 @@ export function parseEntry(base: string, e: unknown): TryOnAsset | null {
   return { front: join(x.front), temple: t ? join(x.temple!) : null, spec: t ? s : { ...s, temple: undefined }, tinted: x.lens?.kind === 'tint', review: !!x.review, mm };
 }
 
-let manifest: Promise<Record<string, unknown>> | null = null;
-let loadedFrom = '';
-
 /** The asset for a product handle, or null. Never throws: any failure means "no prepared asset". */
 export async function tryOnAsset(handle: string, base: string | undefined = TRYON_ASSETS_URL): Promise<TryOnAsset | null> {
   if (!base || !/^https:\/\//.test(base)) return null;
-  if (!manifest || loadedFrom !== base) {
-    loadedFrom = base;
-    manifest = (async () => {
-      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
-      try {
-        const r = await fetch(manifestUrl(base), ctrl ? { signal: ctrl.signal } : undefined);
-        return r.ok ? ((await r.json()) as Record<string, unknown>) : {};
-      } catch { return {}; } finally { if (timer) clearTimeout(timer); }
-    })();
-    manifest.then((m) => { if (!Object.keys(m).length && loadedFrom === base) manifest = null; }).catch(() => { manifest = null; }); // retry next time
-  }
-  const m = await manifest;
-  return parseEntry(base, m[handle]);
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- store.ts imports this module
+    const m = await (require('./store') as typeof import('./store')).manifestStore(base).get();
+    return parseEntry(base, m[handle]);
+  } catch { return null; }
 }
 
 /** Arm layout inside the frame's own box, so the arms inherit the frame's smoothing, roll and gestures. */

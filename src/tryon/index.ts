@@ -1,12 +1,13 @@
-// Which products have a prepared try-on asset: the keys of the Shopify Files manifest (174 frames, Dec 2026).
-// Loaded once per session; cards and the product page ask `hasTryOn(handle)` synchronously and re-render when it arrives.
+// Which products have a prepared try-on asset: the keys of the try-on manifest (store.ts). The list shipped inside
+// the app answers on the first frame; cards and the product page ask `hasTryOn(handle)` synchronously and re-render
+// when a newer list arrives.
 import { useEffect, useState } from 'react';
 import { TRYON_ASSETS_URL, TRYON_V2 } from '../config';
-import { manifestUrl } from './assets';
+import { manifestStore, resetManifestStores } from './store';
 
 let handles: Set<string> | null = null;
 let order: string[] = [];
-let job: Promise<void> | null = null;
+const watched = new Set<string>();
 const subs = new Set<() => void>();
 
 /** Pure: manifest JSON -> handles that carry a usable front image. Exported for tests. */
@@ -16,22 +17,22 @@ export function handlesOf(manifest: unknown): string[] {
     .filter(([, e]) => !!e && typeof e.front === 'string' && !!e.spec).map(([h]) => h);
 }
 
-export function loadTryOnIndex(base: string = TRYON_ASSETS_URL): Promise<void> {
-  if (!TRYON_V2 || !/^https:\/\//.test(base)) { handles = new Set(); return Promise.resolve(); }
-  if (job) return job;
-  job = (async () => {
-    try {
-      const r = await fetch(manifestUrl(base));
-      const list = r.ok ? handlesOf(await r.json()) : [];
-      order = list; handles = new Set(list);
-      if (!list.length) job = null; // retry on the next ask
-    } catch { handles = handles ?? new Set(); job = null; }
-    subs.forEach((f) => f());
-  })();
-  return job;
+const take = (m: unknown) => {
+  const list = handlesOf(m);
+  if (!list.length && handles?.size) return;
+  order = list; handles = new Set(list);
+  subs.forEach((f) => f());
+};
+
+export async function loadTryOnIndex(base: string = TRYON_ASSETS_URL): Promise<void> {
+  if (!TRYON_V2 || !/^https:\/\//.test(base)) { handles = new Set(); return; }
+  const store = manifestStore(base);
+  if (!watched.has(base)) { watched.add(base); store.subscribe(() => take(store.peek())); }
+  take(store.peek()); // synchronous with the bundled list
+  take(await store.get());
 }
 
-/** True when the product has a prepared asset. False while the manifest is still loading. */
+/** True when the product has a prepared asset. False until the first component has subscribed. */
 export const hasTryOn = (handle: string | undefined | null): boolean => !!handle && !!handles?.has(handle);
 /** Null until the manifest has loaded (so a screen can tell "not yet known" from "no asset"). */
 export const tryOnKnown = (): boolean => handles !== null;
@@ -48,4 +49,4 @@ export function useTryOnIndex(): number {
   }, []);
   return n;
 }
-export const __test = { reset: () => { handles = null; order = []; job = null; } };
+export const __test = { reset: () => { handles = null; order = []; watched.clear(); resetManifestStores(); } };

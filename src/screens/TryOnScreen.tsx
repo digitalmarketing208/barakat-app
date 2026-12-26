@@ -33,6 +33,7 @@ import { fetchExtras, quickVariant } from '../product/api';
 import { FaceSample, computeFit, speedBoost, stepAngle, stepToward, DEAD_PX } from '../tryon/fit';
 import { measureFromEyes, solveLayers } from '../tryon/fit3d';
 import { TryOnAsset, templeBox, tryOnAsset } from '../tryon/assets';
+import { useFrameImages } from '../tryon/frames';
 import { ResolvedFrame, resolveFrame } from '../tryon/frameMeta';
 import { IrisCalibrator, ScaleMode, measureStill, modeLabel, pdFor } from '../tryon/iris';
 import type { RawMeta } from '../product/fit';
@@ -166,6 +167,8 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
     return () => { live = false; };
   }, [wantAsset]);
   const exact = !custom && asset ? asset : null;
+  // The frame's images from the disk cache (downloaded and verified on first use).
+  const imgs = useFrameImages(exact);
 
   // Cut-out source: gallery upload, else (no prepared asset) the product photo at 640 px.
   const pickedImg = picked?.featuredImage?.url;
@@ -521,20 +524,20 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   const lBox = exact ? templeBox(exact.spec, -1, 1000) : null, rBox = exact ? templeBox(exact.spec, 1, 1000) : null;
   const overlayBody = (
     <>
-      {exact ? (
+      {exact ? (imgs.front ? (
         <>
-          {exact.temple && lBox && rBox ? (
+          {imgs.temple && lBox && rBox ? (
             // the frame box is 1000 units wide here and scaled down to the live width, so the arms inherit every move
             <ArmLayer aspect={exact.spec.w / exact.spec.h}>
-              <Animated.View style={[s.arm, { left: lBox.left, top: lBox.top, height: lBox.height }, lArm]}><Image source={exact.temple} style={StyleSheet.absoluteFill} contentFit="fill" /></Animated.View>
-              <Animated.View style={[s.arm, { left: rBox.left, top: rBox.top, height: rBox.height }, rArm]}><Image source={exact.temple} style={StyleSheet.absoluteFill} contentFit="fill" /></Animated.View>
+              <Animated.View style={[s.arm, { left: lBox.left, top: lBox.top, height: lBox.height }, lArm]}><Image source={imgs.temple} style={StyleSheet.absoluteFill} contentFit="fill" /></Animated.View>
+              <Animated.View style={[s.arm, { left: rBox.left, top: rBox.top, height: rBox.height }, rArm]}><Image source={imgs.temple} style={StyleSheet.absoluteFill} contentFit="fill" /></Animated.View>
             </ArmLayer>
           ) : null}
           {/* soft contact shadow of the frame on the skin */}
-          <Image source={exact.front} tintColor="#000" blurRadius={5} style={[StyleSheet.absoluteFill, { opacity: 0.16, transform: [{ translateY: 3 }] }]} contentFit="fill" />
-          <Image source={exact.front} style={StyleSheet.absoluteFill} contentFit="fill" />
+          <Image source={imgs.front} tintColor="#000" blurRadius={5} style={[StyleSheet.absoluteFill, { opacity: 0.16, transform: [{ translateY: 3 }] }]} contentFit="fill" />
+          <Image source={imgs.front} style={StyleSheet.absoluteFill} contentFit="fill" onError={imgs.broken} />
         </>
-      ) : cut ? (
+      ) : null) : cut ? (
         <Image source={cut.uri} style={StyleSheet.absoluteFill} contentFit="fill" />
       ) : custom && !cutBusy ? (
         // fallback if the cut-out fails: multiply hides the white background on native
@@ -574,6 +577,12 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
       {cutBusy && !frozen && (
         <View pointerEvents="none" style={s.spinner}><ActivityIndicator color={colors.onBrand} size="large" /></View>
       )}
+      {imgs.state === 'loading' && !frozen ? (
+        <View testID="tryon-loading" pointerEvents="none" style={s.spinner} accessibilityLiveRegion="polite">
+          <ActivityIndicator color={colors.onBrand} size="large" />
+          <Text style={{ color: colors.onBrand, fontFamily: font.medium, fontSize: 13, marginTop: 8, textAlign: 'center' }}>{L('جارٍ تحميل النظارة…', 'Loading the frame…')}</Text>
+        </View>
+      ) : null}
       {(busy && !!frozen) && (
         <View pointerEvents="none" style={s.spinner}><ActivityIndicator color={colors.onBrand} size="large" /></View>
       )}
@@ -612,6 +621,16 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
       {toast ? (
         <View pointerEvents="none" style={[s.toast, { top: insets.top + 110 }]}>
           <Text style={{ color: colors.onBrand, fontFamily: font.medium, fontSize: 13, textAlign: 'center' }}>{toast}</Text>
+        </View>
+      ) : null}
+
+      {imgs.state === 'error' && !frozen ? (
+        <View testID="tryon-loaderror" style={s.noAsset}>
+          <View style={s.noAssetCard}>
+            <Text style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 26, color: colors.ink, textAlign: 'center' }}>{L('تعذّر تحميل النظارة', 'Could not load the frame')}</Text>
+            <Text style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: colors.muted, textAlign: 'center' }}>{L('تحقق من الاتصال ثم أعد المحاولة.', 'Check your connection, then try again.')}</Text>
+            <Button small title={L('إعادة المحاولة', 'Try again')} onPress={imgs.retry} style={{ alignSelf: 'stretch' }} testID="tryon-retry" />
+          </View>
         </View>
       ) : null}
 

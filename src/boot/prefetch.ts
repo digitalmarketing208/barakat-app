@@ -5,7 +5,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import { Product, fetchCollectionProducts, fetchCollections, fetchProduct, fetchProducts, sized } from '../shopify';
 import { isWifi, waitFor } from '../net/status';
-import { SHOPIFY, activeCountry, storeKey } from '../config';
+import { SHOPIFY, TRYON_V2, activeCountry, storeKey } from '../config';
+import { loadTryOnIndex, tryOnHandles } from '../tryon/index';
+import { prefetchTryOn } from '../tryon/frames';
 import { isInternalProduct } from '../catalog/visibility';
 import targets from '../data/prefetch.json';
 
@@ -13,6 +15,7 @@ const HOME_PAGE = 10;   // HomeScreen rails: useProducts(..., 10, collection)
 const SHOP_PAGE = 20;   // ShopScreen: useProducts(..., 20, collection)
 const CARD_WIDTH = 480; // ProductCard image width (ui.tsx)
 const MIN_GAP_MS = 20 * 60 * 1000; // do not repeat a full run more often than this
+const TRYON_FIRST = 6;
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 let current: { cancelled: boolean } | null = null;
@@ -63,6 +66,11 @@ async function run(lang: 'ar' | 'en', token: { cancelled: boolean }) {
   for (let i = 0; i < urls.length; i += 6) {
     const batch = urls.slice(i, i + 6);
     await step(() => Image.prefetch(batch, 'disk'));
+  }
+  // The first frames of the try-on tray, so "Try on" opens with its glasses ready (about 50 KB each).
+  if (TRYON_V2) {
+    await loadTryOnIndex().catch(() => {});
+    for (const handle of tryOnHandles().slice(0, TRYON_FIRST)) await step(() => prefetchTryOn(handle));
   }
   if (ok && !token.cancelled) AsyncStorage.setItem(stamp, String(Date.now())).catch(() => {});
 }
