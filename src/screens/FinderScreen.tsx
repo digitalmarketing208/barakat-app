@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTryOnIndex } from '../tryon/index';
 import { Animated, Easing, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '../kit/Ion';
@@ -80,6 +81,7 @@ function ResultPill({ label, index }: { label: string; index: number }) {
 
 export default function FinderScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
+  const canTry = useTryOnIndex() > 0;
   const { t, row, rtl } = useI18n();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
@@ -193,7 +195,7 @@ export default function FinderScreen() {
             <FadeIn index={3} style={{ gap: 12 }}>
               <Button title={t('seeFrames')} icon="glasses-outline"
                 onPress={() => nav.navigate('Tabs', { screen: 'Shop', params: { categoryId: kid ? 'kids' : 'eyeglasses', shapeIds: result.picks } })} />
-              <Button title={t('tryOn')} variant="ghost" icon="camera-outline" onPress={() => nav.navigate('TryOn')} />
+              {canTry ? <Button title={t('tryOn')} variant="ghost" icon="camera-outline" onPress={() => nav.navigate('TryOn')} /> : null}
               <Button title={t('quizAgain')} variant="ghost" icon="refresh-outline" onPress={reset} />
             </FadeIn>
           </>)}

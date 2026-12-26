@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isWifi, onReconnect } from '../net/status';
 import type { TryOnAsset } from './assets';
-import { tryOnAsset } from './assets';
+import { approvedAsset } from './assets';
 import { FrameCache, createFrameCache } from './frameCache';
 
 type FS = typeof import('expo-file-system');
@@ -40,11 +40,11 @@ export function frameCache(): FrameCache | null {
 export const clearTryOnCache = async (): Promise<void> => { try { await frameCache()?.clear(); } catch { /* nothing to clear */ } };
 
 /** Product page on Wi-Fi: have the frame on the phone before the try-on button is tapped. Never throws. */
-export async function prefetchTryOn(handle: string): Promise<void> {
+export async function prefetchTryOn(handle: string, variant?: string | null): Promise<void> {
   const c = frameCache();
   if (!c || !isWifi()) return;
   try {
-    const a = await tryOnAsset(handle);
+    const a = await approvedAsset(handle, variant);
     if (a) await Promise.all([a.front, a.temple].filter((u): u is string => !!u).map((u) => c.ensure(u)));
   } catch { /* the try-on downloads it when opened */ }
 }

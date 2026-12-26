@@ -22,7 +22,7 @@ import { EMPTY_LENS, allLenses, LensPicker, LensState, isBasic, lensError, lensN
 import { emptyManualRx, manualRxAttrs } from '../rx/manualRx';
 import { whatsapp } from '../links';
 import { LENS_TRYON, SITE, UPSELL, sitePage } from '../config';
-import { hasTryOn, tryOnKnown, useTryOnIndex } from '../tryon/index';
+import { hasTryOnColour, tryOnKnown, useTryOnIndex } from '../tryon/index';
 import { prefetchTryOn } from '../tryon/frames';
 import { swatchOf } from '../kit/swatch';
 import { Icon } from '../kit/Icon';
@@ -142,12 +142,12 @@ export default function ProductScreen() {
     fetchExtras(handle).then((x) => { if (alive) setExtras(x); });
     return () => { alive = false; };
   }, [handle]);
-  // Wi-Fi: fetch this frame's try-on images while the page is open, so "Try it on" is instant.
-  const prefetchHandle = isFrame && p && hasTryOn(p.handle) ? p.handle : null;
-  useEffect(() => { if (prefetchHandle) void prefetchTryOn(prefetchHandle); }, [prefetchHandle]);
   useEffect(() => () => { if (addedTimer.current) clearTimeout(addedTimer.current); }, []);
 
   const variant: Variant | undefined = useMemo(() => p?.variants.find((v) => v.selectedOptions.length > 0 && v.selectedOptions.every((o) => sel[o.name] === o.value)), [p, sel]);
+  // Wi-Fi: fetch this frame's try-on images while the page is open, so "Try it on" is instant.
+  const prefetchHandle = isFrame && p && hasTryOnColour(p.handle, variant?.id) ? p.handle : null, prefetchColour = variant?.id;
+  useEffect(() => { if (prefetchHandle) void prefetchTryOn(prefetchHandle, prefetchColour); }, [prefetchHandle, prefetchColour]);
 
   // Per option value: does a variant exist / is it in stock, given the other selected options.
   const optInfo = useMemo(() => {
@@ -391,9 +391,9 @@ export default function ProductScreen() {
   const openUrl = (u: string) => { WebBrowser.openBrowserAsync(u).catch(() => {}); };
   const productUrl = `${SITE.base}/products/${p.handle}`;
   const variantLabel = variant && !isDefaultTitle(variant.title) ? ` (${variant.title})` : '';
-  const tryOn = () => nav.navigate('TryOn', { handle: p.handle });
-  // Frame try-on only where the product has a prepared asset (manifest on Shopify Files); otherwise the pill offers "try in branch".
-  const frameTry = isFrame && hasTryOn(p.handle);
+  const tryOn = () => nav.navigate('TryOn', { handle: p.handle, variant: variant?.id });
+  // Frame try-on only for a frame and colour in the approved list (tryon/approved.ts); otherwise the pill offers "try in branch".
+  const frameTry = isFrame && hasTryOnColour(p.handle, variant?.id);
   const tryKnown = tryOnKnown();
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   // Coloured lenses: eye-colour try-on (off unless EXPO_PUBLIC_LENS_TRYON=1; prepared textures exist for Lensme).
@@ -411,7 +411,7 @@ export default function ProductScreen() {
             beta={frameTry || (!isFrame && !!lensTryOn)}
             tryOnIcon={frameTry ? 'face' : isFrame ? 'store' : 'eye'}
             tryOnLabel={frameTry ? L('جرّبها على وجهك', 'Try it on your face') : isFrame ? L('جرّبها في الفرع', 'Try it in a branch') : L('جرّب اللون على عينك', 'Try the colour on your eye')}
-            tryOnSub={frameTry ? L('بالحجم الحقيقي', 'True size') : isFrame ? L('التجربة الافتراضية غير متاحة لهذا الإطار بعد', 'No virtual try-on for this frame yet') : L('معاينة بالكاميرا', 'Camera preview')} />
+            tryOnSub={frameTry ? L('بالكاميرا', 'With your camera') : isFrame ? L('التجربة الافتراضية غير متاحة لهذا الإطار بعد', 'No virtual try-on for this frame yet') : L('معاينة بالكاميرا', 'Camera preview')} />
         </View>
 
         <View style={{ padding: 16, gap: 12 }} onLayout={(e) => { innerY.current = e.nativeEvent.layout.y; }}>

@@ -7,7 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { NavigationContext } from '@react-navigation/native';
 import { colors, e1, font, gutter, hit, radius } from './theme';
 import { Icon, IconName } from './kit/Icon';
-import { hasTryOn, useTryOnIndex } from './tryon/index';
+import { hasTryOnColour, useTryOnIndex } from './tryon/index';
 import { swatchOf } from './kit/swatch';
 import { useI18n } from './i18n';
 import { Product, money, sized } from './shopify';
@@ -350,8 +350,10 @@ export const ProductCard = memo(function ProductCard({ p, onPress, onOpen, onTry
   const badge = useSaleBadge(p);
   const nav = useContext(NavigationContext);
   useTryOnIndex();
-  const canTry = hasTryOn(p.handle);
-  const tryIt = () => { haptic.tap(); if (onTry) onTry(p.handle); else (nav as unknown as { navigate: (n: string, a: object) => void } | undefined)?.navigate('TryOn', { handle: p.handle }); };
+  // a card shows one colour: the button needs a listed colour among the product's own
+  const tryId = p.variants.find((v) => hasTryOnColour(p.handle, v.id))?.id;
+  const canTry = !!tryId;
+  const tryIt = () => { haptic.tap(); if (onTry) onTry(p.handle); else (nav as unknown as { navigate: (n: string, a: object) => void } | undefined)?.navigate('TryOn', { handle: p.handle, variant: tryId }); };
   return (
     <PressableScale onPress={() => { haptic.tap(); if (onOpen) onOpen(p.handle); else onPress?.(); }}
       testID="product-card" style={[width ? { width } : { flex: 1 }, { gap: 8 }]} accessibilityRole="button" accessibilityLabel={p.title}>

@@ -10,6 +10,7 @@ import * as api from './customerApi';
 import type { AddressInput, Profile } from './customerApi';
 import { clearCartBuyerIdentity, updateCartBuyerIdentity } from './cartIdentity';
 import { clearRx } from './prescriptions';
+import { forgetPd } from '../tryon/pd';
 import { vaultGet, vaultRemove, vaultSet } from './vault';
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
@@ -200,6 +201,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const p = profileRef.current;
     const cartId = await AsyncStorage.getItem(storeKey('cartId')).catch(() => null);
     if (opts?.wipeLocal && p) await clearRx(p.id).catch(() => {});
+    if (opts?.wipeLocal) await forgetPd();
     applyProfile(null);
     if (mounted.current) { setStatus('signedOut'); setLocked(false); setOffline(false); }
     if (cartId) void clearCartBuyerIdentity(cartId);

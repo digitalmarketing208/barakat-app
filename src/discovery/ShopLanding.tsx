@@ -1,6 +1,7 @@
 // Shop tab landing as designed in v2.6.0 (uiux 31-shop): category cards, the live sale banner, the brand and
 // Antique rows, and "shop your way" (size, finder, try-on). Photos are each category's best seller from the Storefront.
 import React from 'react';
+import { useTryOnIndex } from '../tryon/index';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
@@ -55,6 +56,7 @@ function Row({ icon, title, sub, onPress, last }: { icon: IconName; title: strin
 
 export function ShopLanding({ onCategory, onCollection }: { onCategory: (id: string) => void; onCollection: (handle: string, title: string) => void }) {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
+  const canTry = useTryOnIndex() > 0;
   const { lang } = useI18n();
   const { row, rtl } = useDir();
   const ar = lang === 'ar';
@@ -93,7 +95,7 @@ export function ShopLanding({ onCategory, onCollection }: { onCategory: (id: str
       <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 8, paddingHorizontal: gutter }}>
         {way('ruler', L('اعرف مقاسك', 'Find my size'), () => nav.navigate('SizeFinder'))}
         {way('tune', L('ساعدني أختار', 'Help me choose'), () => nav.navigate('Finder'))}
-        {TRYON_V2 ? way('face', L('جرّب على وجهك', 'Try on your face'), () => nav.navigate('TryOn'), true) : null}
+        {TRYON_V2 && canTry ? way('face', L('جرّب على وجهك', 'Try on your face'), () => nav.navigate('TryOn'), true) : null}
       </View>
     </ScrollView>
   );

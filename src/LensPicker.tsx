@@ -17,6 +17,7 @@ import { sText, useS } from './product/strings';
 import { CONTACT, SITE, activeStore, feature, showInsuranceCheck } from './config';
 import { currencyLabel } from './country/money';
 import { ManualRx, emptyManualRx, manualRxIssue } from './rx/manualRx';
+import { noteRxPd } from './tryon/pd';
 import { ManualRxForm } from './rx/ManualRxForm';
 
 export type Lens = { handle: string; /** unused: the price is always read from Shopify */ price: number; ar: string; en: string; descAr: string; descEn: string };
@@ -262,7 +263,7 @@ function LensPickerImpl({ addons, value, onChange, productHandle, error, errorTi
         </View>
       )}
       {value.rx === 'yes' && value.rxMode === 'type' && (
-        <ManualRxForm value={value.manual ?? emptyManualRx()} onChange={(m) => onChange({ ...value, manual: m })}
+        <ManualRxForm value={value.manual ?? emptyManualRx()} onChange={(m) => { noteRxPd(m); onChange({ ...value, manual: m }); }}
           issueField={error ? manualRxIssue(value.manual ?? emptyManualRx())?.field ?? null : null} />
       )}
       {value.rx === 'yes' && value.rxMode !== 'type' && (

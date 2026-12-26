@@ -10,6 +10,7 @@ import { initOffers, refreshOffers } from '../offers';
 import { isOffline, onReconnect } from '../net/status';
 import { flushQueue } from '../receipts/queue';
 import { feature } from '../config';
+import { recoverBrightness } from '../tryon/useLight';
 
 /** Sends receipt claims scanned offline. Never throws: a failure just leaves them queued for the next try. */
 function sendQueuedReceipts() {
@@ -20,7 +21,7 @@ function sendQueuedReceipts() {
 /** App start-up side effects: connectivity watcher, error log, cache clean-up and the Wi-Fi prefetch. Renders nothing. */
 export function Boot() {
   const { lang } = useI18n();
-  useEffect(() => { installGlobalErrorLog(); startNetWatch(); initOffers(); void refreshOffers(); }, []);
+  useEffect(() => { installGlobalErrorLog(); void recoverBrightness(); startNetWatch(); initOffers(); void refreshOffers(); }, []);
   useEffect(() => {
     // Wait until the first screen has painted and settled so start-up stays fast.
     const id = setTimeout(() => startPrefetch(lang), 3000);

@@ -34,6 +34,7 @@
     "expo-network": "~57.0.3",
     "expo-notifications": "~57.0.26",
     "expo-secure-store": "~57.0.4",
+    "expo-sensors": "~57.0.3",
     "expo-sharing": "~57.0.27",
     "expo-splash-screen": "~57.0.12",
     "expo-status-bar": "~57.0.1",
@@ -83,6 +84,15 @@
     "test:sprint": "tsx --require ./scripts/test-setup.cjs --test tests/*.test.ts"
   },
   "private": true,
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "exclude": [
+          "expo-sensors"
+        ]
+      }
+    }
+  },
   "overrides": {
     "node-forge": "^1.4.4",
     "@expo/fingerprint": {

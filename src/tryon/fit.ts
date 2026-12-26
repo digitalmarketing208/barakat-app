@@ -6,6 +6,10 @@ export type FaceSample = {
   yawDeg?: number;
   /** Optional extras used by the true-scale fit (fit3d.ts). */
   pitchDeg?: number; nose?: Pt;
+  /** Width of the face outline, px (face contour; only where the full face mesh is not available). */
+  outlinePx?: number;
+  /** Size of the camera picture, px (any orientation): gives the focal length in view pixels. */
+  frame?: { w: number; h: number };
 };
 export type Fit = { cx: number; cy: number; width: number; rotDeg: number; scaleX: number; fromLandmarks: boolean };
 
@@ -96,6 +100,13 @@ export function speedBoost(distPx: number, widthPx: number): number {
   const rel = distPx / Math.max(widthPx, 1);
   if (rel < 0.01) return 0.45;
   return Math.min(2.5, 1 + rel * 10);
+}
+
+/** The same for the size: a phone moved closer changes the size while the face stays in the middle, so size has its own pace. */
+export function sizeBoost(cur: number, target: number): number {
+  'worklet';
+  const rel = Math.abs(target - cur) / Math.max(cur, 1);
+  return rel < 0.006 ? 0.45 : Math.min(3.5, 1 + rel * 60);
 }
 
 /** User fine-tuning (drag / pinch) layered on top of the automatic fit. */

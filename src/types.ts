@@ -10,7 +10,7 @@ export type RootParams = {
   Tabs: NavigatorScreenParams<TabParams>;
   Product: { handle: string };
   /** Virtual frame try-on (a tab until 2.5; a full-screen route from 2.6.0). */
-  TryOn: { handle?: string } | undefined;
+  TryOn: { handle?: string; variant?: string } | undefined;
   Branches: undefined;
   Cart: undefined;
   Wishlist: undefined;

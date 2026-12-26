@@ -6,6 +6,7 @@ import { STORES, storeKey, type CountryCode } from '../config';
 import { vaultWipe } from '../auth/vault';
 import { writeCachedMe, writeToken } from '../rewards/session';
 import { clearAllRx, clearRxViews } from './rxStore';
+import { forgetPd } from '../tryon/pd';
 import { personalKeys } from './deleteApi';
 
 const rxVaultName = (customerId: string) => 'rx.' + customerId.replace(/[^A-Za-z0-9]/g, '_').slice(-40); // = auth/prescriptions keyFor
@@ -15,6 +16,7 @@ export async function wipeLocalData(opts: { customerId?: string | null } = {}): 
   await writeCachedMe(null).catch(() => {});
   clearRxViews();
   await clearAllRx();
+  await forgetPd();
   const names = ['rewards.me', ...(Object.keys(STORES) as CountryCode[]).map((c) => storeKey('profile', c))];
   if (opts.customerId) names.push(rxVaultName(opts.customerId));
   await vaultWipe(names).catch(() => {});

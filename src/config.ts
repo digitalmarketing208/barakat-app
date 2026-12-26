@@ -268,6 +268,8 @@ export function applyRegion(code: RegionCode) { setActiveCountry(code); }
  *  ON by default from 2.6.0. EXPO_PUBLIC_TRYON_ASSETS_URL overrides it; EXPO_PUBLIC_TRYON=0 switches the new try-on off. */
 export const TRYON_MANIFEST_DEFAULT = 'https://cdn.shopify.com/s/files/1/0620/6888/3755/files/tryon-manifest.json?v=1797951022';
 export const TRYON_ASSETS_URL = process.env.EXPO_PUBLIC_TRYON_ASSETS_URL || TRYON_MANIFEST_DEFAULT;
+/** The approved list (tryon/approved.ts): only frames and colours in this file get a try-on button. Not reachable = no button. */
+export const TRYON_INDEX_URL = process.env.EXPO_PUBLIC_TRYON_INDEX_URL || 'https://cdn.shopify.com/s/files/1/0620/6888/3755/files/tryon-index.json';
 /** True-scale frame try-on (prepared assets, real millimetres, iris scale). */
 export const TRYON_V2 = process.env.EXPO_PUBLIC_TRYON !== '0' && /^https:\/\//.test(TRYON_ASSETS_URL);
 /** Debug overlay + still-photo test screen (test builds only). */

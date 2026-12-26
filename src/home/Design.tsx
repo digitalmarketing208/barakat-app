@@ -86,7 +86,7 @@ export function TryOnCard() {
   const { row, rtl } = useDir();
   const n = useTryOnIndex();
   const ar = lang === 'ar';
-  if (!TRYON_V2) return null;
+  if (!TRYON_V2 || (!n && !LENS_TRYON)) return null;
   const al = rtl ? 'right' : 'left';
   return (
     <View testID="home-tryon" style={[st.card, e1, { marginHorizontal: gutter, marginTop: 12, flexDirection: 'column', alignItems: 'stretch', gap: 12 }]}>
@@ -98,12 +98,12 @@ export function TryOnCard() {
             <BetaTag />
           </View>
           <Text numberOfLines={2} style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: colors.muted, textAlign: al }}>
-            {ar ? `بالحجم الحقيقي بالكاميرا${n ? ` · ${n} نظارة` : ''}` : `True size with your camera${n ? ` · ${n} frames` : ''}`}
+            {ar ? `بكاميرا جوالك${n ? ` · ${n} نظارة` : ''}` : `With your phone's camera${n ? ` · ${n} frames` : ''}`}
           </Text>
         </View>
       </View>
       <View style={{ flexDirection: row, gap: 8 }}>
-        <Button small title={ar ? 'جرّب النظارات' : 'Try frames'} onPress={() => nav.navigate('TryOn')} style={{ flex: 1 }} testID="home-tryon-frames" />
+        {n ? <Button small title={ar ? 'جرّب النظارات' : 'Try frames'} onPress={() => nav.navigate('TryOn')} style={{ flex: 1 }} testID="home-tryon-frames" /> : null}
         {LENS_TRYON ? <Button small variant="secondary" title={ar ? 'جرّب العدسات' : 'Try lenses'} onPress={() => nav.navigate('LensTryOn', { handle: 'colored-contact-lenses-lensme-honey' })} style={{ flex: 1 }} testID="home-tryon-lenses" /> : null}
       </View>
     </View>

@@ -4,6 +4,7 @@
 // It runs in the app (no bot HTTP endpoint is deployed): fixed "no promises" copy + live Storefront data. It never shows
 // a price (the product page does), never confirms stock, and never gives a reply time or delivery date.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { hasTryOn, useTryOnIndex } from '../tryon/index';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Ionicons from '../kit/Ion';
 import { Image } from 'expo-image';
@@ -41,6 +42,7 @@ const time = (at: number) => { const d = new Date(at + 3 * 3600 * 1000); return 
 
 export default function AssistantScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
+  useTryOnIndex();
   const params = useRoute<RouteProp<RootParams, 'Assistant'>>().params;
   const { lang: lg } = useI18n();
   const lang = lg as L;
@@ -178,7 +180,7 @@ export default function AssistantScreen() {
             <Text style={st.primaryTxt}>{say('priceOnPage', lang)}</Text>
           </Pressable>
           <View style={{ flexDirection: row, gap: 8, flexWrap: 'wrap' }}>
-            {frame && <Chip label={lang === 'ar' ? 'جرّبها على وجهك' : 'Try it on'} onPress={() => nav.navigate('TryOn', { handle: p.handle })} />}
+            {frame && hasTryOn(p.handle) && <Chip label={lang === 'ar' ? 'جرّبها على وجهك' : 'Try it on'} onPress={() => nav.navigate('TryOn', { handle: p.handle })} />}
             <Chip label={lang === 'ar' ? 'التوفر في الفروع' : 'Branch availability'} onPress={() => send(lang === 'ar' ? 'التوفر في الفروع' : 'Branch availability', 'branches')} />
             <Chip label={lang === 'ar' ? 'نظارات مشابهة' : 'Similar frames'} onPress={() => nav.navigate('Tabs', { screen: 'Shop', params: { query: p.productType } })} />
           </View>
