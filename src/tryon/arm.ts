@@ -33,12 +33,6 @@ export function armShape(a: TempleLayer): ArmShape {
     share: b ? r2(Math.min(1, Math.abs(b.to.x - b.from.x) / Math.max(1, Math.abs(a.to.x - a.from.x)))) : 1,
   };
 }
-/** The hair and cloth test looks along the line it was tuned on, not along the drawn arm. */
-export function probeOf(a: TempleLayer): TempleLayer {
-  const p = a.probe; if (!p) return a;
-  return { ...a, from: p.from, to: p.to, lengthPx: len(p.from, p.to), angleDeg: (Math.atan2(p.to.y - p.from.y, p.to.x - p.from.x) * 180) / Math.PI };
-}
-
 /** One slice: s0..s1 along the arm on screen, t0..t1 in the picture of the arm, height against the hinge, opacity. */
 export type Slice = { s0: number; s1: number; t0: number; t1: number; h: number; o: number };
 const SOLID = 8, FADE = 7, OVERLAP = 0.025; // slices lie a pixel over each other: no hairlines

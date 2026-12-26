@@ -1,6 +1,6 @@
 // The slices of the arm lie where the 3D maths puts the strip, and the side wall closes the gap to the front.
 import assert from 'node:assert/strict';
-import { armShape, armSlices, edgeDeg, hingePx, joinWalls, probeOf, slant, wallColour } from './arm';
+import { armShape, armSlices, edgeDeg, hingePx, joinWalls, slant, wallColour } from './arm';
 import { FrameSpec, P2, quadToMatrix3d } from './fit3d';
 import { LiveFit } from './live';
 import { CUT_UNKNOWN } from './cover';
@@ -33,7 +33,6 @@ for (const yaw of [-32, -20, 20, 32]) {
   const out = hom(fm, (yaw > 0 ? W.left : W.left + W.width) * 1000, W.top * 350);
   assert.ok(Math.hypot(out.x - a.join![1].x, out.y - a.join![1].y) < 1.2, 'wall = join of the 3D maths, a hair inside');
   assert.ok(yaw > 0 ? hinge.x >= out.x : hinge.x <= out.x, 'arm starts on the wall');
-  assert.ok(probeOf(a).from.x === a.probe!.from.x && probeOf(a).lengthPx > 0);
 }
 { // covered: ends there and fades; under the temple itself: nothing
   const sh = { hr: 0.85, persp: 1.2, share: 0.9 }, S = armSlices(0.6, sh);

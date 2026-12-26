@@ -60,11 +60,18 @@ export class LiveFit {
   private widths: number[] = []; private sure = 0; private mirror = 0;
   private drops: number[] = []; private pitch0 = 0;
   /** A new person or camera: forget everything measured (the customer's own PD stays). */
-  reset() { this.irisPd = undefined; this.widths = []; this.sure = 0; this.mirror = 0; this.drops = []; this.pitch0 = 0; }
+  reset() { this.irisPd = undefined; this.widths = []; this.sure = 0; this.mirror = 0; this.drops = []; this.pitch0 = 0; this.stills = []; }
   /** The customer's own PD (prescription, far), or null. */
   setPd(mm: number | null | undefined) { this.userPd = mm ?? undefined; }
   /** PD from the iris stills, already converted with farPdMm(). */
   setIris(mm: number | undefined) { this.irisPd = mm; }
+  private stills: { up: number; fwd: number; ear: number }[] = [];
+  /** A straight still with the full face mesh (Android): head width, nose root and ear height of this person, as parts of the PD. */
+  addStill(f: FaceMetric, farPd: number) {
+    this.addWidth(f.earHalfMm / farPd);
+    if (f.noseFwdMm === undefined || f.earUpMm === undefined) return;
+    this.stills.push({ up: f.noseUpMm / farPd, fwd: f.noseFwdMm / farPd, ear: f.earUpMm / farPd }); if (this.stills.length > 9) this.stills.shift();
+  }
   /** Half the head width divided by the PD, from a still with the full face mesh (better than the outline of the live camera). */
   addWidth(halfPerPd: number) { if (halfPerPd > 0.8 && halfPerPd < 1.7) { if (!this.sure) this.widths = []; this.sure++; this.widths.push(halfPerPd); } }
   get widthKnown() { return this.sure > 0 || this.widths.length >= 5; }
@@ -103,6 +110,10 @@ export class LiveFit {
       if (r > 0.8 && r < 1.7) { this.widths.push(r); if (this.widths.length > 31) this.widths.shift(); }
     }
     if (this.widthKnown) face.earHalfMm = median(this.widths) * base;
+    if (this.stills.length) {
+      const S = this.stills, md = (k: 'up' | 'fwd' | 'ear') => median(S.map((x) => x[k])) * base;
+      face.noseUpMm = md('up'); face.noseFwdMm = md('fwd'); face.earUpMm = md('ear');
+    }
     const layers = solveLayers(face, spec);
     const approx = this.userPd === undefined;
     return {

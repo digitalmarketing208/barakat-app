@@ -18,14 +18,17 @@ export function luxFromExposure(iso: number, seconds: number, biasEv = 0): numbe
 /** Decides when the light is on: automatic with hysteresis, and the customer's own choice always wins for this visit. */
 export class AutoLight {
   private auto = false; private manual: boolean | null = null;
-  private since: number | null = null; private onAt = 0; private count = 0;
+  private since: number | null = null; private onAt = 0; private count = 0; private low = false;
   get on() { return this.manual ?? this.auto; }
+  /** The room is dark, whether the light is on or was switched off. */
+  get dark() { return this.auto || this.low; }
   get isManual() { return this.manual !== null; }
   /** The button. */
   toggle(): boolean { this.manual = !this.on; return this.on; }
   feed(lux: number | null, src: LuxSource, now: number): boolean {
     if (lux === null || !Number.isFinite(lux)) { this.since = null; return this.on; }
-    const lim = LIMITS[src], wants = this.auto ? lux > lim.off : lux < lim.on;
+    const lim = LIMITS[src]; this.low = lux < lim.on;
+    const wants = this.auto ? lux > lim.off : lux < lim.on;
     if (!wants) { this.since = null; return this.on; }
     this.since ??= now;
     if (!this.auto && now - this.since >= ON_MS) { this.auto = true; this.onAt = now; this.count++; this.since = null; }

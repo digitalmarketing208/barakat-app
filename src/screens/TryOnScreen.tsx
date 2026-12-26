@@ -12,7 +12,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { captureRef } from 'react-native-view-shot';
 import Ionicons from '../kit/Ion';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useRoute, RouteProp, useNavigation, useIsFocused } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,10 +33,11 @@ import { fetchExtras, quickVariant } from '../product/api';
 import { FaceSample, computeFit, sizeBoost, speedBoost, stepAngle, stepToward, DEAD_PX } from '../tryon/fit';
 import type { TempleLayer } from '../tryon/fit3d';
 import { Live, LiveFit, farPdMm } from '../tryon/live';
-import { ArmCover, CUT_UNKNOWN, cheekOf, lookAtArm, patchBox } from '../tryon/cover';
-import { readBox } from '../tryon/snapshot';
+import { ArmCover, CUT_UNKNOWN, TURN_MAX, TURN_MIN } from '../tryon/cover';
+import { HeadLine } from '../tryon/probe';
+import { takeLook } from '../tryon/snapshot';
 import { NearArm } from '../tryon/NearArm';
-import { ArmShape, Wall, armShape, edgeDeg, hingePx, joinWalls, probeOf, slant } from '../tryon/arm';
+import { ArmShape, Wall, armShape, edgeDeg, hingePx, joinWalls, slant } from '../tryon/arm';
 import { useFrameLook } from '../tryon/look';
 import { PdSheet } from '../tryon/PdSheet';
 import { PD_TEXT } from '../tryon/pdText';
@@ -45,7 +46,7 @@ import { useLight } from '../tryon/useLight';
 import { TryOnAsset, approvedAsset } from '../tryon/assets';
 import { useFrameImages } from '../tryon/frames';
 import { ResolvedFrame, resolveFrame } from '../tryon/frameMeta';
-import { IrisCalibrator, ScaleMode, measureStill, modeLabel, pdFor } from '../tryon/iris';
+import { IrisCalibrator, ScaleMode, measureStill, modeLabel, pdFor, toLandmarks } from '../tryon/iris';
 import type { RawMeta } from '../product/fit';
 import { TRYON_TEST, TRYON_V2 } from '../config';
 import type { RootParams } from '../types';
@@ -86,8 +87,11 @@ const TRAY_PAD = 12;
 const TRAY_MAX = 30;
 /** Dark room: the colour of the screen around the smaller camera picture. Warm white, like a lamp. */
 const LAMP = '#FFF6E6';
-/** Looks at the arm per side of the head; after that it is known whether cloth or hair covers it. */
-const ARM_LOOKS = 8;
+/** Preview snapshots that failed in a row before the arm is drawn without having been looked at. */
+const SNAP_FAILS = 5;
+/** Turned pictures (10 a second) without a known head before the same. */
+const HEAD_WAIT = 50;
+const ARM_START = Platform.OS === 'android' && Mesh ? null : CUT_UNKNOWN;
 
 function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   const insets = useSafeAreaInsets();
@@ -253,8 +257,12 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   const infoRef = useRef('');
   const nowRef = useRef<{ live: Live; eyes: [{ x: number; y: number }, { x: number; y: number }] } | null>(null);
   const [cover] = useState(() => new ArmCover());
+  const [headLine] = useState(() => new HeadLine());
+  useEffect(() => { headLine.setPd(pd ?? pdFor(scale)); }, [headLine, pd, scale]);
   // (browser test page: __BARAKAT_ARM__ sets it, as __BARAKAT_SIM__ sets the face)
-  const [armCut, setArmCut] = useState(() => (Platform.OS === 'web' ? (globalThis as unknown as { __BARAKAT_ARM__?: number }).__BARAKAT_ARM__ ?? CUT_UNKNOWN : CUT_UNKNOWN));
+  // null = not decided yet: no arm. Only Android can look (cover.ts); elsewhere the arm fades out half way.
+  const [armCut, setArmCut] = useState<number | null>(() => (Platform.OS === 'web' ? (globalThis as unknown as { __BARAKAT_ARM__?: number }).__BARAKAT_ARM__ ?? CUT_UNKNOWN : ARM_START));
+  const armOn = useSharedValue(armCut ? 1 : 0);
   const [shape, setShape] = useState<ArmShape>({ hr: 0.85, persp: 1.2, share: 1 });
   const shapeRef = useRef('');
   const waiting = sheet === 'wait' || (sheet === 'first' && !none);
@@ -271,10 +279,10 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   useEffect(() => {
     if (!Mesh) return;
     let live = true;
-    Mesh.load().then((r) => { if (live && !r.ok) { setMeshFailed(true); setScale(calib.current.mode(true, true)); } }).catch(() => { if (live) { setMeshFailed(true); setScale(calib.current.mode(true, true)); } });
+    Mesh.load().then((r) => { if (live && !r.ok) { setMeshFailed(true); setArmCut(CUT_UNKNOWN); setScale(calib.current.mode(true, true)); } }).catch(() => { if (live) { setMeshFailed(true); setArmCut(CUT_UNKNOWN); setScale(calib.current.mode(true, true)); } });
     return () => { live = false; };
   }, []);
-  useEffect(() => { calib.current.reset(); fitter.reset(); cover.reset(); setScale(calib.current.mode(!!Mesh, meshFailed)); }, [facing, meshFailed, fitter, cover]);
+  useEffect(() => { calib.current.reset(); fitter.reset(); cover.reset(); headLine.reset(); setScale(calib.current.mode(!!Mesh, meshFailed)); }, [facing, meshFailed, fitter, cover, headLine]);
   const [debug, setDebug] = useState('');
   const debugAt = useRef(0);
 
@@ -423,37 +431,39 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   // An arm = a point at its hinge, turned and stretched (slant in arm.ts), with the arm itself inside, turned by -45 degrees.
   const lPin = useAnimatedStyle(() => {
     const w = fw.get() * sc.get(), k = slant(lAng.get(), lEdge.get());
-    return { left: w / 2 + lX.get() * w, top: w / asp.get() / 2 + lY.get() * w, opacity: lOp.get(), transform: [{ rotateZ: `${k.turn}deg` }, { scaleX: k.sx }, { scaleY: k.sy }] };
+    return { left: w / 2 + lX.get() * w, top: w / asp.get() / 2 + lY.get() * w, opacity: lOp.get() * armOn.get(), transform: [{ rotateZ: `${k.turn}deg` }, { scaleX: k.sx }, { scaleY: k.sy }] };
   });
   const rPin = useAnimatedStyle(() => {
     const w = fw.get() * sc.get(), k = slant(rAng.get(), rEdge.get());
-    return { left: w / 2 + rX.get() * w, top: w / asp.get() / 2 + rY.get() * w, opacity: rOp.get(), transform: [{ rotateZ: `${k.turn}deg` }, { scaleX: k.sx }, { scaleY: k.sy }] };
+    return { left: w / 2 + rX.get() * w, top: w / asp.get() / 2 + rY.get() * w, opacity: rOp.get() * armOn.get(), transform: [{ rotateZ: `${k.turn}deg` }, { scaleX: k.sx }, { scaleY: k.sy }] };
   });
   const lArm = useAnimatedStyle(() => { const w = fw.get() * sc.get(), h = Math.max(1, lH.get() * w); return { top: -attach * h, width: Math.max(1, lLen.get() * w), height: h }; });
   const rArm = useAnimatedStyle(() => { const w = fw.get() * sc.get(), h = Math.max(1, rH.get() * w); return { top: -attach * h, width: Math.max(1, rLen.get() * w), height: h }; });
-  const lWall = useAnimatedStyle(() => ({ opacity: lOp.get() })), rWall = useAnimatedStyle(() => ({ opacity: rOp.get() }));
+  const lWall = useAnimatedStyle(() => ({ opacity: lOp.get() * armOn.get() })), rWall = useAnimatedStyle(() => ({ opacity: rOp.get() * armOn.get() }));
 
-  // Is the arm under a hijab, a shemagh or hair? Looked at while the head is turned, a few times per side, then known.
+  // Is the arm under a hijab, a shemagh or hair? Looked at while the head is turned (cover.ts). Nothing is drawn before the first answer.
+  useEffect(() => { armOn.set(withTiming(armCut !== null && armCut > 0 ? 1 : 0, { duration: 250 })); }, [armCut, armOn]);
+  const room = light.room;
   useEffect(() => {
-    if (Platform.OS !== 'android' || !auto || !tracking || frozen || !focused || !asset?.spec.temple) return;
-    let running = false, live = true;
-    const id = setInterval(async () => {
-      const a = nowRef.current; if (running || !a) return;
-      const arm = a.live.layers.left?.near ? a.live.layers.left : a.live.layers.right, side = arm === a.live.layers.left ? 'l' : 'r', yaw = Math.abs(a.live.face.yawDeg);
-      if (!arm || yaw < 11 || yaw > 45 || cover.looks(side) >= ARM_LOOKS) return;
-      running = true;
+    if (!Mesh || meshFailed || !auto || !tracking || frozen || !focused || !asset?.spec.temple) return;
+    let live = true, timer: ReturnType<typeof setTimeout>, fails = 0, blind = 0;
+    const next = (ms: number) => { if (live) timer = setTimeout(go, ms); };
+    const giveUp = () => { if (!cover.decided) setArmCut(CUT_UNKNOWN); };
+    const go = async () => {
+      const a = nowRef.current, now = room(), turn = a ? Math.abs(a.live.face.yawDeg) : 0;
+      if (!a || turn < TURN_MIN - 3 || turn > TURN_MAX + 3) { next(100); return; }
+      if (!headLine.known) { if (++blind === HEAD_WAIT) giveUp(); next(100); return; }
       try {
-        const k = a.live.face.pxPerMm, eye = a.eyes[side === 'l' ? 0 : 1], probe = probeOf(arm), b = patchBox(probe, k);
-        const pixel = await readBox(toolsRef.current, view.current.w, { x0: Math.min(b.x0, eye.x - 8 * k), y0: Math.min(b.y0, eye.y), x1: Math.max(b.x1, eye.x + 8 * k), y1: Math.max(b.y1, eye.y + 36 * k) });
-        const z = nowRef.current;
-        // the head moved on while the picture was read: this look does not count
-        if (!live || !pixel || !z || Math.abs(z.live.face.yawDeg - a.live.face.yawDeg) > 5 || Math.hypot(z.live.place.cx - a.live.place.cx, z.live.place.cy - a.live.place.cy) > 6 * k) return;
-        const o = lookAtArm(pixel, probe, k, cheekOf(pixel, eye, k));
-        if (o) { cover.add(side, o); setArmCut(Math.round(cover.cut * 20) / 20); }
-      } catch { /* try again next time */ } finally { running = false; }
-    }, 500);
-    return () => { live = false; clearInterval(id); };
-  }, [auto, tracking, frozen, focused, asset, cover]);
+        const o = await takeLook(toolsRef.current, Mesh!, headLine, view.current, a.live.place.focalPx, now.dark);
+        if (!live) return;
+        if (o === 'no-picture') { if (++fails >= SNAP_FAILS) { giveUp(); return; } }
+        else if (o) { fails = 0; cover.look(o.cells, o.probe.left, o.probe.turnDeg, Date.now(), now); const c = cover.cut; if (c !== null) setArmCut(Math.round(c * 20) / 20); }
+      } catch { if (++fails >= SNAP_FAILS) { giveUp(); return; } }
+      next(cover.pause(now));
+    };
+    next(100);
+    return () => { live = false; clearTimeout(timer); };
+  }, [auto, tracking, frozen, focused, asset, cover, headLine, meshFailed, room]);
 
   const resetAdjust = () => { dx.set(0); dy.set(0); sc.set(1); rAdj.set(0); if (!auto) placeDefault(); };
   const onLayout = (e: LayoutChangeEvent) => { view.current = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }; snap.set(true); if (!auto) placeDefault(); };
@@ -467,14 +477,14 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
       try {
         const shot = await shootRef.current({ silent: true });
         if (!shot || !mounted.current || !Mesh) return;
-        const f = measureStill(await Mesh.detect(shot.uri)), far = f ? farPdMm(f.pdMm, f.distMm) : 0; // the eyes look at the phone: PD for looking far
+        const r = await Mesh.detect(shot.uri), f = measureStill(r), far = f ? farPdMm(f.pdMm, f.distMm) : 0; // the eyes look at the phone: PD for looking far
         const used = calib.current.add(f && { ...f, pdMm: far });
-        if (used && f) fitter.addWidth(f.earHalfMm / far);
+        if (used && f) { fitter.addStill(f, far); headLine.addStill({ lm: toLandmarks(r)!, w: r.w, h: r.h, focalPx: r.focalPx ?? undefined }); }
         if (used && mounted.current) setScale(calib.current.mode(true, false));
       } catch { /* one bad still: try the next */ } finally { calBusy.current = false; }
     }, 900);
     return () => clearInterval(id);
-  }, [auto, tracking, frozen, busy, focused, scale.mode, meshFailed, fitter]);
+  }, [auto, tracking, frozen, busy, focused, scale.mode, meshFailed, fitter, headLine]);
 
   // ---- Capture ----
   // Non-native camera (Expo Go / web sim): take the still through expo-camera.
@@ -621,14 +631,14 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
         <>
           {exact.spec.temple && look?.ready && (imgs.temple || exact.armRgb) ? (
             <>
-              <Animated.View style={[s.pin, lPin]}><Animated.View style={[s.arm, { transformOrigin: `0% ${attach * 100}%` }, lArm]}><NearArm source={look.arm} rgb={exact.armRgb} cut={armCut} shape={shape} attach={attach} /></Animated.View></Animated.View>
-              <Animated.View style={[s.pin, rPin]}><Animated.View style={[s.arm, { transformOrigin: `0% ${attach * 100}%` }, rArm]}><NearArm source={look.arm} rgb={exact.armRgb} cut={armCut} shape={shape} attach={attach} /></Animated.View></Animated.View>
+              <Animated.View style={[s.pin, lPin]}><Animated.View style={[s.arm, { transformOrigin: `0% ${attach * 100}%` }, lArm]}><NearArm source={look.arm} rgb={exact.armRgb} cut={armCut ?? 0} shape={shape} attach={attach} /></Animated.View></Animated.View>
+              <Animated.View style={[s.pin, rPin]}><Animated.View style={[s.arm, { transformOrigin: `0% ${attach * 100}%` }, rArm]}><NearArm source={look.arm} rgb={exact.armRgb} cut={armCut ?? 0} shape={shape} attach={attach} /></Animated.View></Animated.View>
             </>
           ) : null}
           <Animated.View style={[StyleSheet.absoluteFill, turned]}>
             {/* the side wall of each end piece, between the front and the arm: without it skin shows through */}
-            {walls && look?.l && armCut >= 0.13 ? <Animated.View style={[s.wall, box(walls.l), { backgroundColor: `rgb(${look.l.join(',')})` }, lWall]} /> : null}
-            {walls && look?.r && armCut >= 0.13 ? <Animated.View style={[s.wall, box(walls.r), { backgroundColor: `rgb(${look.r.join(',')})` }, rWall]} /> : null}
+            {walls && look?.l && (armCut ?? 0) >= 0.13 ? <Animated.View style={[s.wall, box(walls.l), { backgroundColor: `rgb(${look.l.join(',')})` }, lWall]} /> : null}
+            {walls && look?.r && (armCut ?? 0) >= 0.13 ? <Animated.View style={[s.wall, box(walls.r), { backgroundColor: `rgb(${look.r.join(',')})` }, rWall]} /> : null}
             {/* soft contact shadow of the frame on the skin */}
             <Image source={imgs.front} tintColor="#000" blurRadius={5} style={[StyleSheet.absoluteFill, { opacity: 0.16, transform: [{ translateY: 3 }] }]} contentFit="fill" />
             <Image source={imgs.front} style={StyleSheet.absoluteFill} contentFit="fill" onError={imgs.broken} />
@@ -708,7 +718,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
             <Pressable style={[s.disc, e1]} onPress={resetAdjust} accessibilityRole="button" accessibilityLabel={t('reset')}>
               <Icon name="refresh" size={24} color={colors.ink} />
             </Pressable>
-            <Pressable style={[s.disc, e1]} onPress={() => { setFacing((f) => (f === 'front' ? 'back' : 'front')); setCamErr(false); setArmCut(CUT_UNKNOWN); lastSeenJs.current = 0; snap.set(true); }} accessibilityRole="button" accessibilityLabel={t('flip')}>
+            <Pressable style={[s.disc, e1]} onPress={() => { setFacing((f) => (f === 'front' ? 'back' : 'front')); setCamErr(false); setArmCut(ARM_START); lastSeenJs.current = 0; snap.set(true); }} accessibilityRole="button" accessibilityLabel={t('flip')}>
               <Ionicons name="camera-reverse-outline" size={22} color={colors.ink} />
             </Pressable>
             {facing === 'front' && !none ? (

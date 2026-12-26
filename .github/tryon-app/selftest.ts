@@ -3,6 +3,8 @@
 import * as Brightness from 'expo-brightness';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
+import { FaceMesh } from '../modules/barakat-face-mesh/src';
+import { meshOf } from './tryon/snapshot';
 import { readPixels, shrink } from './tryon/pixels';
 import { screen } from './tryon/useLight';
 
@@ -26,6 +28,10 @@ async function run() {
     const px = await readPixels(f.uri); let solid = 0; if (px) for (let i = 3; i < px.data.length; i += 4) if (px.data[i] > 250) solid++;
     out.pixels = px ? { w: px.width, h: px.height, corner: px.data[3], solid: Math.round((400 * solid) / px.data.length) } : null;
     const small = await readPixels(await shrink(f.uri, 300, 78)); out.small = small ? { w: small.width, h: small.height, corner: small.data[3] } : null;
+    // the way of the hair test: picture in memory -> small copy -> face mesh -> copy deleted (no face here: found false, no error)
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- native module
+    const im = await (require('react-native-nitro-image') as typeof import('react-native-nitro-image')).loadImage({ filePath: f.uri });
+    const m = FaceMesh ? await meshOf(im, FaceMesh, 480) : null; out.mesh = m ? { found: m.found, w: m.w } : null;
     await screen.raise(); // left on: the next start has to clear it
   } catch (e) { out.error = String(e); }
   console.log('BOLIGHT ' + JSON.stringify(out));

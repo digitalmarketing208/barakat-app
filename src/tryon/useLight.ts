@@ -71,5 +71,6 @@ export function useLight({ ready, keep, tools }: { ready: boolean; keep: boolean
     return () => { sub.remove(); void screen.restore(); };
   }, [lit]);
 
-  return { on: state.on, manual: state.manual, toggle };
+  const room = useCallback(() => ({ dark: !!rule.current?.dark, lamp: !!rule.current?.on }), []);
+  return { on: state.on, manual: state.manual, toggle, room };
 }
