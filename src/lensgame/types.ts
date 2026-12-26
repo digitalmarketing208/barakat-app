@@ -8,7 +8,10 @@ export const MAX_ROUND_TICKS = 60 * 150;  // time bonuses cannot extend a round 
 export type SceneFx = 'night_glare' | 'screen_blue' | 'screen_fatigue' | 'sun_uv' | 'sun_dark_change' | 'reflections' | 'smudge_scratch'
   | 'near_blur' | 'multi_distance' | 'swim_motion' | 'desk_mid_blur' | 'thick_edges' | 'far_blur' | 'sport_wide' | 'kid_myopia';
 export type SceneBg = 'night_road' | 'day_road' | 'laptop' | 'phone' | 'gaming' | 'beach' | 'street_sun' | 'majlis_menu' | 'office_desk'
-  | 'meeting_room' | 'mirror_face' | 'kids_class' | 'sport_field' | 'market_walk' | 'photo_selfie' | 'cockpit';
+  | 'meeting_room' | 'mirror_face' | 'kids_class' | 'sport_field' | 'market_walk' | 'photo_selfie' | 'cockpit'
+  // added 26 Dec 2026
+  | 'kitchen' | 'supermarket' | 'tv_majlis' | 'airport' | 'gym' | 'desert_camp' | 'workshop' | 'teacher_board' | 'night_rain'
+  | 'coffee_shop' | 'stadium' | 'book_reading';
 export interface Lens {
   id: string; group: 'single' | 'progressive' | 'task' | 'coating' | 'material' | 'kids' | 'sun';
   ar: string; en: string;                 // official name
