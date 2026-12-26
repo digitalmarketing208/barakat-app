@@ -2,3 +2,4 @@
 ENGINE_DIR=engine
 LAB_PD=1
 PHONES='iphone13,galaxy_a16;iphone15,galaxy_s24;iphone17,lowend'
+LAB_GPU=1

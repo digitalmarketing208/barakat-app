@@ -1,4 +1,5 @@
 #!/bin/bash
+unset LAB_GPU   # real rule on devices: software GPU = CPU mode
 # website in Chrome on the emulator. The page reports its own numbers to server.py; screenshots are taken from the device screen.
 cd "$(dirname "$0")"; W=$PWD/dev; export LAB_CLIPS=$PWD/feed; python server.py "$W" > "$W/server.log" 2>&1 & S=$!
 adb root; sleep 3; adb wait-for-device; adb shell getprop ro.build.version.release; adb shell dumpsys package com.android.chrome | grep versionName | head -1 | tee "$W/chrome_version.txt"

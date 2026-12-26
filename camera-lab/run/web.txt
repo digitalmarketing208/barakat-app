@@ -1,4 +1,4 @@
-# v5 full, PD skipped
+# v5b full, PD typed in
 f_hijab_light daylight
 f_hijab_tan daylight
 f_hair_medium daylight

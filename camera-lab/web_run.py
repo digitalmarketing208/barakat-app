@@ -13,18 +13,20 @@ def get(u):
 def engine(n):
     d = os.environ.get('ENGINE_DIR'); x = (pathlib.Path(d) / n).read_bytes() if d else get(LIVE + n)
     # FAULT F1: the storefront's own minifier turns import(variable) into require(), so the served engine cannot start. Undone here (unless AS_SERVED=1) so the rest can be tested.
+    if os.environ.get('LAB_GPU'): x = x.replace(b'/swiftshader|llvmpipe|software|basic render/i', b'/zzz/')   # tests of the GPU path on a computer without a GPU
     return x if os.environ.get('AS_SERVED') else re.sub(rb'Promise\.resolve\(\)\.then\(function\(\)\{return __toESM\(require\((VISION\+"[^"]+")\)\)\}\)', rb'import(\1)', x)
 def man():
     f = os.environ.get('TRYON_MANIFEST_FILE'); return json.load(open(f)) if f else json.loads(get(MANIFEST))
 WRAP = "import * as V from './real.mjs';export * from './real.mjs';const LAB=self.LAB||{ev:{}};if(self.LAB)LAB.wrapLandmarker(V.FaceLandmarker.prototype);const F0=V.FaceLandmarker,mk=F0.createFromOptions.bind(F0);F0.createFromOptions=async(a,b)=>{if(self.LAB_CPU)b.baseOptions.delegate='CPU';LAB.delegate=b.baseOptions.delegate;const r=await mk(a,b);r.__gpu=b.baseOptions.delegate==='GPU';LAB.ev.model=performance.now();return r};"
 def page(handle, lang="en", worker=False):
-    cfg = dict(worker=worker, lang=lang, handle=handle, variant=1, exact=True, m=None, image=None, manifest=ORIGIN + '/assets/bo-tryon-photo-manifest.json', fit=ORIGIN + '/assets/bo-tryon-photo-fit.js')
+    cfg = dict(worker=worker, lang=lang, handle=handle, variant=1, exact=True, m=None, image=None, index=ORIGIN + '/assets/tryon-index.json', manifest=ORIGIN + '/assets/bo-tryon-photo-manifest.json', fit=ORIGIN + '/assets/bo-tryon-photo-fit.js')
     return f'<!doctype html><html lang="{lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;font-family:sans-serif"><style>img,video{{max-width:100%;height:auto}}</style><script>{(HERE / "hook.js").read_text()}</script><script type="application/json" id="c">{json.dumps(cfg)}</script><button type="button" id="b" data-bo-tryon-photo="c" style="padding:30px">Try on</button><script src="{ORIGIN}/assets/bo-tryon-photo.js" defer></script></body></html>'
 def body(u):
     """every file the page needs: (bytes, content type) or None"""
     if u.startswith(ORIGIN):
         p = u[len(ORIGIN):].split('?')[0]
         if p.startswith('/p/'): return page(*p.split('/')[2:4], worker='worker=1' in u).encode(), 'text/html; charset=utf-8'
+        if p.endswith('tryon-index.json'): return json.dumps(dict(v=1, f={h: [1] for h in man()})).encode(), 'application/json'
         if p.endswith('manifest.json'): return json.dumps(man()).encode(), 'application/json'
         if p.endswith('-fit.js'): return engine('bo-tryon-photo-fit.js') + b'\n;window.BoTryOnFit=LAB.wrapFit(window.BoTryOnFit||BoTryOnFit);', 'application/javascript'
         if p.endswith('bo-tryon-photo.js'): return engine('bo-tryon-photo.js'), 'application/javascript'
