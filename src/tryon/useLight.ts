@@ -7,7 +7,7 @@ import type { CameraTools } from './AutoCamera';
 import { AutoLight, LuxSource, ScreenBrightness } from './light';
 
 const KEY = 'tryon.brightness';
-const screen = new ScreenBrightness({
+export const screen = new ScreenBrightness({
   android: Platform.OS === 'android',
   get: () => Brightness.getBrightnessAsync(),
   set: (v) => Brightness.setBrightnessAsync(v),

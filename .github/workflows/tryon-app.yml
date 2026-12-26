@@ -1,0 +1,48 @@
+# Try-on v5 check: does it build, how big is it, does the native light work. Debug key, no secrets, nothing uploaded (results are in the log).
+name: tryon-app
+on:
+  push:
+    branches: [tryon-app-v5]
+    paths-ignore: ['docs/**', '**.md']
+permissions:
+  contents: read
+concurrency: { group: tryon-app, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: before, ref: a5d4a692eb3778274ff21283f972b9877e75340e }
+          - { name: after, ref: '' }
+    env: { EXPO_PUBLIC_TRYON: '1', EXPO_PUBLIC_TRYON_TEST: '0', EXPO_PUBLIC_PHOTO_SEARCH: '0', EXPO_PUBLIC_PHOTO_SEARCH_ENGINE: '0', EXPO_PUBLIC_LENS_TRYON: '1' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ matrix.ref || github.sha }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild --platform android --no-install
+      - name: arm64 APK size
+        run: |
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g/' android/gradle.properties
+          (cd android && ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=arm64-v8a)
+          A=android/app/build/outputs/apk/release/app-release.apk
+          echo "SIZE ${{ matrix.name }} $(stat -c %s $A)"
+          unzip -lv $A | awk '/classes.*dex/{d+=$3} /index.android.bundle/{j+=$3} END{print "SIZE dex",d,"js",j}'
+      - name: Emulator build
+        if: matrix.name == 'after'
+        run: |
+          mkdir -p out; cp .github/tryon-app/selftest.ts src/zz-selftest.ts; echo "import './src/zz-selftest';" >> index.ts
+          (cd android && ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=x86_64)
+          cp android/app/build/outputs/apk/release/app-release.apk out/emulator.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Light and brightness on the emulator
+        if: matrix.name == 'after'
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, arch: x86_64, target: google_apis, script: bash .github/tryon-app/emulator.sh }

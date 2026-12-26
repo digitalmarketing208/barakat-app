@@ -26,3 +26,10 @@ Website bundle: `assets/bo-tryon-photo-fit.js` in the theme is generated from `f
 - `EXPO_PUBLIC_TRYON_ASSETS_URL` may be the manifest file itself (Shopify Files URL).
 - Test build only (`EXPO_PUBLIC_TRYON_TEST=1`, EAS profile `tryon-test`): debug overlay, "Try-on test build" in More, hidden still-photo test mode (long-press). Production profile sets both try-on vars off.
 - Note: the native module is autolinked into every Android build (+~14 MB: model 3.6 MB, MediaPipe JNI ~10 MB, test photos 1 MB). Exclude it from production via `expo.autolinking.exclude` if the new try-on is not shipped.
+
+## v5 in the app (26 Dec 2026, branch tryon-app-v5)
+- `live.ts` = the live fit (ML Kit points -> size, place, turn), pure; `TryOnScreen` only draws it. PD order: the customer's own (`pd.ts`, encrypted on the phone, wiped with "remove my data"), the iris on Android, 63 mm. All are PDs for looking far; `nearPdMm` takes off what the eyes turn in. No own PD = "approximate size", no verdict.
+- `approved.ts`: `tryon-index.json` on Shopify Files (same file as the website, `EXPO_PUBLIC_TRYON_INDEX_URL`) decides which frame AND colour gets a button. Missing or broken list = no button anywhere. Taken down (404) = the saved copy goes too; offline = it stays.
+- Dark room: `light.ts` (rules, tested) + `useLight.ts` (phone). Android reads the light sensor (`expo-sensors`, left out on iOS), iPhone the camera's ISO x exposure time. On under 10 lux (iPhone 20) for 1.5 s, off over 50 (120) for 3 s, at most two automatic switch-ons per visit. Brightness is written down before it is raised and put back on close, blur, background and at the next start.
+- `cover.ts`: arm under hijab, shemagh or hair, from preview snapshots (Android only: VisionCamera has no snapshot on iOS). iPhone: the arm always ends half way.
+- `AutoCamera` is controlled through `toolsRef`, not props: the face-detector `<Camera>` rebuilds its session on every render.
