@@ -13,6 +13,7 @@
 //   ?best=1240         stored best score            ?licence=0    no licence number line
 //   ?view=play|board|coupons|missions|rules         ?score=1620&level=6   open on the result of that score
 //   ?card=1            the Home/More promo card     ?art=1        the ten frames at their in-game size
+//   ?prices=0          prices unknown on this phone
 //   ?bare=1            hide the sample-data strip (for screenshots)
 // This file and mockApi.ts are not part of the app bundle: nothing in src/ imports them.
 import React, { useEffect, useMemo, useState } from 'react';
@@ -23,12 +24,14 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, useNavigation } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { useFonts, Almarai_400Regular, Almarai_700Bold, Almarai_800ExtraBold } from '@expo-google-fonts/almarai';
+import { useFonts } from 'expo-font';
+import { fontFiles } from '../../src/fonts';
+import { font } from '../../src/theme';
 import { I18nProvider } from '../../src/i18n';
 import { GameView, type GameDemo, type GameViewName } from '../../src/game/GameScreen';
 import { GameCard } from '../../src/game/GameCard';
 import { FRAMES } from '../../src/game/frames';
-import { Piece, pal } from '../../src/game/art';
+import { Piece, lineupOfDay, pal } from '../../src/game/art';
 import { createMock, setPending } from './mockApi';
 
 const q = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
@@ -42,10 +45,10 @@ function Elsewhere({ route }: { route: { name: string } }) {
   const nav = useNavigation();
   return (
     <View style={{ flex: 1, backgroundColor: pal.white, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 }}>
-      <Text style={{ color: pal.ink, fontFamily: 'Almarai_700Bold', fontSize: 16, lineHeight: 26, textAlign: 'center' }}>
+      <Text style={{ color: pal.ink, fontFamily: font.bold, fontSize: 16, lineHeight: 26, textAlign: 'center' }}>
         {lang === 'ar' ? `هنا يفتح التطبيق شاشة «${route.name}». المعاينة للعبة فقط` : `The app opens “${route.name}” here. This preview covers the game only`}
       </Text>
-      <Text onPress={() => nav.goBack()} style={{ color: pal.red, fontFamily: 'Almarai_700Bold', fontSize: 16, lineHeight: 44 }}>{lang === 'ar' ? 'رجوع للعبة' : 'Back to the game'}</Text>
+      <Text onPress={() => nav.goBack()} style={{ color: pal.red, fontFamily: font.bold, fontSize: 16, lineHeight: 44 }}>{lang === 'ar' ? 'رجوع للعبة' : 'Back to the game'}</Text>
     </View>
   );
 }
@@ -53,7 +56,7 @@ function Elsewhere({ route }: { route: { name: string } }) {
 function Game() {
   const services = useMemo(() => createMock({
     member: on('member', true), prizes: on('prizes', true), weeklyPrize: on('prize', true), offline: on('offline', false),
-    disabled: on('disabled', false), failSubmit: on('failsubmit', false), emptyBoard: on('empty', false), best: Number(q.get('best')) || 0, licence: on('licence', true),
+    disabled: on('disabled', false), failSubmit: on('failsubmit', false), emptyBoard: on('empty', false), best: Number(q.get('best')) || 0, licence: on('licence', true), noPrices: !on('prices', true),
   }), []);
   const demo = useMemo<GameDemo | undefined>(() => {
     const score = Number(q.get('score'));
@@ -69,7 +72,7 @@ function Art() {
     <ScrollView style={{ backgroundColor: pal.white }} contentContainerStyle={{ padding: 16, gap: 18 }}>
       {FRAMES.map((f, i) => (
         <View key={i} style={{ gap: 4 }}>
-          <Text style={{ color: pal.ink, fontFamily: 'Almarai_700Bold', fontSize: 13, lineHeight: 20 }}>{i} · {f.brand} · {f.ar}</Text>
+          <Text style={{ color: pal.ink, fontFamily: font.bold, fontSize: 13, lineHeight: 20 }}>{i} · {lineupOfDay()[i].brand} · {lineupOfDay()[i].handle}</Text>
           <Piece level={i} width={f.w * (328 / 360)} shadow />
         </View>
       ))}
@@ -87,7 +90,7 @@ function Cards() {
 }
 
 function Preview() {
-  const [fonts] = useFonts({ Almarai_400Regular, Almarai_700Bold, Almarai_800ExtraBold });
+  const [fonts] = useFonts(fontFiles);
   const [ready, setReady] = useState(false);
   const [round, setRound] = useState(0);
   useEffect(() => { AsyncStorage.setItem('lang', lang).catch(() => {}).finally(() => setReady(true)); }, [round]);
@@ -111,8 +114,8 @@ function Preview() {
           <View style={{ flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' }}>
             {!q.has('bare') && (
               <View style={{ backgroundColor: pal.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
-                <Text style={{ fontFamily: 'Almarai_700Bold', fontSize: 11, lineHeight: 18, textAlign: 'center', color: pal.white }}>بيانات تجريبية للعرض فقط · Sample data, preview only</Text>
-                <Text accessibilityRole="button" onPress={swap} style={{ fontFamily: 'Almarai_700Bold', fontSize: 14, lineHeight: 36, minWidth: 64, textAlign: 'center', color: pal.white, textDecorationLine: 'underline' }}>{lang === 'ar' ? 'English' : 'العربية'}</Text>
+                <Text style={{ fontFamily: font.bold, fontSize: 11, lineHeight: 18, textAlign: 'center', color: pal.white }}>بيانات تجريبية للعرض فقط · Sample data, preview only</Text>
+                <Text accessibilityRole="button" onPress={swap} style={{ fontFamily: font.bold, fontSize: 14, lineHeight: 36, minWidth: 64, textAlign: 'center', color: pal.white, textDecorationLine: 'underline' }}>{lang === 'ar' ? 'English' : 'العربية'}</Text>
               </View>
             )}
             <View style={{ flex: 1 }}>{body}</View>

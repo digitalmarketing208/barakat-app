@@ -10,8 +10,8 @@ import Animated, {
 import Svg, { Line } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { font } from '../theme';
-import { FRAMES } from './frames';
-import { Glint, Piece, SELFIE, pal, pieceHeight, pieceWidth } from './art';
+import { Glint, Piece, SELFIE, pal, pieceHeight, pieceWidth, useLineup } from './art';
+import { usePrice } from './strings';
 
 const safe = (p: Promise<unknown>) => { p.catch(() => {}); };
 /** Haptics for the game. Silent where the device (or the web) has none. */
@@ -65,6 +65,7 @@ const Burst = memo(forwardRef<BurstHandle, { reduce: boolean }>(function Burst({
   const ax = useSharedValue(0), ay = useSharedValue(0), aa = useSharedValue(0);
   const bx = useSharedValue(0), by = useSharedValue(0), ba = useSharedValue(0);
   const [m, setM] = useState<{ level: number; unit: number; text: string; slide: boolean } | null>(null);
+  const picks = useLineup(), price = usePrice();
   useImperativeHandle(ref, () => ({
     fire: (f, labelY) => {
       const slide = !!f.from && !reduce;
@@ -86,7 +87,7 @@ const Burst = memo(forwardRef<BurstHandle, { reduce: boolean }>(function Burst({
     return { opacity: show ? 1 : 0, transform: [{ translateX: tx.value }, { translateY: tagY.value - rise * 8 }, { scale: (0.85 + 0.15 * rise) * out }] };
   });
   if (!m) return null;
-  const hero = m.level === SELFIE;
+  const hero = m.level === SELFIE, pick = picks[m.level], cost = price(pick.price);
   return (
     <>
       {m.slide && m.level > 0 && (<>
@@ -97,7 +98,8 @@ const Burst = memo(forwardRef<BurstHandle, { reduce: boolean }>(function Burst({
       {!hero && (
         <Animated.View style={[s.tagBox, tag]}>
           <View style={s.tag}>
-            <Text style={s.tagBrand}>{FRAMES[m.level].brand}</Text>
+            <Text style={s.tagBrand}>{pick.brand}</Text>
+            {!!cost && <Text style={s.tagPrice}>{cost}</Text>}
             <Text style={s.tagPoints}>{m.text}</Text>
           </View>
         </Animated.View>
@@ -132,6 +134,7 @@ const Callout = memo(forwardRef<CalloutHandle, { top: number; reduce: boolean }>
 type HeroHandle = { show: (title: string, sub: string) => void };
 const GLINTS: readonly [number, number, number][] = [[-0.38, -0.17, 22], [0.36, -0.2, 30], [0.4, 0.1, 16], [-0.4, 0.08, 26], [-0.14, -0.26, 14], [0.14, 0.22, 18]];
 const Hero = memo(forwardRef<HeroHandle, { width: number; height: number; reduce: boolean }>(function Hero({ width, height, reduce }, ref) {
+  const top = useLineup()[SELFIE], cost = usePrice()(top.price);
   const o = useSharedValue(0), k = useSharedValue(0.4), tw = useSharedValue(0);
   const [copy, setCopy] = useState({ title: '', sub: '' });
   useImperativeHandle(ref, () => ({
@@ -158,7 +161,7 @@ const Hero = memo(forwardRef<HeroHandle, { width: number; height: number; reduce
           <Glint size={gs} />
         </Animated.View>
       ))}
-      <View style={s.heroTag}><Text style={s.heroTagText}>{FRAMES[SELFIE].brand}</Text></View>
+      <View style={s.heroTag}><Text style={s.heroTagText}>{top.brand}{cost ? ` · ${cost}` : ''}</Text></View>
       <Animated.View style={frame}><Piece level={SELFIE} width={w} shadow /></Animated.View>
       <Text style={s.heroTitle}>{copy.title}</Text>
       {!!copy.sub && <Text style={s.heroSub}>{copy.sub}</Text>}
@@ -194,6 +197,8 @@ export type FxHandle = {
   sweep: () => void;
 };
 const BURSTS = 6;
+/** Half the widest tag ("Blue Beat Kids  SAR 519.20  +45"), so it never leaves the case. */
+const TAG_HALF = 112;
 
 export const FxLayer = memo(forwardRef<FxHandle, { width: number; height: number; reduce: boolean }>(function FxLayer({ width, height, reduce }, ref) {
   const bursts = useRef<(BurstHandle | null)[]>([]);
@@ -205,7 +210,7 @@ export const FxLayer = memo(forwardRef<FxHandle, { width: number; height: number
     merge: (m) => {
       // the tag sits just above the new frame and never leaves the case
       const half = pieceHeight(m.level, pieceWidth(m.level, m.unit)) / 2;
-      const x = Math.max(64, Math.min(width - 64, m.x)), tagY = Math.max(22, m.y - half - 20);
+      const x = Math.max(TAG_HALF, Math.min(width - TAG_HALF, m.x)), tagY = Math.max(22, m.y - half - 20);
       bursts.current[turn.current++ % BURSTS]?.fire({ ...m, x }, tagY);
     },
     callout: (t) => callout.current?.say(t),
@@ -245,9 +250,10 @@ export const DangerLine = memo(function DangerLine({ danger, y, width, reduce }:
 const s = StyleSheet.create({
   layer: { pointerEvents: 'none', overflow: 'hidden' },
   ghost: { position: 'absolute', left: 0, top: 0 },
-  tagBox: { position: 'absolute', left: -90, top: -15, width: 180, height: 30, alignItems: 'center', justifyContent: 'center' },
+  tagBox: { position: 'absolute', left: -TAG_HALF, top: -15, width: TAG_HALF * 2, height: 30, alignItems: 'center', justifyContent: 'center' },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: pal.white, borderWidth: 1.5, borderColor: pal.ink, borderRadius: 999, paddingHorizontal: 10, height: 28, direction: 'ltr' },
   tagBrand: { fontFamily: font.black, fontSize: 13, lineHeight: 20, color: pal.ink },
+  tagPrice: { fontFamily: font.bold, fontSize: 13, lineHeight: 20, color: pal.ink },
   tagPoints: { fontFamily: font.black, fontSize: 13, lineHeight: 20, color: pal.red },
   callout: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   calloutPill: { backgroundColor: pal.red, borderRadius: 999, paddingHorizontal: 20, paddingVertical: 3 },

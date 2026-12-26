@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 """Packs the exported preview (dist/) into one self-contained HTML file: inline.py <dist> <out.html> [merge|lens]"""
-import base64, glob, os, re, sys
+import base64, glob, io, os, re, sys
 dist, out = sys.argv[1], sys.argv[2]
 LENS = sys.argv[3:] == ['lens']
 js = open(glob.glob(dist + '/_expo/static/js/web/*.js')[0], encoding='utf-8').read()
-KEEP = ('Almarai_4', 'Almarai_7', 'Almarai_8', 'Ionicons', 'logo-', '-icon', '/game/frames/')
+KEEP = ('BarakatSans', 'Ionicons', 'logo-', '-icon', '/game/frames/')
 def data(m):
     p = m.group(1)
     if not any(k in p for k in KEEP) or not os.path.isfile(dist + p): return '"data:,"'
     mime = 'font/ttf' if p.endswith('.ttf') else 'image/webp' if p.endswith('.webp') else 'image/png'
-    return '"data:%s;base64,%s"' % (mime, base64.b64encode(open(dist + p, 'rb').read()).decode())
+    raw = open(dist + p, 'rb').read()
+    if '/game/frames/' in p:  # the whole range is 9 MB: smaller copies keep the page under the size limit
+        from PIL import Image
+        im = Image.open(io.BytesIO(raw)); buf = io.BytesIO(); k = 300 / im.width
+        im.convert('RGBa').resize((300, round(im.height * k)), Image.LANCZOS).convert('RGBA').save(buf, 'WEBP', quality=62, alpha_quality=75); raw = buf.getvalue()
+    return '"data:%s;base64,%s"' % (mime, base64.b64encode(raw).decode())
 js = re.sub(r'"(/assets/[^"]+)"', data, js).replace('</script', '<\\/script').replace('<!--', '<\\!--')
 html = '''<!DOCTYPE html><html lang="ar"><head><meta charset="utf-8"><title>ادمج البركات · Barakat Merge</title>
 <meta name="claude:search" content="Playable preview of a merge-drop puzzle game for an eyewear app. Drop real photographed eyewear frames into a white display case; two of the same brand merge into the next brand, up to Selfie. Arabic and English, with sample ranking, missions and discount codes. Similar to a Suika or watermelon merge game.">

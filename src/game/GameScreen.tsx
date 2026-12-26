@@ -23,10 +23,12 @@ import { gameApi } from './api';
 import * as storage from './storage';
 import type { Action, BoardResponse, Coupon, FinishResponse, GameConfig, GameError, GameState, MeGameResponse, RewardTier, StartResponse } from './types';
 import { FRAMES } from './frames';
-import { ClothIcon, PIECE_NAMES, Piece, PreloadPieces, SELFIE, pal, pieceHeight } from './art';
+import { ClothIcon, LineupContext, Piece, PreloadPieces, SELFIE, pal, pieceHeight, useLineup } from './art';
+import { pickLineup, type Pick, type Prices } from './lineup';
+import { bestSnapshot } from '../catalog-offline/local';
 import { GameBoard, boardHeight, FRAME, type BoardHandle, type BoardHud } from './GameBoard';
 import { buzz } from './fx';
-import { fill, num, shortDate, useGameStrings, type GameStrings } from './strings';
+import { fill, num, shortDate, useGameStrings, usePrice, type GameStrings } from './strings';
 
 // ---------- services (the preview swaps them for mocks) ----------
 export type BoosterKey = 'wipe' | 'shake';
@@ -49,11 +51,21 @@ export interface GameServices {
   };
   /** True when a Barakat Rewards member is signed in on this phone. */
   isMember: () => Promise<boolean>;
+  /** Today's price of every product in stock, or null when this phone does not know them. */
+  prices: () => Promise<Prices | null>;
+}
+/** Prices older than this may have changed with a sale: the game then shows none. */
+const PRICE_MAX_AGE = 2 * 86400_000;
+async function shopPrices(): Promise<Prices | null> {
+  const got = await bestSnapshot('AR').catch(() => null);
+  if (!got || Date.now() - got.snap.at > PRICE_MAX_AGE) return null;
+  return new Map(got.recs.filter((r) => r[9] === 1).map((r) => [r[1], r[6]]));
 }
 const REAL: GameServices = {
   api: gameApi,
   store: storage,
   isMember: async () => !!(await readToken().catch(() => null)),
+  prices: shopPrices,
 };
 export type GameViewName = 'intro' | 'play' | 'result' | 'board' | 'coupons' | 'missions' | 'rules';
 /** Preview only: opens the screen in a given state. */
@@ -126,17 +138,19 @@ const Card = ({ children, style }: { children: React.ReactNode; style?: StylePro
 
 /** The top of the ladder, lying on a lit shelf. */
 function Showcase({ width }: { width: number }) {
+  const top = useLineup()[SELFIE], cost = usePrice()(top.price);
   return (
     <View style={{ alignItems: 'center', direction: 'ltr', marginTop: 8 }} accessible={false}>
-      <View style={s.heroTag}><T style={{ color: C.ink, fontFamily: font.black, fontSize: 13, textAlign: 'center' }}>{FRAMES[SELFIE].brand}</T></View>
+      <View style={s.heroTag}><T style={{ color: C.ink, fontFamily: font.black, fontSize: 13, textAlign: 'center' }}>{top.brand}{cost ? ` · ${cost}` : ''}</T></View>
       <Piece level={SELFIE} width={width} shadow />
       <View style={[s.shelfLine, { width: width + 44 }]} />
     </View>
   );
 }
 
-/** The ten home brands, smallest frame to Selfie: what merges into what. */
-function Ladder({ width }: { width: number }) {
+/** The ten products of the coming round, lowest price to highest: what merges into what. */
+function Ladder({ width, onMix }: { width: number; onMix: () => void }) {
+  const picks = useLineup(), price = usePrice();
   const S = useGameStrings();
   const { row } = useDir();
   // every frame keeps its true relative size; Selfie fills the photo column
@@ -144,16 +158,23 @@ function Ladder({ width }: { width: number }) {
   const unit = col / FRAMES[SELFIE].w;
   return (
     <View style={s.card}>
-      <Label>{S.chain}</Label>
+      <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <Label>{S.chain}</Label>
+        <Pressable onPress={() => { buzz.tap(); onMix(); }} hitSlop={6} accessibilityRole="button" accessibilityLabel={S.mix} style={[s.mix, { flexDirection: row }]}>
+          <Ionicons name="shuffle" size={16} color={C.ink} />
+          <T style={{ color: C.ink, fontFamily: font.bold, fontSize: 13 }}>{S.mix}</T>
+        </Pressable>
+      </View>
       <T style={{ color: C.soft, fontSize: 13, marginBottom: 6 }}>{S.chainSub}</T>
       {FRAMES.map((f, i) => {
-        const top = i === SELFIE, w = Math.max(40, f.w * unit);
+        const p = picks[i], cost = price(p.price), top = i === SELFIE, w = Math.max(40, f.w * unit);
         return (
-          <View key={f.handle} style={[s.rung, { flexDirection: row, minHeight: Math.max(40, pieceHeight(i, w) + 14) }, i > 0 && { borderTopWidth: 1, borderTopColor: C.faint }]}
-            accessible accessibilityLabel={`${i + 1}. ${f.brand}`}>
+          <View key={i} style={[s.rung, { flexDirection: row, minHeight: Math.max(40, pieceHeight(i, w) + 14) }, i > 0 && { borderTopWidth: 1, borderTopColor: C.faint }]}
+            accessible accessibilityLabel={`${i + 1}. ${p.brand}, ${p.type === 'S' ? S.kindS : S.kindE}${cost ? `, ${cost}` : ''}`}>
             <View style={[s.rungNo, top && { backgroundColor: C.gold }]}><T style={{ color: top ? C.ink : C.white, fontFamily: font.black, fontSize: 12, textAlign: 'center' }}>{i + 1}</T></View>
             <View style={{ flex: 1 }}>
-              <T style={{ color: C.ink, fontFamily: font.black, fontSize: 15, writingDirection: 'ltr' }}>{f.brand}</T>
+              <T style={{ color: C.ink, fontFamily: font.black, fontSize: 15, writingDirection: 'ltr' }}>{p.brand}</T>
+              <T style={{ color: cost ? C.ink : C.soft, fontFamily: cost ? font.bold : font.regular, fontSize: 13 }}>{cost || (p.type === 'S' ? S.kindS : S.kindE)}</T>
             </View>
             <View style={{ width: col, alignItems: 'center' }}><Piece level={i} width={w} shadow /></View>
           </View>
@@ -163,10 +184,11 @@ function Ladder({ width }: { width: number }) {
   );
 }
 
-/** Real photos of the frames built in the round. A tap opens the product; nothing in the game depends on it. */
+/** The products built in the round. A tap opens the product; nothing in the game depends on it. */
 function BuiltStrip({ levels, onOpen }: { levels: number[]; onOpen: (handle: string) => void }) {
   const S = useGameStrings();
   const { row } = useDir();
+  const picks = useLineup(), price = usePrice();
   if (levels.length === 0) return null;
   return (
     <View style={{ gap: 4 }}>
@@ -174,9 +196,10 @@ function BuiltStrip({ levels, onOpen }: { levels: number[]; onOpen: (handle: str
       <T style={{ color: C.soft, fontSize: 12.5 }}>{S.builtSub}</T>
       <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 8, paddingVertical: 6 }}>
         {[...levels].reverse().map((l) => (
-          <PressableScale key={l} onPress={() => { buzz.tap(); onOpen(FRAMES[l].handle); }} accessibilityRole="button" accessibilityLabel={`${FRAMES[l].brand}. ${S.view}`} style={s.built}>
+          <PressableScale key={l} onPress={() => { buzz.tap(); onOpen(picks[l].handle); }} accessibilityRole="button" accessibilityLabel={`${picks[l].brand}. ${S.view}`} style={s.built}>
             <View style={{ height: 40, justifyContent: 'center' }}><Piece level={l} width={86} shadow /></View>
-            <T numberOfLines={1} style={{ color: C.ink, fontFamily: font.black, fontSize: 14, textAlign: 'center', writingDirection: 'ltr' }}>{FRAMES[l].brand}</T>
+            <T numberOfLines={1} style={{ color: C.ink, fontFamily: font.black, fontSize: 14, textAlign: 'center', writingDirection: 'ltr' }}>{picks[l].brand}</T>
+            {picks[l].price !== null && <T style={{ color: C.ink, fontSize: 12.5, textAlign: 'center' }}>{price(picks[l].price)}</T>}
             <T style={{ color: C.red, fontFamily: font.bold, fontSize: 12.5, textAlign: 'center' }}>{S.view}</T>
           </PressableScale>
         ))}
@@ -347,7 +370,8 @@ type Result = {
 };
 type Round = { key: number; seed: number; gameId: string | null };
 
-function GameBody({ services = REAL, demo }: { services?: GameServices; demo?: GameDemo }) {
+function GameBody({ services = REAL, demo, onMix }: { services?: GameServices; demo?: GameDemo; onMix: () => void }) {
+  const picks = useLineup(), price = usePrice();
   const S = useGameStrings();
   const { lang } = useI18n();
   const { row } = useDir();
@@ -367,6 +391,8 @@ function GameBody({ services = REAL, demo }: { services?: GameServices; demo?: G
   const [from, setFrom] = useState<GameViewName>('intro');
   const [round, setRound] = useState<Round | null>(null);
   const [starting, setStarting] = useState(false);
+  /** the mix on show has been played: the next round gets a new one */
+  const played = useRef(false);
   const [hud, setHud] = useState<BoardHud>({ score: 0, cur: 0, next: 0, best: 0, used: { wipe: false, shake: false }, built: [] });
   const [paused, setPaused] = useState(false);
   const [hint, setHint] = useState(true);
@@ -474,11 +500,14 @@ function GameBody({ services = REAL, demo }: { services?: GameServices; demo?: G
     if (!alive.current) return;
     setStarting(false);
     setHud({ score: 0, cur: 0, next: 0, best: 0, used: { wipe: false, shake: false }, built: [] });
+    if (played.current) onMix();
+    played.current = true;
     setRound((r) => ({ key: (r?.key ?? 0) + 1, seed, gameId }));
     builtRef.current = [];
     setResult(null); setPaused(false); setHint(true); setNote('');
     setView('play');
-  }, [api, boot, member, starting]);
+  }, [api, boot, member, onMix, starting]);
+  const toIntro = useCallback(() => { if (played.current) { played.current = false; onMix(); } setView('intro'); }, [onMix]);
 
   const onOver = useCallback((g: GameState) => {
     // let the full case sit for a beat before the result slides in
@@ -577,7 +606,7 @@ function GameBody({ services = REAL, demo }: { services?: GameServices; demo?: G
               {member && round.gameId && <T style={s.hudStat}>{S.rank} <T style={s.hudNum}>{myRank ? `\u200E#${myRank}` : '–'}</T></T>}
             </View>
           </View>
-          <View style={{ width: 72, alignItems: 'center', gap: 1 }} accessibilityLabel={`${S.next}: ${PIECE_NAMES[hud.next][lang]}`}>
+          <View style={{ width: 72, alignItems: 'center', gap: 1 }} accessibilityLabel={`${S.next}: ${lang === 'ar' ? picks[hud.next].ar : picks[hud.next].brand}`}>
             <View style={s.nextWell}><Piece level={hud.next} width={nextD} /></View>
             <T style={{ color: C.soft, fontSize: 11, textAlign: 'center' }}>{S.next}</T>
           </View>
@@ -619,7 +648,7 @@ function GameBody({ services = REAL, demo }: { services?: GameServices; demo?: G
               <Cta title={S.resume} icon="play" onPress={() => setPaused(false)} />
               <Cta title={S.endRound} kind="line" onPress={endRound} />
               <Cta title={S.restart} kind="line" onPress={() => { void begin(); }} busy={starting} />
-              <Pressable onPress={() => { setPaused(false); setView('intro'); }} accessibilityRole="button" style={s.link}>
+              <Pressable onPress={() => { setPaused(false); toIntro(); }} accessibilityRole="button" style={s.link}>
                 <T style={{ color: C.soft, fontFamily: font.bold, fontSize: 14, textAlign: 'center' }}>{S.quit}</T>
               </Pressable>
             </View>
@@ -640,7 +669,7 @@ function GameBody({ services = REAL, demo }: { services?: GameServices; demo?: G
     const pitch = !member && boot === 'ready' ? (reachedTier ? fill(S.pitchTier, { p: reachedTier.percent }) : wouldRank ? S.pitchBoard : '') : '';
     return (
       <View style={[s.root, pad]}>
-        <Header onBack={() => setView('intro')} />
+        <Header onBack={toIntro} />
         <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 14 }} showsVerticalScrollIndicator={false}>
           <View style={s.plaque}>
             <T style={{ color: C.soft, fontFamily: font.bold, fontSize: 14, textAlign: 'center' }}>{result.over ? S.overTitle : S.endedTitle}</T>
@@ -650,7 +679,8 @@ function GameBody({ services = REAL, demo }: { services?: GameServices; demo?: G
               <Piece level={result.level} width={Math.min(150, 70 + result.level * 9)} shadow />
               <View style={{ flexShrink: 1 }}>
                 <T style={{ color: C.soft, fontSize: 12 }}>{S.reached}</T>
-                <T style={{ color: C.text, fontFamily: font.black, fontSize: 18 }}>{PIECE_NAMES[result.level][lang]}</T>
+                <T style={{ color: C.text, fontFamily: font.black, fontSize: 18 }}>{lang === 'ar' ? picks[result.level].ar : picks[result.level].brand}</T>
+                {picks[result.level].price !== null && <T style={{ color: C.text, fontFamily: font.bold, fontSize: 14 }}>{price(picks[result.level].price)}</T>}
               </View>
             </View>
             <View style={s.plaqueFoot}>
@@ -870,7 +900,7 @@ function GameBody({ services = REAL, demo }: { services?: GameServices; demo?: G
 
         <HowTo />
 
-        <Ladder width={Math.min(win.width, 480) - 66} />
+        <Ladder width={Math.min(win.width, 480) - 66} onMix={onMix} />
 
         {online && cfg && (prizes ? <PrizeCard cfg={cfg} /> : (
           <View style={[s.status, { flexDirection: row }]}><Ionicons name="podium-outline" size={17} color={C.red} /><T style={{ color: C.soft, fontSize: 13.5, flexShrink: 1 }}>{S.funOnly}</T></View>
@@ -961,11 +991,32 @@ function CountUp({ to, reduce }: { to: number; reduce: boolean }) {
 
 /** The whole game. `services` and `demo` exist for the standalone preview; the app uses the defaults. */
 export function GameView(props: { services?: GameServices; demo?: GameDemo }) {
+  const services = props.services ?? REAL;
+  const [mix, setMix] = useState<{ seed: number; prices: Prices | null; picks: Pick[] } | null>(null);
+  const recent = useRef<string[]>([]);
+  const onMix = useCallback(() => {
+    setMix((m) => {
+      const prices = m?.prices ?? null, seed = localSeed();
+      return { seed, prices, picks: pickLineup(seed, prices, new Set(recent.current)) };
+    });
+  }, []);
+  // the last four mixes are avoided, so frames keep changing
+  useEffect(() => { if (mix) recent.current = [...mix.picks.map((p) => p.handle), ...recent.current.filter((h) => !mix.picks.some((p) => p.handle === h))].slice(0, 40); }, [mix]);
+  useEffect(() => {
+    let on = true;
+    // wait for the prices a moment only: without them the game plays the same and shows no numbers
+    Promise.race([services.prices().catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 2500))]).then((prices) => {
+      const seed = localSeed();
+      if (on) setMix({ seed, prices, picks: pickLineup(seed, prices) });
+    });
+    return () => { on = false; };
+  }, [services]);
   return (
     <>
       <StatusBar style="dark" />
-      <PreloadPieces />
-      <GameBody {...props} />
+      {mix
+        ? <LineupContext.Provider value={mix.picks}><PreloadPieces /><GameBody {...props} services={services} onMix={onMix} /></LineupContext.Provider>
+        : <View style={[s.root, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={C.red} /></View>}
     </>
   );
 }
@@ -977,6 +1028,7 @@ export default function GameScreen() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   header: { height: 52, paddingHorizontal: 12, alignItems: 'center', gap: 10 },
+  mix: { minHeight: 40, alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1.5, borderColor: C.ink, paddingHorizontal: 14 },
   roundBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: C.white, borderWidth: 1, borderColor: C.faint },
   cta: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 8 },
   card: { backgroundColor: C.card, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: C.faint },
