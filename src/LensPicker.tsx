@@ -1,23 +1,24 @@
 import React, { memo, useEffect, useState } from 'react';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
-import Ionicons from './kit/Ion';
-import { colors, font, radius } from './theme';
+import { colors, font, gutter, radius } from './theme';
 import type { RootParams } from './types';
 import { getLang, useI18n } from './i18n';
-import { Button, T } from './ui';
-import { Product, fetchProduct, fetchProducts } from './shopify';
+import { useDir } from './discovery/dir';
+import { AppBar, Button, IconButton, SizePill, T, TextLink } from './ui';
+import { Product, fetchProduct, fetchProducts, money, sized } from './shopify';
 import { whatsapp } from './links';
 import { sText, useS } from './product/strings';
 import { CONTACT, SITE, activeStore, feature, showInsuranceCheck } from './config';
 import { currencyLabel } from './country/money';
 import { ManualRx, emptyManualRx, manualRxIssue } from './rx/manualRx';
 import { ManualRxForm } from './rx/ManualRxForm';
+import { Ic, Ban, Bar, BarTotal, IconDisc, Opt, OptTag, Pr, StepTop, WebTag } from './ui/new-b/kit';
 
 export type Lens = { handle: string; /** unused: the price is always read from Shopify */ price: number; ar: string; en: string; descAr: string; descEn: string };
 export const LENSES: Lens[] = [
@@ -121,202 +122,261 @@ type Props = {
   addons: Addons | null; value: LensState; onChange: (v: LensState) => void; productHandle?: string;
   /** Inline message from lensError (shown under the step, never a system alert). */
   error?: string | null;
-  /** Bumps each time an incomplete add is attempted: the step number shakes. */
+  /** Bumps each time an incomplete add is attempted: the lens flow opens at the missing step. */
   errorTick?: number;
 };
 
-/** Numbered step heading: a disc with the number, then the question. */
-function StepHead({ n, title, sub, done, shake }: { n: number; title: string; sub?: string; done?: boolean; shake?: number }) {
-  const { row } = useI18n();
-  const s = useS();
-  const x = useSharedValue(0);
+/** Display names for the lens packages in the design (title + English code). Cart values still use lensName(). */
+const LENS_UI: Record<string, { ar: string; en: string; code: string; dAr: string; dEn: string }> = {
+  'lens-addon-uv': { ar: 'عدسات طبية بحماية أساسية', en: 'Prescription lenses, basic protection', code: 'UV PROTECT', dAr: 'حماية أساسية من الأشعة فوق البنفسجية لكل يوم', dEn: 'Everyday UV protection' },
+  'lens-addon-gamers': { ar: 'عدسات جيمرز', en: 'Gamers lenses', code: 'GAMERS', dAr: 'مصممة لجلسات الألعاب الطويلة', dEn: 'Made for long gaming sessions' },
+  'lens-addon-blue-cut': { ar: 'حماية أكثر وضغط أعلى', en: 'More protection, thinner', code: 'BLUE CUT', dAr: 'تقليل إجهاد العين من شاشات الجوال والكمبيوتر', dEn: 'Less eye strain from phone and computer screens' },
+  'lens-addon-night-driving': { ar: 'عدسات طبية بفلتر القيادة الليلية', en: 'Night-driving filter lenses', code: 'NIGHT DRIVE', dAr: 'يقلل الوهج من أضواء السيارات ليلاً', dEn: 'Less glare from headlights at night' },
+};
+export const lensUi = (l: Lens, lang: string) => {
+  const u = LENS_UI[l.handle];
+  const ar = lang === 'ar';
+  return u ? { title: `${ar ? u.ar : u.en} \u2068(${u.code.replace(/ /g, "\u00A0")})\u2069`, desc: ar ? u.dAr : u.dEn, code: u.code } : { title: lensName(l, lang), desc: ar ? l.descAr : l.descEn, code: '' };
+};
+
+type Use = 'single' | 'progressive' | 'plano';
+type Step = 1 | 2 | 3 | 'manual';
+
+/** Frame shown at the top of the flow (photo, title, price). Read from the product the page already loaded. */
+function useFrame(handle?: string) {
+  const [p, setP] = useState<Product | null>(null);
   useEffect(() => {
-    if (!shake) return;
-    x.set(withSequence(withTiming(-6, { duration: 60 }), withTiming(6, { duration: 80 }), withTiming(-4, { duration: 80 }), withTiming(0, { duration: 60 })));
-  }, [shake, x]);
-  const sh = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+    if (!handle) return;
+    let alive = true;
+    fetchProduct(handle, getLang() === 'ar' ? 'AR' : 'EN').then((x) => { if (alive) setP(x); }).catch(() => {});
+    return () => { alive = false; };
+  }, [handle]);
+  return p;
+}
+
+function FrameRow({ p }: { p: Product | null }) {
+  const { lang } = useI18n();
+  const { row } = useDir();
+  if (!p) return <View style={[st.frame, { height: 69 }]} />;
+  const cur = currencyLabel(p.priceRange.minVariantPrice.currencyCode, lang === 'ar' ? 'ar' : 'en');
   return (
-    <View style={{ flexDirection: row, alignItems: 'center', gap: 12 }} accessibilityRole="header" accessibilityLabel={`${s('stepN', { n })}. ${title}`}>
-      <Animated.View style={[st.num, done && { backgroundColor: colors.success }, sh]}>
-        {done ? <Ionicons name="checkmark" size={16} color={colors.card} /> : <Text style={st.numTxt}>{n}</Text>}
-      </Animated.View>
-      <View style={{ flex: 1 }}>
-        <T style={{ color: colors.muted, fontSize: 12 }}>{s('stepN', { n })}</T>
-        <T style={{ fontFamily: font.black, fontSize: 16 }}>{title}</T>
-        {!!sub && <T style={{ color: colors.muted, fontSize: 12 }}>{sub}</T>}
+    <View style={[st.frame, { flexDirection: row }]} testID="lens-frame">
+      <View style={st.thumb}>{p.featuredImage?.url ? <Image source={{ uri: sized(p.featuredImage.url, 200) }} style={{ width: '86%', height: '86%' }} contentFit="contain" /> : null}</View>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 14, lineHeight: 20, color: colors.ink, textAlign: lang === 'ar' ? 'right' : 'left', writingDirection: /[\u0600-\u06FF]/.test(p.title) ? 'rtl' : 'ltr' }}>{p.title}</Text>
+        {p.mm ? <View style={{ flexDirection: row }}><SizePill mm={p.mm} /></View> : !!p.vendor && <T style={{ fontSize: 13, color: colors.muted }}>{p.vendor}</T>}
       </View>
+      <Pr amount={money(p.priceRange.minVariantPrice).replace(/[^\d.]/g, '') || p.priceRange.minVariantPrice.amount} cur={cur} />
     </View>
   );
 }
 
-function LensPickerImpl({ addons, value, onChange, productHandle, error, errorTick }: Props) {
-  const { lang, row, rtl } = useI18n();
+function LensFlow({ open, onClose, addons, value, onChange, productHandle, error, startAt }: Props & { open: boolean; onClose: () => void; startAt: Step }) {
+  const { lang } = useI18n();
+  const { row } = useDir();
   const s = useS();
+  const insets = useSafeAreaInsets();
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const ar = lang === 'ar';
+  const frame = useFrame(open ? productHandle : undefined);
+  const [step, setStep] = useState<Step>(startAt);
+  const [use, setUse] = useState<Use>(value.rx === 'no' ? 'plano' : 'single');
+  const [mErr, setMErr] = useState(false);
+
   const list = allLenses().filter((l) => addons?.[l.handle] !== undefined).sort((a, b) => (addons?.[a.handle]?.price ?? 1e9) - (addons?.[b.handle]?.price ?? 1e9));
   const failed = !!addons && list.every((l) => !addons[l.handle]);
+  const curCode = frame?.priceRange.minVariantPrice.currencyCode ?? activeStore().currency;
+  const cur = currencyLabel(curCode, ar ? 'ar' : 'en');
+  const framePrice = frame ? Number(frame.priceRange.minVariantPrice.amount) : 0;
+  const lensPrice = value.lens ? addons?.[value.lens.handle]?.price ?? 0 : 0;
+  const fmtN = (n: number) => (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, '');
+  const total = fmtN(framePrice + (step === 1 ? 0 : lensPrice));
+  const note = step === 1 || !value.lens ? (ar ? 'الإطار · اختر العدسات' : 'Frame · choose lenses') : ar ? `الإطار ${fmtN(framePrice)} + العدسات ${fmtN(lensPrice)}` : `Frame ${fmtN(framePrice)} + lenses ${fmtN(lensPrice)}`;
+  const totalSteps = use === 'plano' ? 2 : 3;
 
   const pickRx = async () => {
     try {
       const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
-      if (!r.canceled && r.assets[0]) onChange({ ...value, rxUri: r.assets[0].uri });
+      if (!r.canceled && r.assets[0]) onChange({ ...value, rx: 'yes', rxMode: 'photo', rxUri: r.assets[0].uri });
     } catch { Alert.alert(s('photosFail')); }
   };
-  const openSite = () => {
-    if (!productHandle) return;
-    WebBrowser.openBrowserAsync(`${SITE.base}/products/${productHandle}`).catch(() => {});
-  };
-  const ynLabel = (k: 'yes' | 'later' | 'no') => (k === 'yes' ? s('rxYes') : k === 'later' ? (ar ? 'أرسلها لاحقاً' : 'Send it later') : s('rxNo'));
-  const radioIcon = (on: boolean, color = colors.black) => <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? color : colors.muted} />;
+  const openSite = () => { if (productHandle) WebBrowser.openBrowserAsync(`${SITE.base}/products/${productHandle}`).catch(() => {}); };
+  const back = () => { if (step === 'manual') setStep(3); else if (step === 3) setStep(2); else if (step === 2) setStep(1); else onClose(); };
 
-  const pick = (l: Lens) => onChange({ ...value, lens: l });
+  const next = () => {
+    if (step === 1) {
+      if (use === 'progressive') { onClose(); nav.navigate('Booking'); return; }
+      if (use === 'plano') onChange({ ...value, rx: 'no', rxUri: null, rxMode: 'photo' });
+      else if (value.rx === 'no') onChange({ ...value, rx: null });
+      setStep(2); return;
+    }
+    if (step === 2) {
+      if (!value.lens) return;
+      if (use === 'plano') { onClose(); return; }
+      setStep(3); return;
+    }
+    if (step === 'manual') {
+      if (manualRxIssue(value.manual ?? emptyManualRx())) { setMErr(true); return; }
+      onClose(); return;
+    }
+    if (!lensError(value, lang)) onClose();
+  };
+  const nextLabel = step === 1 && use === 'progressive' ? (ar ? 'احجز فحصاً في الفرع' : 'Book in a branch')
+    : (step === 2 && use === 'plano') || step === 3 || step === 'manual' ? (ar ? 'تم' : 'Done') : (ar ? 'التالي' : 'Next');
+  const nextOff = (step === 2 && !value.lens) || (step === 3 && !!lensError(value, lang));
+
+  const rxSel: 'photo' | 'type' | 'later' | 'test' | null = value.rx === 'yes' ? (value.rxMode === 'type' ? 'type' : 'photo') : value.rx === 'later' ? (value.rxUri === 'eye-test' ? 'test' : 'later') : null;
 
   return (
-    <View style={st.box}>
-      {/* Step 1: lens package (owner rule: lens before prescription). Same online-exclusive prices as the website. */}
-      <StepHead n={1} title={s('lensStep1')} sub={ar ? 'أسعار حصرية أونلاين، نفس أسعار الموقع' : 'Online-exclusive prices, same as the website'} done={!!value.lens} shake={errorTick} />
-      {!addons && <View style={st.loading}><ActivityIndicator color={colors.red} /></View>}
-      {failed && (
-        <View style={{ gap: 8 }}>
-          <T style={{ color: colors.muted, fontSize: 14 }}>{s('lensLoadFail')}</T>
-          {productHandle ? <Button variant="ghost" icon="globe-outline" title={s('openSite')} onPress={openSite} /> : null}
-        </View>
-      )}
-      {addons && !failed && (
-        <View accessibilityRole="radiogroup" accessibilityLabel={s('lensStep1')} style={{ gap: 8 }}>
-          {list.map((l) => {
-            const a = addons[l.handle];
-            const on = value.lens?.handle === l.handle;
-            const price = a?.price;
-            const cur = currencyLabel(a?.product.priceRange.minVariantPrice.currencyCode ?? activeStore().currency, ar ? 'ar' : 'en');
-            return (
-              <Pressable key={l.handle} testID="lens-option" disabled={!a} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: !a }}
-                accessibilityLabel={`${lensName(l, lang)}${a ? `, ${price} ${cur}` : ''}. ${ar ? l.descAr : l.descEn}`}
-                onPress={() => pick(l)}
-                style={[st.lens, { flexDirection: row, opacity: a ? 1 : 0.4 }, on && st.lensOn]}>
-                {radioIcon(on)}
-                <View style={{ flex: 1, gap: 2 }}>
-                  <View style={{ flexDirection: row, alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <T style={{ fontFamily: font.bold, fontSize: 14 }}>{lensName(l, lang)}</T>
-                    {RECOMMENDED_LENS === l.handle && <View style={st.tag}><Text style={st.tagTxt}>{s('lensPopular')}</Text></View>}
-                  </View>
-                  {!!(ar ? l.descAr : l.descEn) && <T style={{ color: colors.muted, fontSize: 12 }}>{ar ? l.descAr : l.descEn}</T>}
-                  <Text style={{ fontFamily: font.bold, fontSize: 11, color: colors.goldInk }}>{ar ? 'سعر حصري أونلاين' : 'Online exclusive'}</Text>
-                </View>
-                {a ? <Text style={{ fontFamily: font.black, color: colors.text, writingDirection: rtl ? 'rtl' : 'ltr' }}>{price} {cur}</Text> : null}
-              </Pressable>
-            );
-          })}
-          <Pressable accessibilityRole="link" accessibilityLabel={s('lensDiff')} onPress={() => nav.navigate('LensGuide')} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-            <Text style={{ fontFamily: font.bold, fontSize: 14, color: colors.black, textDecorationLine: 'underline' }}>{s('lensDiff')}</Text>
-          </Pressable>
-        </View>
-      )}
+    <Modal visible={open} animationType="slide" presentationStyle="fullScreen" onRequestClose={back} statusBarTranslucent>
+      <View style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: insets.top }} testID="lens-flow">
+        <AppBar title={s('lensTitle')} onBack={back} right={<IconButton name="x" onPress={onClose} label={ar ? 'إغلاق' : 'Close'} testID="lens-close" />} />
+        {step !== 'manual' ? <FrameRow p={frame} /> : null}
+        <ScrollView contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+          {step === 1 && (<>
+            <StepTop step={1} total={totalSteps} title={ar ? 'لماذا تحتاج النظارة؟' : 'What do you need the glasses for?'} sub={ar ? 'العدسات تُختار قبل الوصفة. اختيار واحد يكفي' : 'Lenses come before the prescription. One choice is enough'} />
+            <View accessibilityRole="radiogroup" style={st.opts}>
+              <Opt testID="lens-use-single" on={use === 'single'} onPress={() => setUse('single')} title={ar ? 'نظر واحد' : 'Single vision'} desc={ar ? 'للبعد أو للقرب. الأكثر شيوعاً' : 'For distance or reading. The most common'} />
+              <Opt testID="lens-use-progressive" on={use === 'progressive'} onPress={() => setUse('progressive')} title={ar ? 'متعددة البؤر (بروجرسيف)' : 'Progressive'}
+                side={<OptTag on={use === 'progressive'} text={ar ? 'متوفرة في الفروع' : 'In branches'} />} desc={ar ? 'للبعد والقرب في عدسة واحدة. تُطلب وتُقاس في الفرع' : 'Distance and near in one lens. Ordered and measured in a branch'} />
+              <Opt testID="lens-use-plano" on={use === 'plano'} onPress={() => setUse('plano')} title={ar ? 'بدون قوة' : 'No power'} desc={ar ? 'عدسات شفافة للحماية أو للمظهر' : 'Clear lenses for protection or style'} />
+            </View>
+            <View style={{ paddingHorizontal: gutter, marginTop: 16 }}>
+              <Ban icon="chat" text={ar ? `غير متأكد؟ راسلنا على واتساب \u2068${CONTACT.hotlineDisplay}\u2069` : `Not sure? Message us on WhatsApp \u2068${CONTACT.hotlineDisplay}\u2069`}
+                onPress={() => { whatsapp(ar ? 'مرحباً، أحتاج مساعدة في اختيار العدسات' : 'Hello, I need help choosing lenses').catch(() => {}); }} />
+            </View>
+          </>)}
 
-      {feature('insurance') && showInsuranceCheck ? (
-        <Pressable accessibilityRole="link" onPress={() => nav.navigate('Insurance')} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
-          accessibilityLabel={ar ? 'تدفع بالتأمين؟ تحقق من تغطيتك' : 'Paying with insurance? Check your cover'}>
-          <Text style={{ fontFamily: font.bold, fontSize: 14, color: colors.black, textDecorationLine: 'underline' }}>{ar ? 'تدفع بالتأمين؟ تحقق من تغطيتك' : 'Paying with insurance? Check your cover'}</Text>
-        </Pressable>
-      ) : null}
+          {step === 2 && (<>
+            <StepTop step={2} total={totalSteps} title={ar ? 'اختر باقة العدسات' : 'Choose your lens package'} extra={<WebTag text={ar ? 'حصري أونلاين' : 'Online exclusive'} />}
+              sub={use === 'plano' ? (ar ? 'بدون قوة · السعر للزوج' : 'No power · price per pair') : (ar ? 'نظر واحد · السعر للزوج' : 'Single vision · price per pair')} />
+            {!addons && <View style={st.loading}><ActivityIndicator color={colors.red} /></View>}
+            {failed && (
+              <View style={{ gap: 8, paddingHorizontal: gutter, marginTop: 16 }}>
+                <Ban icon="alert" tone="warn" text={s('lensLoadFail')} />
+                {productHandle ? <Button variant="secondary" icon="globe-outline" title={s('openSite')} onPress={openSite} /> : null}
+              </View>
+            )}
+            {addons && !failed && (
+              <View accessibilityRole="radiogroup" accessibilityLabel={s('lensStep1')} style={st.opts}>
+                {list.map((l) => {
+                  const a = addons[l.handle];
+                  const on = value.lens?.handle === l.handle;
+                  const u = lensUi(l, lang);
+                  return (
+                    <Opt key={l.handle} testID="lens-option" on={on} disabled={!a} onPress={() => onChange({ ...value, lens: l })} title={u.title} desc={u.desc}
+                      label={`${u.title}${a ? `, ${a.price} ${cur}` : ''}. ${u.desc}`}
+                      side={a ? <Pr amount={fmtN(a.price)} cur={cur} color={on ? '#FFFFFF' : colors.ink} /> : null}>
+                      {RECOMMENDED_LENS === l.handle ? <View style={{ flexDirection: row, marginTop: 6 }}><OptTag on={on} text={s('lensPopular')} /></View> : null}
+                    </Opt>
+                  );
+                })}
+                <TextLink tone="black" title={s('lensDiff')} onPress={() => { onClose(); nav.navigate('LensGuide'); }} />
+              </View>
+            )}
+          </>)}
 
-      {/* Step 2: prescription yes / no, after the lens. */}
-      {!!value.lens && (<>
-        <View style={st.sep} />
-        <StepHead n={2} title={s('lensStep2')} done={value.rx != null} shake={errorTick} />
-        <View accessibilityRole="radiogroup" accessibilityLabel={s('lensStep2')} style={{ flexDirection: row, gap: 8, flexWrap: 'wrap' }}>
-          {(['yes', 'later', 'no'] as const).map((k) => {
-            const on = value.rx === k;
-            return (
-              <Pressable key={k} testID={`rx-${k}`} accessibilityLabel={ynLabel(k)} accessibilityRole="radio" accessibilityState={{ checked: on }}
-                onPress={() => onChange(k === 'yes' ? { ...value, rx: 'yes' } : { ...value, rx: k, rxUri: null })}
-                style={[st.yn, { flexDirection: row }, on && { backgroundColor: colors.black, borderColor: colors.black }]}>
-                <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={18} color={on ? colors.card : colors.muted} />
-                <Text style={{ fontFamily: font.bold, color: on ? colors.card : colors.text }}>{ynLabel(k)}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        {value.rx === 'no' && (
-          <Pressable accessibilityRole="link" accessibilityLabel={s('noRxHelp')} onPress={() => nav.navigate('Booking')} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <T style={{ fontSize: 14, color: colors.muted }}>{s('noRxHelp')} <Text style={{ fontFamily: font.bold, color: colors.black, textDecorationLine: 'underline' }}>{s('bookTest')}</Text></T>
-          </Pressable>
-        )}
-      </>)}
+          {step === 3 && (<>
+            <StepTop step={3} total={3} title={ar ? 'وصفتك الطبية' : 'Your prescription'} sub={ar ? 'الوصفة لا توقف طلبك. اختر ما يناسبك' : 'Your prescription never holds up your order. Pick what suits you'} />
+            <View accessibilityRole="radiogroup" style={st.opts}>
+              <Opt testID="rx-yes" on={rxSel === 'photo'} icon="upload" onPress={() => { void pickRx(); }} title={value.rxUri && rxSel === 'photo' ? s('rxAttached') : (ar ? 'ارفع صورة الوصفة' : 'Upload a photo of it')}
+                desc={ar ? 'صورة واضحة من الجوال تكفي' : 'A clear phone photo is enough'}>
+                {rxSel === 'photo' && value.rxUri ? <Image source={value.rxUri} style={st.rxImg} contentFit="cover" /> : null}
+              </Opt>
+              <Opt testID="rx-mode-type" on={rxSel === 'type'} icon="edit" onPress={() => { onChange({ ...value, rx: 'yes', rxMode: 'type', rxUri: null, manual: value.manual ?? emptyManualRx() }); setStep('manual'); }}
+                title={ar ? 'أدخل القياسات' : 'Type the numbers'} desc={ar ? 'يمين ويسار: SPH و CYL و AXIS و PD' : 'Right and left: SPH, CYL, AXIS and PD'} />
+              <Opt testID="rx-later" on={rxSel === 'later'} icon="clock" onPress={() => onChange({ ...value, rx: 'later', rxUri: null })} title={ar ? 'أرسلها لاحقاً' : 'Send it later'}
+                desc={ar ? 'أكمل طلبك الآن وأرسل الوصفة عبر واتساب أو من حسابك. نبدأ التصنيع عند استلامها' : 'Order now and send the prescription on WhatsApp or from your account. We start making the lenses when it arrives'}>
+                {rxSel === 'later' ? (
+                  <Pressable onPress={() => { whatsapp(ar ? 'مرحباً، أرسل لكم وصفتي الطبية لطلب النظارة' : 'Hello, here is my prescription for my glasses order').catch(() => {}); }} accessibilityRole="button" style={{ flexDirection: row, marginTop: 8 }}>
+                    <OptTag on text={CONTACT.hotlineDisplay} icon="chat" />
+                  </Pressable>
+                ) : null}
+              </Opt>
+              <Opt testID="rx-test" on={rxSel === 'test'} icon="eye" onPress={() => onChange({ ...value, rx: 'later', rxUri: 'eye-test' })} title={ar ? 'افحص نظرك مجاناً في الفرع' : 'Free eye test in a branch'}
+                desc={ar ? 'احجز موعداً ونكمل طلبك بنتيجة الفحص' : 'Book a slot and we complete your order with the result'}>
+                {rxSel === 'test' ? <Pressable onPress={() => { onClose(); nav.navigate('Booking'); }} accessibilityRole="button" style={{ flexDirection: row, marginTop: 8 }}><OptTag on text={s('bookTest')} icon="cal" /></Pressable> : null}
+              </Opt>
+            </View>
+            {!!error && lensError(value, lang) ? <View style={{ paddingHorizontal: gutter, marginTop: 12 }}><Ban icon="alert" tone="warn" text={error} /></View> : null}
+            {rxSel === 'photo' ? <View style={{ paddingHorizontal: gutter, marginTop: 12 }}><Ban icon="chat" text={s('rxViaWa')} /></View> : null}
+          </>)}
 
-      {value.rx === 'yes' && (
-        <View accessibilityRole="radiogroup" style={{ flexDirection: row, gap: 8 }}>
-          {(['photo', 'type'] as const).map((m) => {
-            const on = (value.rxMode ?? 'photo') === m;
-            const label = m === 'photo' ? (ar ? 'ارفع صورة الوصفة' : 'Upload a photo') : (ar ? 'أدخل القياسات' : 'Type the numbers');
-            return (
-              <Pressable key={m} testID={`rx-mode-${m}`} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={label}
-                onPress={() => onChange({ ...value, rxMode: m, manual: m === 'type' ? value.manual ?? emptyManualRx() : value.manual })}
-                style={[st.yn, { flexDirection: row }, on && { borderColor: colors.red }]}>
-                <Ionicons name={m === 'photo' ? 'camera-outline' : 'create-outline'} size={18} color={on ? colors.red : colors.muted} />
-                <Text style={{ fontFamily: font.bold, color: on ? colors.red : colors.text }}>{label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-      {value.rx === 'yes' && value.rxMode === 'type' && (
-        <ManualRxForm value={value.manual ?? emptyManualRx()} onChange={(m) => onChange({ ...value, manual: m })}
-          issueField={error ? manualRxIssue(value.manual ?? emptyManualRx())?.field ?? null : null} />
-      )}
-      {value.rx === 'yes' && value.rxMode !== 'type' && (
-        <View style={{ gap: 8 }}>
-          <Pressable accessibilityLabel={value.rxUri ? s('rxAttached') : s('rxAttach')} onPress={pickRx} style={[st.rxBtn, { flexDirection: row }]} accessibilityRole="button">
-            {value.rxUri ? <Image source={value.rxUri} style={st.rxImg} contentFit="cover" /> : <Ionicons name="camera-outline" size={22} color={colors.black} />}
-            <T style={{ flex: 1, fontFamily: font.medium, fontSize: 14 }}>{value.rxUri ? s('rxAttached') : s('rxAttach')}</T>
-          </Pressable>
-          <View style={[st.note, { flexDirection: row }]}>
-            <Ionicons name="logo-whatsapp" size={18} color={colors.black} />
-            <T style={{ flex: 1, fontSize: 14 }}>{s('rxViaWa')}</T>
+          {step === 'manual' && (<>
+            <StepTop step={3} total={3} title={ar ? 'أدخل قياسات الوصفة' : 'Enter your prescription'} sub={ar ? 'انقلها كما هي مكتوبة في وصفتك' : 'Copy them exactly as written on your prescription'} />
+            <View style={{ paddingHorizontal: gutter, marginTop: 16 }}>
+              <ManualRxForm value={value.manual ?? emptyManualRx()} onChange={(m) => { setMErr(false); onChange({ ...value, rx: 'yes', rxMode: 'type', manual: m }); }}
+                issueField={mErr || error ? manualRxIssue(value.manual ?? emptyManualRx())?.field ?? null : null} />
+            </View>
+          </>)}
+        </ScrollView>
+        <Bar pad={insets.bottom}>
+          <View style={{ flexDirection: row, alignItems: 'center', gap: 12 }}>
+            <BarTotal label={ar ? 'الإجمالي' : 'Total'} amount={total} cur={cur} note={note} />
+            <Button testID="lens-next" title={nextLabel} onPress={next} disabled={nextOff} style={{ minWidth: 164 }} />
           </View>
-        </View>
-      )}
-      {value.rx === 'later' && (
-        <Pressable accessibilityRole="button" onPress={() => { whatsapp(ar ? 'مرحباً، أرسل لكم وصفتي الطبية لطلب النظارة' : 'Hello, here is my prescription for my glasses order').catch(() => {}); }}
-          accessibilityLabel={ar ? `أرسل الوصفة لاحقاً على واتساب ${CONTACT.hotlineDisplay}` : `Send the prescription later on WhatsApp ${CONTACT.hotlineDisplay}`}
-          style={[st.note, { flexDirection: row }]}>
-          <Ionicons name="logo-whatsapp" size={18} color={colors.success} />
-          <T style={{ flex: 1, fontSize: 14 }}>{ar ? `أكمل الطلب الآن وأرسل الوصفة لاحقاً على واتساب \u2068${CONTACT.hotlineDisplay}\u2069 قبل تجهيز العدسات` : `Order now and send your prescription later on WhatsApp \u2068${CONTACT.hotlineDisplay}\u2069 before we make the lenses`}</T>
-        </Pressable>
-      )}
-      {value.rx === 'no' && <T style={{ color: colors.muted, fontSize: 14 }}>{s('rxPlain')}</T>}
+        </Bar>
+      </View>
+    </Modal>
+  );
+}
 
-      {!!error && (
-        <View testID="lens-error" accessibilityRole="alert" accessibilityLiveRegion="polite" style={[st.err, { flexDirection: row }]}>
-          <Ionicons name="alert-circle" size={18} color={colors.red} />
+function LensPickerImpl(props: Props) {
+  const { addons, value, error, errorTick } = props;
+  const { lang } = useI18n();
+  const { row } = useDir();
+  const s = useS();
+  const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
+  const ar = lang === 'ar';
+  const [open, setOpen] = useState(false);
+  const [startAt, setStartAt] = useState<Step>(1);
+  const [run, setRun] = useState(0); // remounts the flow at its start step each time it opens
+  // The page's add button with an incomplete choice opens the flow at the missing step (state adjusted while rendering).
+  const [seenTick, setSeenTick] = useState(errorTick);
+  if (errorTick !== seenTick) {
+    setSeenTick(errorTick);
+    if (errorTick) { setStartAt(value.lens ? (value.rx === 'yes' && value.rxMode === 'type' ? 'manual' : 3) : 1); setRun((n) => n + 1); setOpen(true); }
+  }
+  const cur = currencyLabel(activeStore().currency, ar ? 'ar' : 'en');
+  const prices = Object.values(addons ?? {}).map((a) => a?.price).filter((n): n is number => typeof n === 'number');
+  const from = prices.length ? Math.min(...prices) : null;
+  const done = !lensError(value, lang);
+  const rxLine = value.rx === 'yes' ? (value.rxMode === 'type' ? (ar ? 'الوصفة: مُدخلة يدوياً' : 'Prescription: typed in') : (ar ? 'الوصفة: صورة' : 'Prescription: photo'))
+    : value.rx === 'later' ? (value.rxUri === 'eye-test' ? (ar ? 'الوصفة: بعد فحص النظر في الفرع' : 'Prescription: after a branch eye test') : (ar ? 'الوصفة: أرسلها لاحقاً' : 'Prescription: send later'))
+      : value.rx === 'no' ? (ar ? 'بدون قوة' : 'No power') : null;
+  const go = () => { setStartAt(value.lens ? (value.rx ? 3 : 2) : 1); setRun((n) => n + 1); setOpen(true); };
+  return (
+    <View style={st.sum} testID="lens-summary">
+      <View style={{ flexDirection: row, alignItems: 'center', gap: 12 }}>
+        <IconDisc name="glasses" size={44} />
+        <View style={{ flex: 1 }}>
+          <T style={{ fontFamily: font.bold, fontSize: 16, color: colors.ink }}>{value.lens ? lensUi(value.lens, lang).title : s('lensTitle')}</T>
+          <T style={{ fontSize: 13, color: colors.muted }}>{value.lens ? rxLine ?? s('lensStep2') : from != null ? (ar ? `العدسات الطبية من ${from} ${cur} · حصري أونلاين` : `Prescription lenses from ${cur} ${from} · online exclusive`) : s('lensStep1')}</T>
+        </View>
+        {done ? <Ic name="check" size={22} color={colors.success} /> : null}
+      </View>
+      <Button testID="lens-open" small variant={done ? 'secondary' : 'primary'} title={done ? (ar ? 'تعديل العدسات' : 'Edit lenses') : value.lens ? s('needRxBtn') : (ar ? 'اختر العدسات' : 'Choose lenses')} onPress={go} />
+      {!!error && !open && (
+        <View testID="lens-error" accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ flexDirection: row, gap: 8, alignItems: 'center' }}>
+          <Ic name="alert" size={18} color={colors.red} />
           <T style={{ flex: 1, fontSize: 14, fontFamily: font.bold, color: colors.red }}>{error}</T>
         </View>
       )}
-
-      <View style={[st.note, { flexDirection: row }]}>
-        <Ionicons name="pricetag-outline" size={18} color={colors.black} />
-        <T style={{ flex: 1, fontSize: 14 }}>{s('lensPriceNote')}</T>
-      </View>
+      {feature('insurance') && showInsuranceCheck ? (
+        <TextLink tone="black" title={ar ? 'تدفع بالتأمين؟ تحقق من تغطيتك' : 'Paying with insurance? Check your cover'} onPress={() => nav.navigate('Insurance')} />
+      ) : null}
+      <LensFlow key={run} {...props} open={open} onClose={() => setOpen(false)} startAt={startAt} />
     </View>
   );
 }
 
 const st = StyleSheet.create({
-  box: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 12, marginTop: 8 },
-  num: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' },
-  numTxt: { fontFamily: font.black, fontSize: 14, color: colors.card },
-  loading: { minHeight: 56, alignItems: 'center', justifyContent: 'center' },
-  sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line, marginVertical: 2 },
-  yn: { flex: 1, minHeight: 48, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.card },
-  rxBtn: { minHeight: 56, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.black, borderRadius: radius.sm, padding: 12, alignItems: 'center', gap: 12 },
-  rxImg: { width: 44, height: 44, borderRadius: 8 },
-  lens: { minHeight: 56, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.sm, padding: 12, alignItems: 'center', gap: 12 },
-  lensOn: { borderColor: colors.black, backgroundColor: colors.surfaceAlt },
-  tag: { paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
-  tagTxt: { fontFamily: font.bold, fontSize: 11, color: colors.black },
-  note: { alignItems: 'center', gap: 8, backgroundColor: colors.surfaceAlt, borderRadius: radius.sm, padding: 12 },
-  err: { alignItems: 'center', gap: 8, backgroundColor: colors.redSoft, borderRadius: radius.sm, padding: 12 },
+  sum: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 12, marginTop: 8 },
+  frame: { alignItems: 'center', gap: 12, paddingHorizontal: gutter, paddingVertical: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
+  thumb: { width: 64, height: 48, borderRadius: 10, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  opts: { gap: 8, paddingHorizontal: gutter, marginTop: 16 },
+  loading: { minHeight: 120, alignItems: 'center', justifyContent: 'center' },
+  rxImg: { width: 56, height: 56, borderRadius: 8, marginTop: 8 },
 });
 
 export const LensPicker = memo(LensPickerImpl);

@@ -1,31 +1,32 @@
-// Eye-test / hearing-test booking. Posts to the booking Apps Script (EXPO_PUBLIC_BOOKING_URL), which sends the
-// WhatsApp confirmation. When the env is unset or the request fails, a prefilled WhatsApp message is used instead.
+// Eye-test / hearing-test booking (design app 34 + 34b). Posts to the booking Apps Script (EXPO_PUBLIC_BOOKING_URL), which
+// sends the WhatsApp confirmation. When the env is unset or the request fails, a prefilled WhatsApp message is used instead.
 import React, { useEffect, useMemo, useState } from 'react';
-import { Keyboard, Platform, ScrollView, View } from 'react-native';
+import { Keyboard, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Ionicons from '../kit/Ion';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { colors, font, radius } from '../theme';
+import { colors, font, gutter, radius } from '../theme';
 import { useI18n } from '../i18n';
-import { Button, Chip, T, BrandSwitch } from '../ui';
-import { BranchType, branchName, findBranch } from '../branches';
-import { whatsapp } from '../links';
+import { useDir } from '../discovery/dir';
+import { Button, Chip, IconButton, T, TextLink } from '../ui';
+import { BranchType, branchName, cityName, findBranch } from '../branches';
+import { directions, whatsapp } from '../links';
 import { useNearest } from '../useNearest';
 import { useAuth } from '../auth';
 import type { RootParams } from '../types';
-import { ScreenHeader, tap, useL } from '../account/kit';
+import { ScreenHeader, useL } from '../account/kit';
 import { scheduleBookingReminder } from '../account/reminders';
 import { bookingEnabled, postBooking } from '../central/api';
-import { BranchPicker } from '../central/BranchPicker';
 import { fmt12, ksaDate, ksaNow, slotsFor } from '../central/hours';
-import { Card, Field, Note, Success } from '../central/parts';
 import { displayMobile, validName } from '../central/phone';
 import { HEARING, activeCountry } from '../config';
 import { normalizeMobileFor } from '../country/phone';
 import { DAYS, useC } from '../central/strings';
+import { Ic, Ban, Bar, Chk, IconDisc, Inp, Lbl, NUM, NumHead, Opt, PhotoHero, SearchPill } from '../ui/new-b/kit';
+import { MONTHS } from '../ui/new-b/dates';
 
 const toMin = (s: string) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+const EXAM = require('../../assets/design-b/exam-room.jpg');
 
 // Android: keep the focused field above the keyboard (same approach as Cart). iOS uses automaticallyAdjustKeyboardInsets.
 function useKbHeight() {
@@ -42,17 +43,19 @@ function useKbHeight() {
 export default function BookingScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const route = useRoute<RouteProp<RootParams, 'Booking'>>();
-  const { t, row, rtl, lang } = useI18n();
+  const { t, rtl, lang } = useI18n();
+  const { row, flip } = useDir();
   const L = useL();
   const c = useC();
   const auth = useAuth();
   const insets = useSafeAreaInsets();
   const kb = useKbHeight();
-  const bottomPad = kb > 0 ? kb + 24 : insets.bottom + 24;
   const initial = findBranch(route.params?.branch);
   const [type, setType] = useState<BranchType>(HEARING ? initial?.type ?? 'optical' : 'optical');
-  const { list } = useNearest(type);
+  const { list, status } = useNearest(type);
   const [code, setCode] = useState<string | null>(initial && (HEARING || initial.type === 'optical') ? initial.code : null);
+  const [q, setQ] = useState('');
+  const [allOpen, setAllOpen] = useState(false);
   const [offset, setOffset] = useState(0);
   const [slot, setSlot] = useState<string | null>(null);
   const p = auth.profile;
@@ -64,6 +67,13 @@ export default function BookingScreen() {
   const [state, setState] = useState<{ k: 'form' } | { k: 'sending' } | { k: 'done'; ref?: string } | { k: 'failed' }>({ k: 'form' });
 
   const branch = list.find((b) => b.code === code) ?? list[0];
+  const shown = useMemo(() => {
+    const k = q.trim().toLowerCase();
+    const hit = k ? list.filter((b) => [b.name, b.nameAr, b.city, b.cityAr, b.addr, b.addrAr].join(' ').toLowerCase().includes(k)) : list;
+    if (allOpen || k) return hit;
+    const top = hit.slice(0, 2);
+    return branch && !top.some((b) => b.code === branch.code) ? [branch, ...top.slice(0, 1)] : top;
+  }, [list, q, allOpen, branch]);
 
   const [openedAt] = useState(() => Date.now()); // the day list is fixed when the screen opens
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => ({ offset: i, ...ksaDate(openedAt, i) })), [openedAt]);
@@ -72,7 +82,9 @@ export default function BookingScreen() {
     () => (branch ? slotsFor(branch, chosen.dow, { afterMin: offset === 0 ? ksaNow().minutes + 30 : undefined }) : []),
     [branch, chosen, offset],
   );
-  const dayLabel = (d: (typeof days)[number]) => (d.offset === 0 ? t('today') : d.offset === 1 ? t('tomorrow') : DAYS[lang][d.dow]);
+  const dayName = (d: (typeof days)[number]) => (d.offset === 0 ? t('today') : DAYS[lang][d.dow]);
+  const month = (iso: string) => MONTHS[lang === 'ar' ? 'ar' : 'en'][Number(iso.slice(5, 7)) - 1];
+  const longDate = `${DAYS[lang][chosen.dow]} ${chosen.date} ${month(chosen.iso)}`;
 
   const pickType = (k: BranchType) => { if (k === type) return; setType(k); setCode(null); setSlot(null); };
   const reset = () => { setSlot(null); setReminded(false); if (state.k !== 'form') setState({ k: 'form' }); };
@@ -85,8 +97,8 @@ export default function BookingScreen() {
     });
   };
 
-  const setReminder = () => {
-    if (!remind || !branch || !slot) return;
+  const setReminder = (force?: boolean) => {
+    if ((!remind && !force) || !branch || !slot) return;
     const at = new Date(chosen.midnight + toMin(slot) * 60000);
     scheduleBookingReminder(at, branchName(branch, rtl), fmt12(slot, rtl), lang).then(setReminded).catch(() => {});
   };
@@ -108,77 +120,156 @@ export default function BookingScreen() {
     if (r.ok) { setState({ k: 'done', ref: r.ref }); setReminder(); } else setState({ k: 'failed' });
   };
 
+  // 34b: booking confirmed.
   if (state.k === 'done' && branch && slot) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <ScreenHeader title={t('bookTitle')} onBack={() => nav.goBack()} />
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 24 }}>
-          <Success title={c('bkDone')} sub={c('bkDoneSub')}>
-            <T style={{ fontFamily: font.bold, textAlign: 'center' }}>{c('bkSummary', { b: branchName(branch, rtl), d: `${dayLabel(chosen)} ${chosen.date}`, t: fmt12(slot, rtl) })}</T>
-            {state.ref ? <T style={{ color: colors.muted, textAlign: 'center' }}>{c('bkRef', { r: state.ref })}</T> : null}
-            {reminded ? <T style={{ color: colors.success, fontSize: 12, textAlign: 'center' }}>{L('تم ضبط التذكير على هذا الجهاز', 'Reminder set on this phone')}</T> : null}
-            <Button title={c('bkDoneBtn')} onPress={() => nav.goBack()} style={{ alignSelf: 'stretch' }} />
-            <Button title={c('bkAnother')} variant="ghost" onPress={reset} style={{ alignSelf: 'stretch' }} />
-          </Success>
+      <View style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: insets.top }} testID="booking-done">
+        <View style={{ height: 56, flexDirection: row, alignItems: 'center', paddingHorizontal: 6 }}>
+          <IconButton name="x" onPress={() => nav.goBack()} label={L('إغلاق', 'Close')} />
+          <View style={{ flex: 1 }} />
+        </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: insets.bottom + 24, alignItems: 'stretch' }}>
+          <View style={{ alignItems: 'center', marginTop: 64 }}>
+            <View style={s.okDisc}><Ic name="check" size={34} color={colors.success} weight={2} /></View>
+            <T accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, lineHeight: 36, color: colors.ink, textAlign: 'center', marginTop: 24 }}>{L('تم حجز موعدك', 'Your slot is booked')}</T>
+            <T style={{ fontSize: 15, color: colors.muted, textAlign: 'center' }}>{L('يصلك التأكيد والتذكير على واتساب', 'Confirmation and a reminder come on WhatsApp')}</T>
+            {state.ref ? <T style={{ fontSize: 13, color: colors.muted, textAlign: 'center' }}>{c('bkRef', { r: state.ref })}</T> : null}
+          </View>
+          <View style={[s.card, { marginTop: 28 }]}>
+            <View style={[s.sumRow, { flexDirection: row }]}>
+              <IconDisc name="store" size={40} />
+              <View style={{ flex: 1 }}>
+                <T style={{ fontFamily: font.bold, fontSize: 16, color: colors.ink }}>{branchName(branch, rtl)}</T>
+                <T style={{ fontSize: 14, color: colors.muted }}>{cityName(branch, rtl)}</T>
+              </View>
+            </View>
+            <View style={s.hair} />
+            <View style={[s.sumRow, { flexDirection: row }]}>
+              <IconDisc name="cal" size={40} />
+              <View style={{ flex: 1 }}>
+                <T style={{ fontFamily: font.bold, fontSize: 16, color: colors.ink }}>{longDate}</T>
+                <T style={{ fontSize: 14, color: colors.muted }}>{fmt12(slot, rtl)}</T>
+              </View>
+            </View>
+          </View>
+          <Button testID="booking-directions" title={L('الاتجاهات', 'Directions')} icon="location-outline" onPress={() => { directions(branch).catch(() => {}); }} style={{ marginTop: 20 }} />
+          <Button title={reminded ? L('تم ضبط التذكير', 'Reminder set') : L('ذكّرني قبل الموعد', 'Remind me before')} icon={reminded ? 'checkmark' : 'calendar-outline'} variant="secondary"
+            disabled={reminded} onPress={() => setReminder(true)} style={{ marginTop: 10 }} />
+          <View style={{ alignItems: 'center', marginTop: 12 }}>
+            <Pressable onPress={() => { whatsapp(L(`مرحباً، أرغب بتعديل أو إلغاء موعدي في ${branchName(branch, true)} ${longDate} ${fmt12(slot, true)}`, `Hello, I would like to change or cancel my slot at ${branchName(branch, false)} ${longDate} ${fmt12(slot, false)}`)).catch(() => {}); }}
+              accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+              <Text style={{ fontFamily: font.bold, fontSize: 16, color: colors.red }}>{L('تعديل أو إلغاء الموعد', 'Change or cancel')}</Text>
+            </Pressable>
+            <Pressable onPress={reset} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+              <Text style={{ fontFamily: font.regular, fontSize: 14, color: colors.muted }}>{c('bkAnother')}</Text>
+            </Pressable>
+          </View>
         </ScrollView>
       </View>
     );
   }
 
+  const isSA = activeCountry() === 'SA';
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <ScreenHeader title={t('bookTitle')} onBack={() => nav.goBack()} />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: bottomPad }} keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets>
-        <T style={{ fontFamily: font.bold }} accessibilityRole="header">{c('bkType')}</T>
-        <View style={{ flexDirection: row, gap: 8 }}>
-          <Chip label={c('bkOptical')} icon="eye-outline" active={type === 'optical'} onPress={() => pickType('optical')} />
-          {HEARING && <Chip label={c('bkHearing')} icon="ear-outline" active={type === 'hearing'} onPress={() => pickType('hearing')} />}
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: kb > 0 ? kb + 24 : 24 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <PhotoHero source={EXAM} tag={L('مجاني', 'Free')} title={type === 'hearing' ? c('bkHearingFree') : L('فحص نظر في 15–20 دقيقة', 'Eye test in 15–20 minutes')} />
+        {HEARING ? (
+          <View style={{ flexDirection: row, gap: 8, marginTop: 16 }}>
+            <Chip label={c('bkOptical')} icon="eye-outline" active={type === 'optical'} onPress={() => pickType('optical')} />
+            <Chip label={c('bkHearing')} icon="ear-outline" active={type === 'hearing'} onPress={() => pickType('hearing')} />
+          </View>
+        ) : null}
+
+        <NumHead n={1} title={L('اختر الفرع', 'Choose the branch')} style={{ marginTop: 20 }} />
+        <View style={{ gap: 8, marginTop: 12 }}>
+          <SearchPill value={q} onChangeText={setQ} icon="pin" placeholder={L('ابحث بالحي أو المدينة', 'Search by district or city')}
+            action={L('موقعي', 'My location')} onAction={status === 'denied' ? () => { Linking.openSettings().catch(() => {}); } : () => setQ('')} />
+          <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
+            {shown.map((b) => (
+              <Opt key={b.code} testID="booking-branch" on={branch?.code === b.code} onPress={() => { setCode(b.code); reset(); }} title={branchName(b, rtl)}
+                desc={`${cityName(b, rtl)} · ${type === 'hearing' ? c('bkHearing') : L('فحص نظر مجاني', 'Free eye test')}${b.km != null ? ` · ${b.km < 10 ? b.km.toFixed(1) : Math.round(b.km)} ${c('km')}` : ''}`} />
+            ))}
+            {!shown.length ? <T style={{ color: colors.muted }}>{c('noBranches')}</T> : null}
+          </View>
+          {!allOpen && !q && list.length > 2 ? (
+            <View style={{ flexDirection: row }}><TextLink testID="booking-all" title={L(`كل الفروع الـ ${list.length}`, `All ${list.length} branches`)} onPress={() => setAllOpen(true)} /></View>
+          ) : null}
         </View>
 
-        <T style={{ fontFamily: font.bold }} accessibilityRole="header">{t('bookBranch')}</T>
-        <BranchPicker list={list} value={branch?.code ?? null} onChange={(k) => { setCode(k); reset(); }} placeholder={t('bookBranch')} />
-
-        <T style={{ fontFamily: font.bold, marginTop: 6 }} accessibilityRole="header">{t('bookDay')}</T>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, flexDirection: row }}>
-          {days.map((d) => <Chip key={d.offset} label={`${dayLabel(d)} ${d.date}`} active={offset === d.offset} onPress={() => { setOffset(d.offset); reset(); }} />)}
+        <NumHead n={2} title={L('اختر اليوم والوقت', 'Choose the day and time')} style={{ marginTop: 20 }} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -gutter, marginTop: 12, transform: flip ? [{ scaleX: -1 }] : undefined }}
+          contentContainerStyle={{ paddingHorizontal: gutter, gap: 8 }}>
+          {days.map((d) => {
+            const on = offset === d.offset;
+            return (
+              <Pressable key={d.offset} testID="booking-day" onPress={() => { setOffset(d.offset); setSlot(null); }} accessibilityRole="button" accessibilityState={{ selected: on }}
+                accessibilityLabel={`${dayName(d)} ${d.date}`} style={[s.day, on && s.dayOn, { transform: flip ? [{ scaleX: -1 }] : undefined }]}>
+                <T style={{ fontSize: 14, color: on ? '#FFFFFF' : colors.text, textAlign: 'center' }}>{dayName(d)}</T>
+                <Text style={[NUM, { fontFamily: font.bold, fontSize: 22, lineHeight: 28, color: on ? '#FFFFFF' : colors.ink }]}>{d.date}</Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
-
-        <T style={{ fontFamily: font.bold, marginTop: 6 }} accessibilityRole="header">{t('bookTime')}</T>
-        {slots.length === 0 ? <T style={{ color: colors.muted }}>{c('noSlots')}</T> : (
-          <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 8 }}>
-            {slots.map((sl) => <Chip key={sl} label={fmt12(sl, rtl)} active={slot === sl} onPress={() => setSlot(sl)} />)}
+        {slots.length === 0 ? <T style={{ color: colors.muted, marginTop: 12 }}>{c('noSlots')}</T> : (
+          <View style={[s.grid, { flexDirection: row }]}>
+            {slots.map((sl) => {
+              const on = slot === sl;
+              return (
+                <Pressable key={sl} testID="booking-slot" onPress={() => setSlot(sl)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={fmt12(sl, rtl)}
+                  style={[s.slot, on && { backgroundColor: colors.ink, borderColor: colors.ink }]}>
+                  <Text style={[NUM, { fontSize: 15, color: on ? '#FFFFFF' : colors.ink }]}>{fmt12(sl, rtl).replace(/\s?(ص|م|AM|PM)$/i, '')}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         )}
 
-        <Card style={{ marginTop: 6 }}>
-          <Field label={c('name')} value={name} onChangeText={setName} placeholder={c('namePh')} autoComplete="name" textContentType="name" error={errs.name} />
-          <Field label={c('mobile')} value={mobile} onChangeText={setMobile} placeholder={c('mobilePh')} keyboardType="phone-pad"
-            autoComplete="tel" textContentType="telephoneNumber" error={errs.mobile} />
-        </Card>
-
-        <View style={{ backgroundColor: colors.card, borderRadius: radius.md, padding: 14, flexDirection: row, alignItems: 'center', gap: 12 }}>
-          <Ionicons name={reminded ? 'notifications' : 'notifications-outline'} size={20} color={reminded ? colors.success : colors.red} />
-          <View style={{ flex: 1 }}>
-            <T style={{ fontFamily: font.bold }}>{L('ذكّرني قبل الموعد', 'Remind me before the appointment')}</T>
-            <T style={{ color: colors.muted, fontSize: 12 }}>{reminded ? L('تم ضبط التذكير على هذا الجهاز', 'Reminder set on this phone') : L('إشعار قبل موعدك بساعتين', 'A notification two hours before your slot')}</T>
-          </View>
-          <BrandSwitch value={remind} onValueChange={(v) => { tap(); setRemind(v); }}
-            accessibilityLabel={L('ذكّرني قبل الموعد', 'Remind me before the appointment')} />
+        <NumHead n={3} title={L('بياناتك', 'Your details')} style={{ marginTop: 20 }} />
+        <View style={{ gap: 6, marginTop: 12 }}>
+          <Lbl text={c('name')} />
+          <Inp testID="booking-name" value={name} onChangeText={setName} placeholder={c('namePh')} autoComplete="name" textContentType="name" bad={!!errs.name} accessibilityLabel={c('name')} />
+          {errs.name ? <T style={{ color: colors.red, fontSize: 13 }}>{errs.name}</T> : null}
         </View>
-
+        <View style={{ gap: 6, marginTop: 14 }}>
+          <Lbl text={c('mobile')} />
+          <Inp testID="booking-mobile" value={mobile} onChangeText={setMobile} placeholder={isSA ? '5X XXX XXXX' : c('mobilePh')} prefix={isSA ? '+966' : undefined} ltr keyboardType="phone-pad"
+            autoComplete="tel" textContentType="telephoneNumber" bad={!!errs.mobile} accessibilityLabel={c('mobile')} />
+          {errs.mobile ? <T style={{ color: colors.red, fontSize: 13 }}>{errs.mobile}</T> : null}
+        </View>
+        <View style={{ marginTop: 8 }}>
+          <Chk on={remind} onPress={() => setRemind((v) => !v)} label={L('ذكّرني قبل الموعد بساعتين', 'Remind me two hours before')} />
+        </View>
         {state.k === 'failed' ? (
-          <>
-            <Note icon="cloud-offline-outline" tone={colors.red} text={c('failedWa')} />
-            <Button title={c('sendWa')} icon="logo-whatsapp" onPress={() => { whatsapp(waText()).catch(() => {}); setReminder(); }} />
-          </>
-        ) : (
-          <Button style={{ marginTop: 4 }} title={!slot ? c('bkPickTime') : bookingEnabled() ? c('bkConfirm') : t('bookSend')}
-            icon={bookingEnabled() ? 'calendar' : 'logo-whatsapp'} disabled={!slot || !branch} loading={state.k === 'sending'} onPress={send} />
-        )}
-        <T style={{ textAlign: 'center', color: colors.muted, fontSize: 12 }}>{type === 'hearing' ? c('bkHearingFree') : c('bkFree')}</T>
-        <T style={{ textAlign: 'center', color: colors.muted, fontSize: 12 }}>{bookingEnabled() ? c('bkDoneSub') : c('bkWaNote')}</T>
+          <View style={{ gap: 10, marginTop: 12 }}>
+            <Ban icon="wifi" tone="warn" text={c('failedWa')} />
+            <Button title={c('sendWa')} icon="logo-whatsapp" variant="secondary" onPress={() => { whatsapp(waText()).catch(() => {}); setReminder(); }} />
+          </View>
+        ) : null}
+        <T style={{ textAlign: 'center', color: colors.muted, fontSize: 12, marginTop: 12 }}>{bookingEnabled() ? (type === 'hearing' ? c('bkHearingFree') : c('bkFree')) : c('bkWaNote')}</T>
       </ScrollView>
+      <Bar pad={kb > 0 ? 0 : insets.bottom}>
+        {branch ? (
+          <View style={{ flexDirection: row, justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+            <T numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.bold, fontSize: 14, color: colors.ink }}>{branchName(branch, rtl)}</T>
+            <T numberOfLines={1} style={{ fontSize: 14, color: colors.muted }}>{slot ? `${longDate} · ${fmt12(slot, rtl)}` : longDate}</T>
+          </View>
+        ) : null}
+        <Button testID="booking-confirm" title={!slot ? c('bkPickTime') : bookingEnabled() ? c('bkConfirm') : t('bookSend')}
+          icon={bookingEnabled() ? undefined : 'logo-whatsapp'} disabled={!slot || !branch} loading={state.k === 'sending'} onPress={send} />
+      </Bar>
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  day: { width: 62, height: 68, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line2, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  dayOn: { backgroundColor: colors.red, borderColor: colors.red },
+  grid: { flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  slot: { width: '22.8%', height: 44, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line2, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  card: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16 },
+  sumRow: { alignItems: 'center', gap: 14, paddingVertical: 16 },
+  hair: { height: 1, backgroundColor: colors.line },
+  okDisc: { width: 88, height: 88, borderRadius: 44, backgroundColor: colors.successBg, alignItems: 'center', justifyContent: 'center' },
+});
