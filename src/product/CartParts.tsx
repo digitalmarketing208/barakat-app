@@ -52,7 +52,7 @@ export function SwipeRow({ children, onRemove, disabled, label }: { children: Re
 
 /** Free-delivery progress with an animated fill; turns green with a tick when the threshold is reached. */
 export const FreeDeliveryBar = memo(function FreeDeliveryBar({ subtotal }: { subtotal: number }) {
-  const { t, row } = useI18n();
+  const { row, lang } = useI18n();
   const cs = useCS();
   const goal = CONTACT.freeDeliveryOver;
   const left = Math.max(0, goal - subtotal);
@@ -69,10 +69,10 @@ export const FreeDeliveryBar = memo(function FreeDeliveryBar({ subtotal }: { sub
     <View testID="cart-free-bar" style={p.fd} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: goal, now: Math.min(goal, Math.round(subtotal)) }}>
       <View style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
         {done
-          ? <Animated.View key="ok" entering={ZoomIn.springify().damping(10)}><Ionicons name="checkmark-circle" size={20} color={colors.success} /></Animated.View>
+          ? <Animated.View key="ok" entering={ZoomIn.springify().damping(10)}><Ionicons name="checkmark" size={18} color={colors.success} /></Animated.View>
           : <Ionicons name="cube-outline" size={20} color={colors.text} />}
         <T style={{ flex: 1, fontFamily: font.bold, fontSize: 14, color: done ? colors.success : colors.text }}>
-          {done ? t('freeDeliveryDone') : cs('freeLeft', { n: Math.ceil(left) })}
+          {done ? (lang === 'ar' ? 'حصلت على التوصيل المجاني' : 'You get free delivery') : cs('freeLeft', { n: Math.ceil(left) })}
         </T>
       </View>
       <View style={[p.track, { flexDirection: row }]}>
@@ -108,8 +108,8 @@ export const MiniCard = memo(function MiniCard({ product, cta, icon, busy, onCta
 
 const p = StyleSheet.create({
   under: { backgroundColor: colors.red, borderRadius: radius.md, justifyContent: 'center', paddingHorizontal: 22 },
-  fd: { ...border, backgroundColor: colors.card, borderRadius: radius.md, padding: 14, gap: 10 },
-  track: { height: 10, borderRadius: 5, backgroundColor: colors.line, overflow: 'hidden' },
+  fd: { backgroundColor: colors.stage, borderRadius: radius.md, padding: 14, gap: 10 },
+  track: { height: 6, borderRadius: 3, backgroundColor: colors.beige, overflow: 'hidden' },
   mini: { ...border, width: 156, backgroundColor: colors.card, borderRadius: radius.md, padding: 10, gap: 8 },
   miniImg: { height: 96, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt, overflow: 'hidden' },
   miniBtn: { minHeight: hit.min, borderRadius: radius.pill, backgroundColor: colors.redSoft, alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 8 },

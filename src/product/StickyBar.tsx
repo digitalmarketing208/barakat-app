@@ -13,7 +13,7 @@ import { useS } from './strings';
  * Sticky add-to-cart bar. The total is live (frame + chosen lens) and counts to its new value; after a
  * successful add the button turns green and becomes a shortcut to the cart for a moment.
  */
-export function StickyBar({ framePrice, lensPrice, extraPrice = 0, extraLabel, canBuy, busy, added, error, onAdd, onViewCart, onWhatsApp, onAlternative, notify, label, top, bottomInset, onHeight }: {
+export function StickyBar({ framePrice, lensPrice, extraPrice = 0, extraLabel, canBuy, busy, added, error, onAdd, onViewCart, onWhatsApp, onAlternative, notify, label, top, bottomInset, onHeight, was, sub }: {
   framePrice: number; lensPrice: number;
   /** Ticked add-ons ("complete your order"), added together with the product. */
   extraPrice?: number; extraLabel?: string;
@@ -25,6 +25,10 @@ export function StickyBar({ framePrice, lensPrice, extraPrice = 0, extraLabel, c
   label?: string;
   /** Slim line above the bar (free-delivery gap). */
   top?: React.ReactNode;
+  /** Struck compare-at price beside the total (design 06). */
+  was?: string | null;
+  /** Caption under the total when nothing else is chosen yet (e.g. «الإطار · العدسات من 249»). */
+  sub?: string;
 }) {
   const { t, row } = useI18n();
   const s = useS();
@@ -42,12 +46,14 @@ export function StickyBar({ framePrice, lensPrice, extraPrice = 0, extraLabel, c
       {error && <Animated.View entering={FadeIn} exiting={FadeOut}><T style={{ color: colors.red, textAlign: 'center', marginBottom: 8, fontSize: 13 }}>{s('addFailed')}</T></Animated.View>}
       <View style={{ flexDirection: row, alignItems: 'center', gap: 10 }}>
         {/* Sold out: no total to pay, so the notify button gets the full width. */}
-        {(canBuy || !notify) && <View style={{ minWidth: 86 }}>
-          <T numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: colors.muted, fontSize: 12 }}>{withExtra && extraLabel ? extraLabel : withLens ? `${s('frame')} + ${s('lens')}` : s('total')}</T>
-          <View style={{ flexDirection: row, alignItems: 'baseline', gap: 4 }}>
+        {(canBuy || !notify) && <View style={{ flex: 1, minWidth: 86 }}>
+          {(withExtra || withLens) && <T numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: colors.muted, fontSize: 12 }}>{withExtra && extraLabel ? extraLabel : `${s('frame')} + ${s('lens')}`}</T>}
+          <View style={{ flexDirection: row, alignItems: 'baseline', gap: 6 }}>
             <View testID="pdp-total"><AnimatedNumber value={total} style={b.total} /></View>
-            <Text style={{ fontFamily: font.bold, fontSize: 12, color: colors.text }}>{t('sar')}</Text>
+            <Text style={{ fontFamily: font.regular, fontSize: 13, color: colors.ink }}>{t('sar')}</Text>
+            {!!was && !withLens && !withExtra && <Text style={{ fontFamily: font.regular, fontSize: 13, color: colors.muted, textDecorationLine: 'line-through' }}>{was}</Text>}
           </View>
+          {!!sub && !withLens && !withExtra && <T numberOfLines={1} style={{ color: colors.muted, fontSize: 12 }}>{sub}</T>}
           {withLens && (
             <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(120)}>
               <T numberOfLines={1} style={{ color: colors.muted, fontSize: 12 }}>{fmt(framePrice)} + {fmt(lensPrice)}{withExtra ? ` + ${fmt(extraPrice)}` : ''}</T>
@@ -79,9 +85,6 @@ export function StickyBar({ framePrice, lensPrice, extraPrice = 0, extraLabel, c
             </Bouncy>
           </View>
         )}
-        {canBuy && <Bouncy onPress={onWhatsApp} style={b.wa} accessibilityRole="button" accessibilityLabel={t('whatsapp')}>
-          <Ionicons name="logo-whatsapp" size={22} color={colors.ink} />
-        </Bouncy>}
       </View>
     </Animated.View>
   );
@@ -90,7 +93,7 @@ export function StickyBar({ framePrice, lensPrice, extraPrice = 0, extraLabel, c
 const b = StyleSheet.create({
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, backgroundColor: colors.card, paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: colors.line },
   total: { fontFamily: font.bold, fontSize: 22, lineHeight: 28, color: colors.ink },
-  btn: { flex: 1, height: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  btn: { width: '50%', height: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
   label: { color: colors.card, fontFamily: font.bold, fontSize: 16, flexShrink: 1 },
   wa: { width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
 });

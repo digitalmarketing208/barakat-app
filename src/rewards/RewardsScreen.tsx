@@ -331,9 +331,12 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
 
       {(phase === 'mobile' || phase === 'code') && (
         <>
-          <View style={{ gap: 4 }}>
-            <View style={[styles.pill, { alignSelf: rtl ? 'flex-end' : 'flex-start' }]}><Text style={{ color: onBrand, fontFamily: font.bold, fontSize: 12 }}>{t.program}</Text></View>
-            <T style={{ fontFamily: font.black, fontSize: 24, color: colors.maroon }}>{t.title}</T>
+          {/* Design acct 07: red hero with a thin ring, program name and one line. */}
+          <View testID="rewards-hero" style={styles.hero}>
+            <View pointerEvents="none" style={[styles.heroRing, rtl ? { left: 40 } : { right: 40 }]} />
+            <View style={[styles.heroTag, { alignSelf: rtl ? 'flex-end' : 'flex-start' }]}><Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 11 }}>{t.program}</Text></View>
+            <T style={{ fontFamily: font.black, fontSize: 30, lineHeight: 42, color: onBrand }}>{t.title}</T>
+            <T style={{ fontSize: 14, color: 'rgba(255,255,255,0.9)' }}>{lang === 'ar' ? 'برنامج نقاط واحد للفروع والموقع والتطبيق' : 'One points program for branches, website and app'}</T>
           </View>
           <Card>
             {[fmt(t.p1, { r: cfg.rates.member }), t.p2, fmt(t.p3, { s: cfg.rates.silver, g: cfg.rates.gold }), t.p4].map((p, i) => (
@@ -514,6 +517,9 @@ export default function RewardsScreen({ apiBase = REWARDS_API, storeUrl = STORE_
 }
 
 const styles = StyleSheet.create({
+  hero: { backgroundColor: colors.red, borderRadius: 20, padding: 20, gap: 6, overflow: 'hidden', minHeight: 150, justifyContent: 'flex-end' },
+  heroRing: { position: 'absolute', top: -40, width: 160, height: 160, borderRadius: 80, borderWidth: 1.2, borderColor: colors.gold, opacity: 0.6 },
+  heroTag: { backgroundColor: colors.gold, borderRadius: 6, paddingHorizontal: 8, height: 22, justifyContent: 'center' },
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, gap: 14 }, // paddingBottom follows the system inset / keyboard (see render)
   pill: { backgroundColor: colors.red, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 4 },

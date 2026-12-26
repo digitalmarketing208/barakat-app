@@ -1,36 +1,43 @@
-import { feature } from '../config';
+// Account home (design acct 02): greeting, the order on its way, four shortcuts, then the account lists.
+// Sign-in state, refresh, biometric lock and sign-out are unchanged; the detail pages live in the "Me" route.
+import { CONTACT, feature, showInsuranceGuide } from '../config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Ionicons from '../kit/Ion';
-import { LinearGradient } from 'expo-linear-gradient';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, font, radius, shadow } from '../theme';
+import { colors } from '../theme';
 import { useI18n } from '../i18n';
-import { Button, T } from '../ui';
-import { useAuth } from './AuthProvider';
-import { AddressesSection, OrdersSection, PreferencesSection, PrescriptionsSection, ProfileSection, RewardsSection, SecurityPrivacySection } from './AccountSections';
-import { Notice, Pill, ScreenHeader, useAuthNav } from './kit';
+import { useWishlist } from '../store';
+import { useMyFit } from '../features/fit/store';
+import { activeCountry, countryName } from '../country';
+import { useDir } from '../discovery/dir';
+import { useL } from '../account/kit';
+import { FocusedStatusBar } from '../ui';
+import { useAccount } from '../ui/new-c/preview';
+import { Avatar, Bar, Btn, Card, G, IconBtn, List, Num, Prog, Row, Tag, Tx, EmptyState } from '../ui/new-c/kit';
+import { OrderMeta, Thumb, orderGroup, orderProgress, orderTag, fmtDay } from '../ui/new-c/orders';
+import { useAuthNav } from './kit';
 import { useAuthStrings } from './strings';
+
+const SIZE: Record<string, [string, string]> = { narrow: ['S', 'S'], medium: ['M', 'M'], wide: ['L', 'L'] };
 
 export default function AccountScreen() {
   const nav = useAuthNav();
   const insets = useSafeAreaInsets();
-  const { row } = useI18n();
+  const { lang } = useI18n();
+  const { row, end } = useDir();
+  const L = useL();
   const s = useAuthStrings();
-  const { status, profile, offline, locked, unlock, reload, signOut } = useAuth();
+  const { status, profile, offline, locked, unlock, reload, signOut } = useAccount();
+  const { wishlist } = useWishlist();
+  const fit = useMyFit();
   const [refreshing, setRefreshing] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const asked = useRef(false);
 
-  // Signed out (or the session ended while this screen was open): hand over to the sign-in screen.
   useEffect(() => { if (status === 'signedOut') nav.replace('SignIn'); }, [status, nav]);
-
-  // Ask for the fingerprint / face once when the screen opens locked; afterwards the button does it.
   useEffect(() => {
     if (status === 'signedIn' && locked && !asked.current) { asked.current = true; void unlock(); }
   }, [status, locked, unlock]);
-
-  // Signed in but nothing cached yet (first launch offline right after sign-in): try once more.
   useEffect(() => { if (status === 'signedIn' && !profile && !locked) void reload(); }, [status, profile, locked, reload]);
 
   const onRefresh = useCallback(async () => {
@@ -45,69 +52,100 @@ export default function AccountScreen() {
 
   const center = (children: React.ReactNode) => (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title={s('account')} />
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14 }}>{children}</View>
+      <Bar title={s('account')} onBack={() => (nav.canGoBack() ? nav.goBack() : nav.navigate('Tabs', { screen: 'Home' }))} />
+      <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 16 }}>{children}</View>
     </View>
   );
 
   if (status !== 'signedIn') return center(<ActivityIndicator color={colors.red} />);
-
   if (locked) {
-    return center(<>
-      <View style={st.lock}><Ionicons name="lock-closed" size={30} color={colors.red} /></View>
-      <T style={{ fontFamily: font.black, fontSize: 20, textAlign: 'center' }}>{s('locked')}</T>
-      <T style={{ color: colors.muted, textAlign: 'center' }}>{s('lockedSub')}</T>
-      <Button title={s('unlock')} icon="finger-print-outline" onPress={() => { void unlock(); }} style={{ alignSelf: 'stretch' }} />
-      <Button title={s('signOut')} variant="ghost" onPress={confirmSignOut} loading={signingOut} style={{ alignSelf: 'stretch' }} />
-    </>);
+    return center(
+      <EmptyState icon="lock" title={s('locked')} sub={s('lockedSub')} action={{ label: s('unlock'), onPress: () => { void unlock(); } }}>
+        <Btn title={s('signOut')} kind="line" onPress={confirmSignOut} loading={signingOut} style={{ alignSelf: 'stretch', marginTop: 12 }} />
+      </EmptyState>,
+    );
   }
-
   if (!profile) {
-    return center(<>
-      <Ionicons name="cloud-offline-outline" size={44} color={colors.muted} />
-      <T style={{ color: colors.muted, textAlign: 'center' }}>{s('errNetwork')}</T>
-      <Button title={s('retry')} variant="ghost" onPress={onRefresh} loading={refreshing} style={{ alignSelf: 'stretch' }} />
-      <Button title={s('signOut')} variant="ghost" onPress={confirmSignOut} loading={signingOut} style={{ alignSelf: 'stretch' }} />
-    </>);
+    return center(
+      <EmptyState icon="wifi" title={L('لا يوجد اتصال بالإنترنت', 'No internet connection')} sub={s('errNetwork')} action={{ label: s('retry'), icon: 'refresh', onPress: () => { void onRefresh(); } }}>
+        <Btn title={s('signOut')} kind="line" onPress={confirmSignOut} loading={signingOut} style={{ alignSelf: 'stretch', marginTop: 12 }} />
+      </EmptyState>,
+    );
   }
 
-  const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ') || profile.displayName;
-  const initials = (profile.firstName.trim()[0] ?? profile.displayName.trim()[0] ?? '').toUpperCase() + (profile.lastName.trim()[0] ?? '').toUpperCase();
+  const name = profile.firstName || profile.displayName;
+  const live = profile.orders.find((o) => orderGroup(o) === 'open');
+  const tag = live ? orderTag(live, L) : null;
+  const tiles: { icon: 'box' | 'heart' | 'doc' | 'ruler'; label: string; badge?: number; go: () => void; id: string }[] = [
+    { id: 'orders', icon: 'box', label: L('طلباتي', 'Orders'), go: () => nav.navigate('Me', { page: 'orders' }) },
+    { id: 'wishlist', icon: 'heart', label: L('المفضلة', 'Wishlist'), badge: wishlist.length, go: () => nav.navigate('Wishlist') },
+    { id: 'rx', icon: 'doc', label: L('وصفاتي', 'Prescriptions'), go: () => nav.navigate('Me', { page: 'prescriptions' }) },
+    { id: 'size', icon: 'ruler', label: fit?.size ? L(`مقاسي ${SIZE[fit.size][0]}`, `My size ${SIZE[fit.size][1]}`) : L('مقاسي', 'My size'), go: () => nav.navigate('SizeFinder') },
+  ];
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScreenHeader title={s('account')} />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 32 }}
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <FocusedStatusBar style="dark" />
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.red} colors={[colors.red]} />}>
-        <LinearGradient colors={[colors.black, colors.text]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.hero, shadow, { flexDirection: row }]}>
-          <View style={st.avatar}>
-            {initials ? <Text style={{ fontFamily: font.black, fontSize: 20, color: colors.maroon }}>{initials}</Text> : <Ionicons name="person" size={24} color={colors.maroon} />}
+        <View style={{ paddingHorizontal: 16 }}>
+          <View style={{ flexDirection: row, alignItems: 'center', gap: 12 }}>
+            {nav.canGoBack() ? <IconBtn name="back" label={s('back')} onPress={() => nav.goBack()} testID="header-back" /> : null}
+            <Avatar name={name} />
+            <View style={{ flex: 1 }}>
+              <Tx v="h2" numberOfLines={1}>{L(`أهلاً ${name}`, `Hello ${name}`)}</Tx>
+              <Tx v="sm" numberOfLines={1}><Num>{profile.phone || profile.email}</Num></Tx>
+            </View>
+            <IconBtn name="bell" line label={L('التذكيرات', 'Reminders')} onPress={() => nav.navigate('Me', { page: 'reminders' })} testID="account-bell" />
           </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <T style={{ color: colors.onBrand, fontFamily: font.black, fontSize: 18 }} numberOfLines={1}>{s('hello', { name })}</T>
-            {profile.email ? <T style={{ color: colors.onBrandSoft, fontSize: 13 }} numberOfLines={1}>{profile.email}</T> : null}
-            {offline ? <View style={{ flexDirection: row, marginTop: 4 }}><Pill text={s('offline')} tone="warn" /></View> : null}
+          {offline ? <View style={{ marginTop: 12 }}><Tag label={s('offline')} tone="warn" /></View> : null}
+
+          {live && tag ? (
+            <Card lift testID="account-live-order" style={{ marginTop: 16, padding: 16 }} onPress={() => nav.navigate('OrderTrack', { order: live.name.replace('#', '') })}
+              label={L('طلبك في الطريق', 'Your order is on the way')}>
+              <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between' }}>
+                <Tx v="b">{tag.tone === 'ok' ? L('طلبك في الطريق', 'Your order is on the way') : L('طلبك قيد التنفيذ', 'Your order is in progress')}</Tx>
+                <Tag label={tag.label} tone={tag.tone} />
+              </View>
+              <View style={{ flexDirection: row, alignItems: 'center', gap: 12, marginTop: 12 }}>
+                <Thumb o={live} />
+                <View style={{ flex: 1 }}>
+                  <OrderMeta o={live} lang={lang} extra={fmtDay(live.processedAt, lang, false)} />
+                  <Prog value={orderProgress(live)} style={{ marginTop: 8 }} />
+                </View>
+                <G name="chev" size={20} color={colors.muted} />
+              </View>
+            </Card>
+          ) : null}
+
+          <View style={{ flexDirection: row, gap: 8, marginTop: 12 }}>
+            {tiles.map((t) => (
+              <Card key={t.id} testID={`account-tile-${t.id}`} onPress={t.go} label={t.label} style={{ flex: 1, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 4, gap: 6 }}>
+                <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center' }}><G name={t.icon} size={22} /></View>
+                <Tx v="b" center numberOfLines={1} style={{ fontSize: 12.5, lineHeight: 18 }}>{t.label}</Tx>
+                {t.badge ? (
+                  <View style={{ position: 'absolute', top: 8, ...end(18), minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.red, borderWidth: 1.5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+                    <Tx v="mi" style={{ color: '#fff', fontSize: 10.5 }}>{t.badge}</Tx>
+                  </View>
+                ) : null}
+              </Card>
+            ))}
           </View>
-        </LinearGradient>
+        </View>
 
-        {offline ? <Notice tone="info" text={s('errNetwork')} /> : null}
+        <List style={{ marginTop: 16 }}>
+          <Row icon="box" title={L('طلباتي', 'My orders')} sub={profile.orders.length ? L(`${profile.orders.length} طلبات`, `${profile.orders.length} orders`) : s('noOrders')} onPress={() => nav.navigate('Me', { page: 'orders' })} testID="account-orders" />
+          <Row icon="cal" title={L('حجوزاتي', 'My bookings')} sub={L('فحص النظر المجاني في الفروع', 'Free eye test in our branches')} onPress={() => nav.navigate('Booking')} />
+          <Row icon="pin" title={L('عناويني', 'Addresses')} sub={profile.addresses.length ? `${profile.addresses.length}` : undefined} onPress={() => nav.navigate('Me', { page: 'addresses' })} testID="account-addresses" />
+        </List>
 
-        <OrdersSection profile={profile} />
-        <ProfileSection profile={profile} />
-        <AddressesSection profile={profile} />
-        <PrescriptionsSection profile={profile} />
-        {feature('rewards') ? <RewardsSection profile={profile} /> : null}
-        <PreferencesSection profile={profile} />
-        <SecurityPrivacySection profile={profile} />
-
-        <Button title={s('signOut')} icon="log-out-outline" variant="ghost" onPress={confirmSignOut} loading={signingOut} />
+        <List style={{ marginTop: 12 }}>
+          {feature('rewards') ? <Row icon="gift" title={L('مكافآت البركات', 'Barakat Rewards')} onPress={() => nav.navigate('Rewards')} testID="account-rewards" /> : null}
+          {showInsuranceGuide && feature('insurance') ? <Row icon="shield" title={L('دليل التأمين', 'Insurance guide')} onPress={() => nav.navigate('InsuranceGuide')} /> : null}
+          <Row icon="ion:logo-whatsapp" title={L('المساعدة وواتساب', 'Help and WhatsApp')} sub={<Tx v="sm"><Num>{CONTACT.hotlineDisplay || '800 124 8882'}</Num></Tx>} onPress={() => nav.navigate('Support')} />
+          <Row icon="tune" title={L('الإعدادات', 'Settings')} sub={`${lang === 'ar' ? 'العربية' : 'English'} · ${countryName(activeCountry(), lang)}`} onPress={() => nav.navigate('Me', { page: 'settings' })} testID="account-settings" />
+        </List>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
-
-const st = StyleSheet.create({
-  hero: { borderRadius: radius.lg, padding: 18, alignItems: 'center', gap: 14 },
-  avatar: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
-  lock: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.redSoft, alignItems: 'center', justifyContent: 'center' },
-});

@@ -15,6 +15,7 @@ import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { useDir } from '../discovery/dir';
 import { T } from '../ui';
+import { Icon } from '../kit/Icon';
 import type { RootParams } from '../types';
 import { Product, fetchProduct, fetchProducts, sized } from '../shopify';
 import { CONTACT, PHOTO_SEARCH, showInsuranceCheck, feature } from '../config';
@@ -143,7 +144,7 @@ export default function AssistantScreen() {
       const me = m.from === 'me';
       return (
         <View key={m.id} style={[st.bubble, me ? st.me : st.bot, { alignSelf: me ? (row === 'row' ? 'flex-end' : 'flex-start') : (row === 'row' ? 'flex-start' : 'flex-end') }]}>
-          <T style={{ fontSize: 16, lineHeight: 26, color: me ? colors.onBrand : colors.text }}>{m.text}</T>
+          <T style={{ fontSize: 15, lineHeight: 24, color: me ? colors.onBrand : colors.ink }}>{m.text}</T>
         </View>
       );
     }
@@ -153,7 +154,7 @@ export default function AssistantScreen() {
           <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 10 }}>
             {quick.map((q) => (
               <Pressable key={q.intent} testID={`bot-quick-${q.intent}`} onPress={() => send(q[lang], q.intent)} accessibilityRole="button" style={[st.quick, { flexDirection: row }]}>
-                <Ionicons name={q.icon} size={20} color={colors.text} />
+                <Ionicons name={q.icon} size={18} color={colors.ink} />
                 <Text style={st.quickTxt}>{q[lang]}</Text>
               </Pressable>
             ))}
@@ -252,7 +253,7 @@ export default function AssistantScreen() {
         <Pressable onPress={() => nav.goBack()} accessibilityRole="button" accessibilityLabel={lang === 'ar' ? 'رجوع' : 'Back'} style={st.headBtn}>
           <Ionicons name={back === 'chevron-forward' ? 'arrow-forward' : 'arrow-back'} size={26} color={colors.onBrand} />
         </Pressable>
-        <View style={st.avatar}><Ionicons name="chatbubble-ellipses-outline" size={24} color={MAROON} /></View>
+        <View style={st.avatar}><Icon name="bot" size={24} color={MAROON} /></View>
         <View style={{ flex: 1 }}>
           <Text style={st.headTitle}>{lang === 'ar' ? 'مساعد البركات' : 'Barakat assistant'}</Text>
           <View style={{ flexDirection: row, alignItems: 'center', gap: 6 }}>
@@ -281,7 +282,7 @@ export default function AssistantScreen() {
             <TextInput testID="bot-input" value={input} onChangeText={setInput} onSubmitEditing={() => send(input)} returnKeyType="send" placeholder={lang === 'ar' ? 'اكتب رسالتك' : 'Type your message'}
               placeholderTextColor={colors.muted} style={[st.input, { textAlign: lang === 'ar' ? 'right' : 'left' }]} maxLength={300} />
             <Pressable testID="bot-send" onPress={() => send(input)} accessibilityRole="button" accessibilityLabel={lang === 'ar' ? 'إرسال' : 'Send'} style={st.send}>
-              <Ionicons name="send" size={22} color={colors.onBrand} style={{ transform: [{ scaleX: lang === 'ar' ? -1 : 1 }] }} />
+              <Icon name="send" size={22} color={colors.onBrand} flip={lang === 'ar'} />
             </Pressable>
           </View>
           <T style={{ color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 6 }}>{say('footer', lang)}</T>
@@ -316,24 +317,24 @@ const st = StyleSheet.create({
   headTitle: { fontFamily: font.black, fontSize: 18, color: colors.onBrand },
   headSub: { fontFamily: font.regular, fontSize: 13, color: colors.onBrandSoft },
   dot: { width: 9, height: 9, borderRadius: 5 },
-  day: { alignSelf: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 2 },
+  day: { alignSelf: 'center', borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 1 },
   bubble: { maxWidth: '86%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
-  bot: { backgroundColor: '#F2F0EB' },
-  me: { backgroundColor: MAROON },
-  quick: { alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.text, backgroundColor: colors.card },
-  quickTxt: { fontFamily: font.medium, fontSize: 15, color: colors.text },
-  card: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: 14, gap: 10, backgroundColor: colors.card },
+  bot: { backgroundColor: colors.stage, borderRadius: 18 },
+  me: { backgroundColor: colors.ink },
+  quick: { alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.ink, backgroundColor: colors.card },
+  quickTxt: { fontFamily: font.regular, fontSize: 14, color: colors.ink },
+  card: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: 14, gap: 10, backgroundColor: colors.card, maxWidth: '92%' },
   okPill: { alignItems: 'center', gap: 4, backgroundColor: tint.successSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 2 },
   okTxt: { fontFamily: font.bold, fontSize: 12, color: colors.success },
   pImg: { width: 96, height: 72, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt },
-  primary: { minHeight: 48, borderRadius: radius.sm, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  primary: { minHeight: 48, borderRadius: 14, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   primaryTxt: { fontFamily: font.bold, fontSize: 15, color: colors.onBrand },
   bRow: { alignItems: 'center', gap: 8, minHeight: 48, borderTopWidth: 1, borderTopColor: colors.line },
   pill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 2 },
   warn: { gap: 8, alignItems: 'flex-start', backgroundColor: tint.amberSoft, borderRadius: radius.sm, padding: 10 },
-  wa: { alignItems: 'center', gap: 10, minHeight: 56, borderRadius: radius.sm, backgroundColor: colors.success, paddingHorizontal: 14, paddingVertical: 8 },
-  bar: { borderTopWidth: 1, borderTopColor: colors.line, paddingHorizontal: 12, paddingTop: 10, backgroundColor: colors.card },
+  wa: { alignItems: 'center', gap: 10, minHeight: 56, borderRadius: 14, backgroundColor: colors.red, paddingHorizontal: 14, paddingVertical: 8 },
+  bar: { borderTopWidth: 1, borderTopColor: colors.line, paddingHorizontal: 12, paddingTop: 10, backgroundColor: colors.bg },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  input: { flex: 1, minHeight: 48, borderRadius: radius.pill, backgroundColor: '#F2F0EB', paddingHorizontal: 18, fontFamily: font.regular, fontSize: 16, color: colors.text },
-  send: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, height: 44, borderRadius: radius.pill, backgroundColor: colors.stage, paddingHorizontal: 18, fontFamily: font.regular, fontSize: 16, color: colors.text },
+  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
 });

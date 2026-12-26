@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
+import Ionicons from '../kit/Ion';
 import { colors, font } from '../theme';
 import { useI18n } from '../i18n';
 import { Button, Chip, T } from '../ui';
@@ -26,12 +27,18 @@ export function usePriceLabel() {
   };
 }
 
+// Design 32-filters: each group is a hairline-separated section with a collapse mark; chips show a tick when on.
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   const { row } = useDir();
+  const [open, setOpen] = useState(true);
   return (
-    <View style={{ marginBottom: 20 }}>
-      <T style={{ fontFamily: font.bold, fontSize: 14, marginBottom: 10 }}>{title}</T>
-      <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 8 }}>{children}</View>
+    <View style={{ borderBottomWidth: 1, borderBottomColor: colors.line, paddingBottom: open ? 14 : 0 }}>
+      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={title}
+        style={{ flexDirection: row, alignItems: 'center', minHeight: 52 }}>
+        <T style={{ flex: 1, fontFamily: font.bold, fontSize: 16 }}>{title}</T>
+        <Ionicons name={open ? 'remove' : 'add'} size={20} color={colors.ink} />
+      </Pressable>
+      {open && <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 8 }}>{children}</View>}
     </View>
   );
 }
@@ -54,32 +61,32 @@ export function FilterSheet({ visible, value, brands, onApply, onClose, showSize
 
   return (
     <Sheet visible={visible} onClose={onClose} title={d('filtersTitle')}
-      action={n > 0 ? { label: d('resetAll'), onPress: () => { haptic.light(); setF(NO_FILTERS); } } : undefined}
+      action={{ label: d('resetAll'), onPress: () => { haptic.light(); setF(NO_FILTERS); } }}
       footer={<Button title={n > 0 ? `${d('showResults')} (${n})` : d('showResults')} onPress={() => { haptic.success(); onApply(f); }} />}>
       <Group title={d('gender')}>
-        {GENDERS.map((g) => <Chip key={g.id} label={t(g.label)} active={f.gender === g.id} onPress={() => setF((p) => ({ ...p, gender: g.id }))} />)}
+        {GENDERS.map((g) => <Chip key={g.id} label={t(g.label)} active={f.gender === g.id} icon={(f.gender === g.id) ? 'checkmark' : undefined} onPress={() => setF((p) => ({ ...p, gender: g.id }))} />)}
       </Group>
       <Group title={d('shape')}>
-        {SHAPES.map((x) => <Chip key={x.id} label={t(x.label)} active={f.shapes.includes(x.id)} onPress={() => toggle('shapes', x.id)} />)}
+        {SHAPES.map((x) => <Chip key={x.id} label={t(x.label)} active={f.shapes.includes(x.id)} icon={(f.shapes.includes(x.id)) ? 'checkmark' : undefined} onPress={() => toggle('shapes', x.id)} />)}
       </Group>
       {showSize && (
         <Group title={d('sizeTitle')}>
           {SIZES.map((x) => (
             <View key={x.id} testID={`filter-size-${x.id === 'small' ? 'narrow' : x.id}`}>
-              <Chip label={x[lang === 'ar' ? 'ar' : 'en']} active={(f.sizes ?? []).includes(x.id)} onPress={() => toggle('sizes', x.id)} />
+              <Chip label={x[lang === 'ar' ? 'ar' : 'en']} active={(f.sizes ?? []).includes(x.id)} icon={((f.sizes ?? []).includes(x.id)) ? 'checkmark' : undefined} onPress={() => toggle('sizes', x.id)} />
             </View>
           ))}
         </Group>
       )}
       <Group title={d('priceRange')}>
-        {prices().map((x) => <Chip key={x.id} label={priceLabel(x.id)} active={f.price === x.id} onPress={() => setF((p) => ({ ...p, price: p.price === x.id ? null : x.id }))} />)}
+        {prices().map((x) => <Chip key={x.id} label={priceLabel(x.id)} active={f.price === x.id} icon={(f.price === x.id) ? 'checkmark' : undefined} onPress={() => setF((p) => ({ ...p, price: p.price === x.id ? null : x.id }))} />)}
       </Group>
       {brands.length > 0 && (
         <Group title={d('brand')}>
-          {brands.map((b) => <Chip key={b} label={b} active={f.brands.includes(b)} onPress={() => toggle('brands', b)} />)}
+          {brands.map((b) => <Chip key={b} label={b} active={f.brands.includes(b)} icon={(f.brands.includes(b)) ? 'checkmark' : undefined} onPress={() => toggle('brands', b)} />)}
         </Group>
       )}
-      <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+      <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14 }}>
         <View style={{ flex: 1 }}>
           <T style={{ fontFamily: font.bold, fontSize: 14 }}>{d('availability')}</T>
           <T style={{ color: colors.muted, fontSize: 12.5 }}>{d('inStockOnly')}</T>

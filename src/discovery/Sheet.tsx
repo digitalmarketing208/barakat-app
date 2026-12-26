@@ -54,15 +54,15 @@ export function Sheet({ visible, onClose, title, action, children, footer }: {
         <Animated.View style={[s.sheet, { maxHeight: H * 0.86 }, sheet]} accessibilityViewIsModal>
           <View {...pan.panHandlers}>
             <View style={s.grab} />
-            <View style={{ flexDirection: row, alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12, gap: 12 }}>
-              <T style={{ flex: 1, fontFamily: font.black, fontSize: 18 }} accessibilityRole="header">{title}</T>
+            <View style={{ flexDirection: row, alignItems: 'center', paddingHorizontal: 16, paddingBottom: 6, gap: 16, borderBottomWidth: 1, borderBottomColor: colors.line, marginBottom: 4 }}>
+              <T style={{ flex: 1, fontFamily: font.bold, fontSize: 18 }} accessibilityRole="header">{title}</T>
               {action && (
                 <Pressable accessibilityLabel={action.label} onPress={action.onPress} hitSlop={10} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
-                  <T style={{ fontFamily: font.bold, color: colors.red, fontSize: 14 }}>{action.label}</T>
+                  <T style={{ fontFamily: font.bold, color: colors.red, fontSize: 16 }}>{action.label}</T>
                 </Pressable>
               )}
               <Pressable testID="sheet-close" onPress={onClose} hitSlop={4} style={s.x} accessibilityRole="button" accessibilityLabel={d('close')}>
-                <Ionicons name="close" size={18} color={colors.text} />
+                <Ionicons name="close" size={24} color={colors.ink} />
               </Pressable>
             </View>
           </View>
@@ -77,8 +77,8 @@ export function Sheet({ visible, onClose, title, action, children, footer }: {
 }
 
 const s = StyleSheet.create({
-  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, overflow: 'hidden' },
+  sheet: { backgroundColor: colors.card, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, overflow: 'hidden' },
   grab: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.line, marginTop: 10, marginBottom: 12 },
-  x: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  foot: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg },
+  x: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  foot: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.card },
 });

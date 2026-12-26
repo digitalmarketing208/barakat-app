@@ -19,6 +19,9 @@ import { alpha, white } from './discovery/tint';
 import { displayPrice, offerForProduct, useOfferNow } from './offers';
 import { whatsapp } from './links';
 import { logError } from './boot/errorLog';
+import { EmptyState } from './ui/new-c/kit';
+import { productKind } from './catalog';
+import { useLensFrom } from './lensFrom';
 
 export const T = ({ style, children, ...p }: React.ComponentProps<typeof Text>) => {
   const { align, rtl } = useI18n();
@@ -213,15 +216,14 @@ export function ErrorState({ message, onRetry, config, where = 'products' }: {
   /** The store is not configured (developer issue): show a friendly message + WhatsApp help to customers, log the reason. */
   config?: boolean; where?: string;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   useEffect(() => { if (config) logError(new Error('Shopify Storefront token is not set (EXPO_PUBLIC_SHOPIFY_TOKEN / config.ts)'), where); }, [config, where]);
+  // design-c (acct 17): rings round the icon, title, one line, red retry button.
   return (
-    <View style={{ padding: 32, alignItems: 'center', gap: 14 }}>
-      <View style={styles.emptyIcon}><Icon name="wifi" size={32} color={colors.ink} /></View>
-      <T style={{ textAlign: 'center', color: colors.muted }}>{config ? t('productsUnavailable') : message}</T>
-      {onRetry && <Button title={t('retry')} onPress={onRetry} variant="secondary" small />}
-      {config && <Button title={t('needHelpWa')} icon="logo-whatsapp" variant="dark" onPress={() => { void whatsapp(t('needHelpWaMsg')); }} />}
-    </View>
+    <EmptyState testID="error-state" icon="wifi" title={config ? t('productsUnavailable') : message}
+      sub={config ? undefined : lang === 'ar' ? 'سلتك ومفضلتك محفوظتان. أعد المحاولة عند عودة الاتصال' : 'Your cart and wishlist are saved. Try again when you are back online'}
+      action={onRetry ? { label: t('retry'), icon: 'refresh', onPress: onRetry } : undefined}
+      link={config ? { label: t('needHelpWa'), icon: 'ion:logo-whatsapp', onPress: () => { void whatsapp(t('needHelpWaMsg')); } } : undefined} />
   );
 }
 
@@ -238,18 +240,16 @@ export function BrandSwitch({ onDark, style, ...p }: SwitchProps & { onDark?: bo
 }
 
 export function Empty({ icon, text, sub, action, testID }: { icon: keyof typeof Ionicons.glyphMap; text: string; sub?: string; action?: { label: string; onPress: () => void }; testID?: string }) {
-  return (
-    <View testID={testID} style={{ padding: 40, alignItems: 'center', gap: 8 }}>
-      <View style={styles.emptyIcon}><Ionicons name={icon} size={36} color={colors.ink} /></View>
-      <T style={{ color: colors.ink, textAlign: 'center', fontFamily: font.bold, fontSize: 20, lineHeight: 30, marginTop: 8 }}>{text}</T>
-      {!!sub && <T style={{ color: colors.muted, textAlign: 'center', fontSize: 15 }}>{sub}</T>}
-      {action && <Button title={action.label} onPress={action.onPress} style={{ marginTop: 12, alignSelf: 'stretch' }} />}
-    </View>
-  );
+  // design-c (acct 13–15): two rings round the icon; a two-line text becomes title + line.
+  const [title, ...rest] = text.split('\n');
+  return <EmptyState testID={testID} icon={`ion:${icon}`} title={title} sub={sub ?? (rest.join(' ') || undefined)} action={action} />;
 }
 
 /** Price as in the spec: Outfit 600 amount, small currency after it, red only on sale, struck-through "was". */
-export const Price = ({ p, size = 17, testID }: { p: Product; size?: number; testID?: string }) => {
+/** Whole riyals as in the design cards (199.95 -> 200). */
+export const wholeMoney = (m: { amount: string }) => String(Math.round(Number(m.amount) || 0));
+
+export const Price = ({ p, size = 17, testID, whole }: { p: Product; size?: number; testID?: string; whole?: boolean }) => {
   const { t, lang } = useI18n();
   const { row } = useDir();
   const d = displayPrice(p, useOfferNow());
@@ -257,13 +257,14 @@ export const Price = ({ p, size = 17, testID }: { p: Product; size?: number; tes
   const was = d.compareAt;
   const onSale = !!was;
   const c = onSale ? colors.sale : colors.price;
+  const fmt = whole ? wholeMoney : money;
   return (
     <View testID={testID} style={{ flexDirection: row, alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
       {!d.differsFromShopify && min.amount !== max.amount && <Text style={{ fontFamily: font.regular, fontSize: 13, color: colors.muted }}>{t('from')}</Text>}
       <Text style={{ fontFamily: font.bold, fontSize: size, lineHeight: Math.round(size * 1.3), color: c }}>
-        {money(min)}<Text style={{ fontFamily: font.regular, fontSize: Math.round(size * 0.72) }}> {currencyLabel(min.currencyCode || p.priceRange.minVariantPrice.currencyCode, lang)}</Text>
+        {fmt(min)}<Text style={{ fontFamily: font.regular, fontSize: Math.round(size * 0.72) }}> {currencyLabel(min.currencyCode || p.priceRange.minVariantPrice.currencyCode, lang)}</Text>
       </Text>
-      {onSale && <Text style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: colors.muted, textDecorationLine: 'line-through' }}>{money(was!)}</Text>}
+      {onSale && <Text style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: colors.muted, textDecorationLine: 'line-through' }}>{fmt(was!)}</Text>}
     </View>
   );
 };
@@ -324,14 +325,22 @@ function CardBody({ p, compact }: { p: Product; compact?: boolean }) {
   const cur = currencyLabel(d.price.currencyCode || p.priceRange.minVariantPrice.currencyCode, lang);
   const colours = (p.options.find((o) => /colou?r|اللون|لون/i.test(o.name))?.values ?? []).map(swatchOf).filter(Boolean).slice(0, 4) as string[];
   const al = rtl ? 'right' : 'left';
+  // Eyeglasses: the frame price plus the one lens price rule (design 05-plp), lowest live lens package.
+  const eye = productKind(p) === 'eyeglasses';
+  const lensFrom = useLensFrom(eye);
   return (
     <View style={{ gap: 4 }}>
       {!!p.vendor && <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 11, lineHeight: 14, letterSpacing: 0.9, color: colors.muted, textTransform: 'uppercase', textAlign: al }}>{p.vendor}</Text>}
       <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 14.5, lineHeight: 22, color: colors.ink, textAlign: al }}>{p.title}</Text>
-      <Price p={p} size={17} testID="product-card-price" />
+      <Price p={p} size={17} testID="product-card-price" whole />
+      {eye && lensFrom != null ? (
+        <Text testID="product-card-lens-from" numberOfLines={1} style={{ fontFamily: font.regular, fontSize: 12.5, lineHeight: 18, color: colors.muted, textAlign: al }}>
+          {lang === 'ar' ? 'العدسات من ' : 'Lenses from '}<Text style={{ fontFamily: font.bold, color: colors.ink }}>{Math.round(lensFrom)}</Text>{` ${cur}`}
+        </Text>
+      ) : null}
       {amount >= 100 && !compact ? (
         <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: 12.5, lineHeight: 18, color: colors.muted, textAlign: al }}>
-          {lang === 'ar' ? 'أو 4 دفعات × ' : 'or 4 × '}<Text style={{ fontFamily: font.bold, color: colors.ink }}>{(amount / 4).toFixed(2).replace(/\.00$/, '')}</Text>{` ${cur}`}
+          {lang === 'ar' ? 'أو 4 دفعات × ' : 'or 4 × '}<Text style={{ fontFamily: font.bold, color: colors.ink }}>{Math.ceil(amount / 4)}</Text>{` ${cur}`}
         </Text>
       ) : null}
       {(p.mm || colours.length > 0) && !compact ? (
