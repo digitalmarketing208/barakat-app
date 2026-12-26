@@ -45,7 +45,7 @@ export default GameCard;
 
 const s = StyleSheet.create({
   card: {
-    marginHorizontal: 20, borderRadius: 24, backgroundColor: pal.white, borderWidth: 1, borderColor: pal.line, padding: 18, minHeight: 158, overflow: 'hidden', justifyContent: 'center',
+    borderRadius: 24, backgroundColor: pal.white, borderWidth: 1, borderColor: pal.line, padding: 18, minHeight: 158, overflow: 'hidden', justifyContent: 'center',
     shadowColor: '#000000', shadowOpacity: 0.08, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 3,
   },
   art: { position: 'absolute', top: 0, bottom: 0, width: 150, direction: 'ltr' },

@@ -16,7 +16,7 @@
 //   ?score=3150        open on a sample result of that score
 //   ?promo=1           the Home/More promo card     ?lenses=1     every lens blank at 72 px and 124 px
 //   ?gallery=0..       every scene + problem used by content.ts: before, wrong lens, right lens, cleared (6 rows a page)
-//   ?scene=<customer id>&pose=before|wrong|right|clear   one scene at full size
+//   ?scene=<customer id>&pose=before|wrong|right|clear   one scene at full size (?scene=<bg>:<fx> for any pairing)
 //   ?bare=1            hide the sample-data strip (for screenshots)
 // This file and mockApi.ts are not part of the app bundle: nothing in src/ imports them.
 import React, { useEffect, useMemo, useState } from 'react';
@@ -34,7 +34,7 @@ import { LensGameView, type LensDemo, type LensViewName } from '../../src/lensga
 import { LensGameCard } from '../../src/lensgame/LensGameCard';
 import { LensDisc, LensStage } from '../../src/lensgame/LensTray';
 import { CUSTOMERS, LENSES } from '../../src/lensgame/content';
-import type { Customer } from '../../src/lensgame/types';
+import type { Customer, SceneBg, SceneFx } from '../../src/lensgame/types';
 import { createLensMock } from './mockApi';
 
 const q = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
@@ -111,7 +111,9 @@ function Gallery({ page }: { page: number }) {
 }
 function OneScene() {
   const win = useWindowDimensions();
-  const c = CUSTOMERS.find((x) => x.id === q.get('scene')) ?? CUSTOMERS[0];
+  // ?scene=bg:fx shows a pairing that no customer uses yet
+  const [pb, pf] = (q.get('scene') ?? '').split(':');
+  const c = CUSTOMERS.find((x) => x.id === q.get('scene')) ?? (pf ? { ...CUSTOMERS[0], id: 'adhoc', bg: pb as SceneBg, fx: pf as SceneFx } : CUSTOMERS[0]);
   const w = Math.min(win.width, 480);
   return <View style={{ flex: 1, backgroundColor: colors.card }}><Posed c={c} pose={(q.get('pose') as Pose) || 'before'} width={w} height={Math.round(win.height * 0.66)} /></View>;
 }

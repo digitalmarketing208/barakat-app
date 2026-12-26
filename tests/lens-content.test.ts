@@ -19,10 +19,15 @@ test('answers and close ids exist; answer never in close; no duplicates', () => 
     assert.equal(new Set(c.close).size, c.close.length, c.id);
   }
 });
-test('at least 45 customers, every level well stocked, every lens an answer twice or more', () => {
-  assert.ok(CUSTOMERS.length >= 45);
-  for (const n of [1, 2, 3]) assert.ok(CUSTOMERS.filter((c) => c.level === n).length >= 12, `level ${n}`);
-  for (const l of LENSES) assert.ok(CUSTOMERS.filter((c) => c.answer === l.id).length >= 2, l.id);
+test('at least 170 customers, every level well stocked, every lens an answer 8 times or more on 3+ backgrounds', () => {
+  assert.ok(CUSTOMERS.length >= 170);
+  for (const n of [1, 2, 3]) assert.ok(CUSTOMERS.filter((c) => c.level === n).length >= 45, `level ${n}`);
+  for (const l of LENSES) {
+    const mine = CUSTOMERS.filter((c) => c.answer === l.id);
+    assert.ok(mine.length >= 8, `${l.id}: ${mine.length}`);
+    assert.ok(new Set(mine.map((c) => c.bg)).size >= 3, `${l.id} backgrounds`);
+    assert.equal(new Set(mine.map((c) => c.level)).size, 3, `${l.id} levels`);
+  }
 });
 test('at least 3 clearly wrong lenses for every customer', () => {
   for (const c of CUSTOMERS) assert.ok(LENSES.length - 1 - c.close.length >= 3, c.id);
@@ -42,7 +47,7 @@ test('stand-in lenses are never offered as wrong', () => {
 });
 test('Signia Drive vs Prisma Plus Drive: the wrong one appears only when the customer says so', () => {
   for (const c of CUSTOMERS.filter((x) => x.answer === 'signia-drive' && !x.close.includes('plus-drive')))
-    assert.match(c.says.ar, /ما احتجت نظارة قراءة|القريب عندي واضح/, c.id);
+    assert.match(c.says.ar, /ما احتجت نظارة قراءة|القريب عندي واضح|بدون نظارة قراءة/, c.id);
   for (const c of CUSTOMERS.filter((x) => x.answer === 'plus-drive' && !x.close.includes('signia-drive')))
     assert.match(c.says.ar, /قراءة|للخريطة/, c.id);
   assert.match(byId('no-tint').says.ar, /ما أبغاها تغمق/);
@@ -70,4 +75,45 @@ test('no banned names, origin, prices, medical promises or guarantees', () => {
   assert.doesNotMatch(all, /مرض|مريض|أعمى|\b(sick|ill|patient|blind|disease)\b/i);
   assert.doesNotMatch(all, /نوم|أنام|أرق|\bsleep|insomnia|retina|شبكية|damage/i);
   assert.doesNotMatch(all, /—/);
+});
+
+// The server replays rounds by customer index: these must stay first and in this order for ever.
+const FIRST_59 = [
+  'signs', 'back-row', 'wave', 'laptop-day', 'exam-week', 'twenty-five', 'dammam', 'signs-night',
+  'night-driver', 'night-shift', 'dash-readers', 'two-pairs-road', 'mirrors', 'fifty-night', 'accordion', 'readers-paper',
+  'desk-forty', 'majlis-pairs', 'label', 'first-progressive', 'floor-waves', 'room-moves', 'guest-turn', 'my-measure',
+  'tailored', 'narrow-sides', 'family-group', 'short-arm', 'tablet-books', 'padel', 'hike', 'fishing',
+  'captain', 'panel-up', 'top-shelf', 'ceiling-lights', 'flash', 'clean-mirror', 'daily-filter', 'screen-to-screen',
+  'just-coating', 'riyadh-sun', 'beach-day', 'no-tint', 'fries', 'dust', 'ten-wipes', 'cup-base',
+  'sticks-out', 'heavy-nose', 'one-pair', 'mall-exit', 'swap', 'ranked', 'squad', 'stream',
+  'daughter', 'primary', 'more-than-board',
+];
+test('the first 59 customers keep their ids and order', () => {
+  assert.deepEqual(CUSTOMERS.slice(0, 59).map((c) => c.id), FIRST_59);
+});
+test('every background is used, the 12 added ones at least 4 times each', () => {
+  const count = (bg: string) => CUSTOMERS.filter((c) => c.bg === bg).length;
+  for (const bg of ['kitchen', 'supermarket', 'tv_majlis', 'airport', 'gym', 'desert_camp', 'workshop', 'teacher_board', 'night_rain', 'coffee_shop', 'stadium', 'book_reading'])
+    assert.ok(count(bg) >= 4, `${bg}: ${count(bg)}`);
+  for (const bg of ['night_road', 'day_road', 'laptop', 'phone', 'gaming', 'beach', 'street_sun', 'majlis_menu', 'office_desk', 'meeting_room', 'mirror_face', 'kids_class', 'sport_field', 'market_walk', 'photo_selfie', 'cockpit'])
+    assert.ok(count(bg) >= 1, bg);
+});
+test('no duplicate lines, and no opening of 4 words used more than 3 times', () => {
+  for (const k of ['ar', 'en'] as const) {
+    const lines = CUSTOMERS.map((c) => c.says[k].toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim());
+    assert.equal(new Set(lines).size, lines.length, k);
+    const openings = new Map<string, number>();
+    for (const l of lines) { const o = l.split(' ').slice(0, 4).join(' '); openings.set(o, (openings.get(o) ?? 0) + 1); }
+    for (const [o, n] of openings) assert.ok(n <= 3, `${n}x ${o}`);
+  }
+});
+test('the clue that makes the answer unique is in the line', () => {
+  const all = (answer: string, ar: RegExp, en: RegExp) => {
+    for (const c of CUSTOMERS.filter((x) => x.answer === answer)) { assert.match(c.says.ar, ar, c.id); assert.match(c.says.en, en, c.id); }
+  };
+  all('viva', /واضح|تمام|عادي|زين/, /clear|fine|don't/);
+  all('plus-sport', /قراءة/, /reader|reading/);
+  all('plus-drive', /قراءة|للخريطة/, /readers|two pairs/);
+  for (const c of CUSTOMERS.filter((x) => x.answer === 'comfort' && !x.close.includes('office'))) assert.match(c.says.ar, /قراءة/, c.id);
+  for (const c of CUSTOMERS.filter((x) => x.answer === 'uvprotect' && !x.close.includes('transitions'))) assert.match(c.says.ar, /ما أبغاها تغمق|ما تغمق/, c.id);
 });
