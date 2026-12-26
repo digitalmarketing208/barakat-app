@@ -10,5 +10,5 @@ run() {
   adb logcat -d | grep -E 'BOLIGHT|FATAL EXCEPTION' | head -20 | tee "$GITHUB_WORKSPACE/out/$1.txt"
 }
 run first; run second
-adb shell dumpsys package $PKG | grep -E 'WRITE_SETTINGS|ACTIVITY_RECOGNITION' && exit 1
+adb shell dumpsys package $PKG | grep -E 'android\.permission\.(WRITE_SETTINGS|ACTIVITY_RECOGNITION)' && exit 1
 grep -q '"system1":false.*"system2":true' "$GITHUB_WORKSPACE/out/first.txt" && ! grep -q 'error\|FATAL' "$GITHUB_WORKSPACE/out/first.txt" && grep -q 'BOLIGHT {"savedAtStart":null' "$GITHUB_WORKSPACE/out/second.txt"
