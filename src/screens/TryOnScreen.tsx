@@ -36,7 +36,7 @@ import { Live, LiveFit, farPdMm } from '../tryon/live';
 import { ArmCover, CUT_UNKNOWN, cheekOf, lookAtArm, patchBox } from '../tryon/cover';
 import { readBox } from '../tryon/snapshot';
 import { NearArm } from '../tryon/NearArm';
-import { ArmShape, Wall, armShape, hingePx, joinWalls, probeOf } from '../tryon/arm';
+import { ArmShape, Wall, armShape, edgeDeg, hingePx, joinWalls, probeOf, slant } from '../tryon/arm';
 import { useFrameLook } from '../tryon/look';
 import { PdSheet } from '../tryon/PdSheet';
 import { PD_TEXT } from '../tryon/pdText';
@@ -292,8 +292,8 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   const dx = useSharedValue(0), dy = useSharedValue(0), sc = useSharedValue(1), rAdj = useSharedValue(0);
   const sdx = useSharedValue(0), sdy = useSharedValue(0), ssc = useSharedValue(1), sr = useSharedValue(0);
   // Arms (true-scale fit only), in units of the frame width: hinge from the middle of the frame, length, thickness; angle against the frame, opacity.
-  const lX = useSharedValue(0), lY = useSharedValue(0), lLen = useSharedValue(0), lH = useSharedValue(0), lAng = useSharedValue(180), lOp = useSharedValue(0);
-  const rX = useSharedValue(0), rY = useSharedValue(0), rLen = useSharedValue(0), rH = useSharedValue(0), rAng = useSharedValue(0), rOp = useSharedValue(0);
+  const lX = useSharedValue(0), lY = useSharedValue(0), lLen = useSharedValue(0), lH = useSharedValue(0), lAng = useSharedValue(180), lEdge = useSharedValue(90), lOp = useSharedValue(0);
+  const rX = useSharedValue(0), rY = useSharedValue(0), rLen = useSharedValue(0), rH = useSharedValue(0), rAng = useSharedValue(0), rEdge = useSharedValue(90), rOp = useSharedValue(0);
   useEffect(() => { asp.set(aspect); }, [aspect, asp]);
   useEffect(() => { manual.set(!auto); }, [auto, manual]);
 
@@ -352,17 +352,17 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
           `Frame: ${r.source}${mm.lensMm ? ` · L${mm.lensMm}-B${mm.bridgeMm ?? '?'}-T${mm.templeMm ?? '?'}` : ''} · front ${spec.widthMm.toFixed(1)} mm${r.driftMm != null ? ` · asset vs metafields ${r.driftMm.toFixed(1)} mm` : ''}${mm.missing.length ? ` · missing ${mm.missing.join(',')}` : ''}`,
           `Face: PD ${m.pdMm.toFixed(1)}${v.approx ? '' : ' (own)'} · width ${L.info.faceWidthMm.toFixed(0)} mm${fitter.widthKnown ? '' : ' (guess)'} · ${m.pxPerMm.toFixed(2)} px/mm · ~${(m.distMm / 10).toFixed(0)} cm · yaw ${m.yawDeg.toFixed(0)}° · light ${toolsRef.current?.lux()?.toFixed(0) ?? '-'}`].join('\n'));
       }
-      fit = { ...fit, cx: p.cx, cy: p.cy, width: p.width, rotDeg: p.rotDeg, scaleX: 1 };
+      fit = { ...fit, cx: p.cx, cy: p.cy, width: p.width, rotDeg: p.rotDeg, scaleX: p.squash };
       turnTo = p.turnDeg; focal.set(p.focalPx);
       const mix = (sv: typeof lLen, to: number) => sv.set(sv.get() + (to - sv.get()) * 0.4);
       const c = Math.cos((p.rotDeg * Math.PI) / 180), sn = Math.sin((p.rotDeg * Math.PI) / 180);
-      const arm = (a: TempleLayer | undefined, X: typeof lLen, Y: typeof lLen, len: typeof lLen, h: typeof lLen, ang: typeof lLen, op: typeof lLen, base: number) => {
+      const arm = (a: TempleLayer | undefined, X: typeof lLen, Y: typeof lLen, len: typeof lLen, h: typeof lLen, ang: typeof lLen, edge: typeof lLen, op: typeof lLen, base: number) => {
         if (!a) { op.set(0); return; }
         const ux = (a.from.x - p.cx) / p.width, uy = (a.from.y - p.cy) / p.width;
         mix(X, ux * c + uy * sn); mix(Y, uy * c - ux * sn); mix(len, a.lengthPx / p.width); mix(h, hingePx(a) / p.width);
-        mix(ang, ((((a.angleDeg - p.rotDeg - base + 180) % 360) + 360) % 360) - 180 + base); mix(op, a.opacity);
+        mix(ang, ((((a.angleDeg - p.rotDeg - base + 180) % 360) + 360) % 360) - 180 + base); mix(edge, edgeDeg(a) - p.rotDeg); mix(op, a.opacity);
       };
-      arm(L.left, lX, lY, lLen, lH, lAng, lOp, 180); arm(L.right, rX, rY, rLen, rH, rAng, rOp, 0);
+      arm(L.left, lX, lY, lLen, lH, lAng, lEdge, lOp, 180); arm(L.right, rX, rY, rLen, rH, rAng, rEdge, rOp, 0);
       const nearArm = L.left?.near ? L.left : L.right;
       if (nearArm && nearArm.opacity > 0) { const f = armShape(nearArm), k = `${f.hr}|${f.persp}|${f.share}`; if (k !== shapeRef.current) { shapeRef.current = k; setShape(f); } }
     } else {
@@ -381,7 +381,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
     markTracking(true);
     if (lostTimer.current) clearTimeout(lostTimer.current);
     lostTimer.current = setTimeout(() => markTracking(false), LOST_MS + 50);
-  }, [tx, ty, tw, tr, ts, tturn, focal, seen, snap, markTracking, fitter, lX, lY, lLen, lH, lAng, lOp, rX, rY, rLen, rH, rAng, rOp]);
+  }, [tx, ty, tw, tr, ts, tturn, focal, seen, snap, markTracking, fitter, lX, lY, lLen, lH, lAng, lEdge, lOp, rX, rY, rLen, rH, rAng, rEdge, rOp]);
 
   // Test hook: a browser test page can define window.__BARAKAT_SIM__ () => FaceSample | null to simulate a tracked face.
   useEffect(() => {
@@ -420,15 +420,17 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   // The turn has a view of its own: one rotation per view is drawn the same way by every Android version.
   const turned = useAnimatedStyle(() => ({ transform: [{ perspective: Math.max(200, focal.get()) }, { rotateY: `${turn.get()}deg` }, { scaleX: sx.get() }] }));
   const attach = asset?.spec.temple?.attachFrac ?? 0.5;
-  const lArm = useAnimatedStyle(() => {
-    const w = fw.get() * sc.get(), h = Math.max(1, lH.get() * w);
-    return { left: w / 2 + lX.get() * w, top: w / asp.get() / 2 + lY.get() * w - attach * h, width: Math.max(1, lLen.get() * w), height: h, opacity: lOp.get(), transform: [{ rotateZ: `${lAng.get()}deg` }, { scaleY: -1 }] };
+  // An arm = a point at its hinge, turned and stretched (slant in arm.ts), with the arm itself inside, turned by -45 degrees.
+  const lPin = useAnimatedStyle(() => {
+    const w = fw.get() * sc.get(), k = slant(lAng.get(), lEdge.get());
+    return { left: w / 2 + lX.get() * w, top: w / asp.get() / 2 + lY.get() * w, opacity: lOp.get(), transform: [{ rotateZ: `${k.turn}deg` }, { scaleX: k.sx }, { scaleY: k.sy }] };
   });
-  const rArm = useAnimatedStyle(() => {
-    const w = fw.get() * sc.get(), h = Math.max(1, rH.get() * w);
-    return { left: w / 2 + rX.get() * w, top: w / asp.get() / 2 + rY.get() * w - attach * h, width: Math.max(1, rLen.get() * w), height: h, opacity: rOp.get(), transform: [{ rotateZ: `${rAng.get()}deg` }] };
+  const rPin = useAnimatedStyle(() => {
+    const w = fw.get() * sc.get(), k = slant(rAng.get(), rEdge.get());
+    return { left: w / 2 + rX.get() * w, top: w / asp.get() / 2 + rY.get() * w, opacity: rOp.get(), transform: [{ rotateZ: `${k.turn}deg` }, { scaleX: k.sx }, { scaleY: k.sy }] };
   });
-
+  const lArm = useAnimatedStyle(() => { const w = fw.get() * sc.get(), h = Math.max(1, lH.get() * w); return { top: -attach * h, width: Math.max(1, lLen.get() * w), height: h }; });
+  const rArm = useAnimatedStyle(() => { const w = fw.get() * sc.get(), h = Math.max(1, rH.get() * w); return { top: -attach * h, width: Math.max(1, rLen.get() * w), height: h }; });
   const lWall = useAnimatedStyle(() => ({ opacity: lOp.get() })), rWall = useAnimatedStyle(() => ({ opacity: rOp.get() }));
 
   // Is the arm under a hijab, a shemagh or hair? Looked at while the head is turned, a few times per side, then known.
@@ -619,8 +621,8 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
         <>
           {exact.spec.temple && look?.ready && (imgs.temple || exact.armRgb) ? (
             <>
-              <Animated.View style={[s.arm, { transformOrigin: `left ${attach * 100}%` }, lArm]}><NearArm source={imgs.temple} rgb={exact.armRgb} cut={armCut} shape={shape} attach={attach} /></Animated.View>
-              <Animated.View style={[s.arm, { transformOrigin: `left ${attach * 100}%` }, rArm]}><NearArm source={imgs.temple} rgb={exact.armRgb} cut={armCut} shape={shape} attach={attach} /></Animated.View>
+              <Animated.View style={[s.pin, lPin]}><Animated.View style={[s.arm, { transformOrigin: `0% ${attach * 100}%` }, lArm]}><NearArm source={look.arm} rgb={exact.armRgb} cut={armCut} shape={shape} attach={attach} /></Animated.View></Animated.View>
+              <Animated.View style={[s.pin, rPin]}><Animated.View style={[s.arm, { transformOrigin: `0% ${attach * 100}%` }, rArm]}><NearArm source={look.arm} rgb={exact.armRgb} cut={armCut} shape={shape} attach={attach} /></Animated.View></Animated.View>
             </>
           ) : null}
           <Animated.View style={[StyleSheet.absoluteFill, turned]}>
@@ -847,7 +849,8 @@ const s = StyleSheet.create({
   guide: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   oval: { width: 240, height: 320, borderRadius: 160, borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)', borderStyle: 'dashed' },
   frame: { position: 'absolute', left: 0, top: 0 },
-  arm: { position: 'absolute' },
+  pin: { position: 'absolute', width: 1, height: 1, transformOrigin: '0% 0%' },
+  arm: { position: 'absolute', left: 0, transform: [{ rotateZ: '-45deg' }] },
   wall: { position: 'absolute' },
   lamp: { borderRadius: 28 },
   pdPill: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)', backgroundColor: 'rgba(17,17,17,0.45)' },

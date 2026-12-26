@@ -22,3 +22,17 @@ export async function readPixels(src: FrameSource): Promise<Pixels | null> {
     return { width: raw.width, height: raw.height, data: out };
   } finally { for (const i of made) { try { i.dispose(); } catch { /* already gone */ } } }
 }
+
+/** The picture made smaller by halves, so that every pixel counts. An arm squeezed by the turn of the head from its full size shows dotted edges. */
+export async function shrink(src: FrameSource, w: number, h: number): Promise<FrameSource> {
+  const uri = typeof src === 'string' ? src : src.uri;
+  if (!uri.startsWith('file://')) return src;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- as above
+  const { loadImage } = require('react-native-nitro-image') as typeof import('react-native-nitro-image');
+  const made = [await loadImage({ filePath: uri })];
+  try {
+    for (let im = made[0]; im.width > w || im.height > h;) { im = await im.resizeAsync(Math.min(im.width, Math.max(w, Math.ceil(im.width / 2))), Math.min(im.height, Math.max(h, Math.ceil(im.height / 2)))); made.push(im); }
+    const f = await made[made.length - 1].saveToTemporaryFileAsync('png', 100);
+    return f.startsWith('file://') ? f : `file://${f}`;
+  } finally { for (const i of made) { try { i.dispose(); } catch { /* already gone */ } } }
+}

@@ -1,6 +1,6 @@
 // The slices of the arm lie where the 3D maths puts the strip, and the side wall closes the gap to the front.
 import assert from 'node:assert/strict';
-import { armShape, armSlices, hingePx, joinWalls, probeOf, wallColour } from './arm';
+import { armShape, armSlices, edgeDeg, hingePx, joinWalls, probeOf, slant, wallColour } from './arm';
 import { FrameSpec, P2, quadToMatrix3d } from './fit3d';
 import { LiveFit } from './live';
 import { CUT_UNKNOWN } from './cover';
@@ -21,6 +21,10 @@ for (const yaw of [-32, -20, 20, 32]) {
   for (const p of S) {
     const s = (p.s0 + p.s1) / 2, t = (p.t0 + p.t1) / 2, mid = { x: a.from.x + Math.cos(ang) * a.lengthPx * s, y: a.from.y + Math.sin(ang) * a.lengthPx * s };
     const top = hom(m, t * 700, 0), bot = hom(m, t * 700, 90), c = hom(m, t * 700, 45);
+    // through the two views: rotate -45, stretch, turn = the upright edges of the strip, no wedge at the hinge
+    const k = slant(a.angleDeg, edgeDeg(a)), go = (x: number, y: number) => { const q = Math.SQRT1_2, X = (x + y) * q * k.sx, Y = (y - x) * q * k.sy, r = (k.turn * Math.PI) / 180; return { x: a.from.x + X * Math.cos(r) - Y * Math.sin(r), y: a.from.y + X * Math.sin(r) + Y * Math.cos(r) }; };
+    const T = go(a.lengthPx * s, -0.5 * H * p.h), B = go(a.lengthPx * s, 0.5 * H * p.h);
+    assert.ok(Math.hypot(T.x - top.x, T.y - top.y) < 1.2 && Math.hypot(B.x - bot.x, B.y - bot.y) < 1.2, `corners at ${s.toFixed(2)} yaw ${yaw}`);
     assert.ok(Math.hypot(mid.x - c.x, mid.y - c.y) < 1.2, `slice at ${s.toFixed(2)} yaw ${yaw}: ${Math.hypot(mid.x - c.x, mid.y - c.y).toFixed(2)} px off`);
     assert.ok(Math.abs(p.h * H - Math.hypot(top.x - bot.x, top.y - bot.y)) < 1, 'height');
   }

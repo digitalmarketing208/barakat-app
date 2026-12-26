@@ -49,14 +49,16 @@ for (const mirror of [false, true]) { // turned head: the frame stays on the nos
   for (const yaw of [0, 10, 20, 30]) {
     const v = F.next(face(420, yaw, { mirror }), view, spec)!, a = (yaw * Math.PI) / 180;
     near(v.place.cx, view.w / 2 + (f * 16 * Math.sin(a)) / (420 - 16 * Math.cos(a)), 2.2, `middle at ${yaw} (mirror ${mirror})`);
-    near(v.place.turnDeg, yaw, 0.01, 'turn');
+    near(v.place.turnDeg, yaw, 3, 'turn'); near(v.place.squash, 1, 0.03, 'squash');
     if (yaw > 15) { assert.ok(v.layers.left!.opacity > 0.9 && v.layers.right!.opacity < 0.05, 'only the arm on the side turned to the camera'); }
   }
 }
 { // what is drawn (middle, width, tilt, turn seen from focalPx) puts the four corners where the 3D maths wants them
-  const F = new LiveFit(); F.setPd(PD); const v = F.next(face(420, 28), view, spec)!, p = v.place, y = (p.turnDeg * Math.PI) / 180, w = p.width / 2, h = (p.width * spec.h) / spec.w / 2;
-  [[-w, -h], [w, -h], [w, h], [-w, h]].forEach(([X, Y], i) => { const g = p.focalPx / (p.focalPx + X * Math.sin(y)); near(p.cx + X * Math.cos(y) * g, v.layers.quad[i].x, 2, `corner ${i} x`); near(p.cy + Y * g, v.layers.quad[i].y, 2, `corner ${i} y`); });
-}
+for (const [yaw, dx] of [[28, 0], [28, 70], [-25, 70], [15, -80], [0, 60]]) { // also for a face beside the middle of the view
+  const s = face(420, yaw); for (const k of [s.leftEye!, s.rightEye!, s.nose!]) k.x += dx;
+  const F = new LiveFit(); F.setPd(PD); const v = F.next(s, view, spec)!, p = v.place, y = (p.turnDeg * Math.PI) / 180, w = (p.width / 2) * p.squash, h = (p.width * spec.h) / spec.w / 2;
+  [[-w, -h], [w, -h], [w, h], [-w, h]].forEach(([X, Y], i) => { const g = p.focalPx / (p.focalPx + X * Math.sin(y)); near(p.cx + X * Math.cos(y) * g, v.layers.quad[i].x, 0.6, `corner ${i} x`); near(p.cy + Y * g, v.layers.quad[i].y, 2.2, `corner ${i} y`); });
+} }
 { // the phone moves from 42 to 28 cm in 0.6 s: the drawn size keeps up
   let cur = truePx(420), worst = 0;
   for (let t = 0; t <= 600; t += 16.7) { const to = truePx(420 - (140 * t) / 600); cur = stepToward(cur, to, 16.7, sizeBoost(cur, to), DEAD_PX); worst = Math.max(worst, Math.abs(cur / to - 1)); }

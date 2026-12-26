@@ -10,6 +10,21 @@ const r2 = (v: number) => Math.round(v * 50) / 50;
 
 /** Height at the hinge, px. */
 export const hingePx = (a: TempleLayer) => (a.quad ? len(a.quad[0], a.quad[3]) : a.heightPx);
+/** Direction of the hinge edge, top to bottom, degrees (the arm itself: angleDeg). */
+export const edgeDeg = (a: TempleLayer) => (a.quad ? (Math.atan2(a.quad[3].y - a.quad[0].y, a.quad[3].x - a.quad[0].x) * 180) / Math.PI : a.angleDeg + 90);
+
+/**
+ * The edges of an arm stand upright on a head while the arm itself runs down to the ear: a slanted box. Android views cannot be
+ * slanted, but every slant is a turn, a stretch and another turn: outer view = rotate `turn` + scale (`sx`, `sy`), inner view =
+ * rotate -45 degrees. `sy` is negative for the arm that runs to the left (its picture is mirrored).
+ */
+export function slant(armDeg: number, edge: number): { turn: number; sx: number; sy: number } {
+  'worklet';
+  const a = (armDeg * Math.PI) / 180, b = (edge * Math.PI) / 180, ex = Math.cos(a), ey = Math.sin(a), dx = Math.cos(b), dy = Math.sin(b);
+  const side = ex * dy - ey * dx >= 0 ? 1 : -1;
+  return { turn: (Math.atan2(ey + dy, ex + dx) * 180) / Math.PI, sx: Math.max(0.05, Math.hypot(ex + dx, ey + dy) / Math.SQRT2), sy: side * Math.max(0.05, Math.hypot(dx - ex, dy - ey) / Math.SQRT2) };
+}
+
 /** Rounded to 2 %, so that the slices are laid out again only when the look really changes. */
 export function armShape(a: TempleLayer): ArmShape {
   const q = a.quad, b = a.probe;

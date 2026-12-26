@@ -1,7 +1,7 @@
 // The live fit of the app's try-on, on top of the shared maths (fit3d.ts). Pure, so the lab recordings can be replayed
 // through exactly the code that runs on the phone (camera -> FaceSample -> LiveFit -> what is drawn).
 import type { FaceSample, Pt } from './fit';
-import { DEFAULT_PD_MM, EYE_RADIUS_MM, FaceMetric, FrameSpec, KIDS_PD_MM, Layers, fitVerdict, measureFromEyes, nearPdMm, solveLayers } from './fit3d';
+import { DEFAULT_PD_MM, EYE_RADIUS_MM, FaceMetric, FrameSpec, KIDS_PD_MM, Layers, P2, fitVerdict, measureFromEyes, nearPdMm, solveLayers } from './fit3d';
 
 /** The long side of a selfie camera picture sees about 70 degrees (same figure as fit3d.defaultFocal). */
 const FOCAL = 0.72;
@@ -22,15 +22,22 @@ export function viewFocal(view: { w: number; h: number }, frame?: { w: number; h
 }
 
 /** How the frame picture is drawn on the phone: its middle, width and tilt, then a real turn (rotateY) seen from `focalPx` away. */
-export type Placed = { cx: number; cy: number; width: number; rotDeg: number; turnDeg: number; focalPx: number };
-export function placed(l: Layers, face: FaceMetric, focalPx: number): Placed {
+export type Placed = { cx: number; cy: number; width: number; rotDeg: number; turnDeg: number; focalPx: number;
+  /** Sideways scale before the turn (about 1). */ squash: number };
+export function placed(l: Layers, focalPx: number): Placed {
   const [a, b, c, d] = l.quad;
   // the middle of the picture = where the diagonals cross (not the mean of the corners: the near half looks bigger)
   const den = (a.x - c.x) * (b.y - d.y) - (a.y - c.y) * (b.x - d.x) || 1e-9;
   const p = a.x * c.y - a.y * c.x, q = b.x * d.y - b.y * d.x;
+  const x = (p * (b.x - d.x) - (a.x - c.x) * q) / den, y = (p * (b.y - d.y) - (a.y - c.y) * q) / den;
+  // The turn is seen from straight in front of the picture, the camera looks at the middle of the view: for a face beside the
+  // middle the head's own angle would put the outer edges some pixels off, and the arm would start under the front. So the
+  // turn is the one that puts both edges where they belong.
+  const half = (m: P2, n: P2) => Math.hypot((m.x + n.x) / 2 - x, (m.y + n.y) / 2 - y), l_ = half(a, d), r_ = half(b, c), W = l.affine.width / 2;
+  const u = (2 * l_ * r_) / (l_ + r_), v = ((l_ - r_) / (l_ + r_)) * focalPx;
   return {
-    cx: (p * (b.x - d.x) - (a.x - c.x) * q) / den, cy: (p * (b.y - d.y) - (a.y - c.y) * q) / den,
-    width: l.affine.width, rotDeg: l.affine.rotDeg, turnDeg: face.yawDeg, focalPx,
+    cx: x, cy: y,
+    width: l.affine.width, rotDeg: l.affine.rotDeg, turnDeg: (Math.atan2(v, u) * 180) / Math.PI, focalPx, squash: Math.hypot(u, v) / W,
   };
 }
 
@@ -99,7 +106,7 @@ export class LiveFit {
     const layers = solveLayers(face, spec);
     const approx = this.userPd === undefined;
     return {
-      face, layers, place: placed(layers, face, focalPx), frameMm: Math.round(layers.info.frameWidthMm), approx,
+      face, layers, place: placed(layers, focalPx), frameMm: Math.round(layers.info.frameWidthMm), approx,
       verdict: !approx && this.widthKnown ? fitVerdict(layers.info.frameWidthMm, layers.info.faceWidthMm) : null,
     };
   }

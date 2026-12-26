@@ -3,7 +3,7 @@
 import * as Brightness from 'expo-brightness';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
-import { readPixels } from './tryon/pixels';
+import { readPixels, shrink } from './tryon/pixels';
 import { screen } from './tryon/useLight';
 
 async function run() {
@@ -25,6 +25,7 @@ async function run() {
     await File.downloadFileAsync('https://cdn.shopify.com/s/files/1/0620/6888/3755/files/tryon-r-b-rb1427-99-eyeglasses-f.webp', f, { idempotent: true, headers: { Accept: 'image/webp' } });
     const px = await readPixels(f.uri); let solid = 0; if (px) for (let i = 3; i < px.data.length; i += 4) if (px.data[i] > 250) solid++;
     out.pixels = px ? { w: px.width, h: px.height, corner: px.data[3], solid: Math.round((400 * solid) / px.data.length) } : null;
+    const small = await readPixels(await shrink(f.uri, 300, 78)); out.small = small ? { w: small.width, h: small.height, corner: small.data[3] } : null;
     await screen.raise(); // left on: the next start has to clear it
   } catch (e) { out.error = String(e); }
   console.log('BOLIGHT ' + JSON.stringify(out));
