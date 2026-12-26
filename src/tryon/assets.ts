@@ -1,6 +1,6 @@
 // Prepared try-on assets: the product's own photo cut out once, offline (tools/build_assets.py), with its metric
-// calibration. One manifest.json keyed by product handle sits next to the images at EXPO_PUBLIC_TRYON_ASSETS_URL
-// (a snapshot of it ships inside the app: see store.ts).
+// calibration. One manifest.json keyed by product handle sits next to the images at TRYON_ASSETS_URL
+// (config.ts).
 // No manifest, or no entry for a product: the screen falls back to the on-device cut-out (cutout.ts) and the old fit.
 import type { FrameSpec } from './fit3d';
 import { approvedMap, variantNo } from './approved';
@@ -12,7 +12,7 @@ type Entry = { front: string; temple?: string; spec: FrameSpec; lens?: { kind?: 
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 
 /** Validates one manifest entry; a broken entry is ignored rather than drawn wrong. */
-/** EXPO_PUBLIC_TRYON_ASSETS_URL is either a folder (…/manifest.json inside) or the manifest file itself (Shopify Files: .../tryon-manifest.json?v=…). */
+/** TRYON_ASSETS_URL is either a folder (…/manifest.json inside) or the manifest file itself (Shopify Files: .../tryon-app-manifest.json?v=…). */
 export const isManifestFile = (base: string) => /\.json(\?|#|$)/i.test(base);
 export const manifestUrl = (base: string) => (isManifestFile(base) ? base : `${base.replace(/\/+$/, '')}/manifest.json`);
 const folderOf = (base: string) => (isManifestFile(base) ? base.replace(/[?#].*$/, '').replace(/\/[^/]*$/, '') : base.replace(/\/+$/, ''));

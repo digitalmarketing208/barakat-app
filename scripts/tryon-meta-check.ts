@@ -1,6 +1,6 @@
 // Live check (Storefront API, read-only): for every product in the newest-arrivals collection, read the try-on
 // measurement metafields exactly as the app does (fetchExtras -> resolveFrame) and compare with the Shopify manifest.
-// Run: EXPO_PUBLIC_TRYON_ASSETS_URL=<manifest url> npx tsx --require ./scripts/test-setup.cjs scripts/tryon-meta-check.ts
+// Run: EXPO_PUBLIC_TRYON_APP_MANIFEST_URL=<manifest url> npx tsx --require ./scripts/test-setup.cjs scripts/tryon-meta-check.ts
 import { gql } from '../src/shopify';
 import { fetchExtras } from '../src/product/api';
 import { tryOnAsset } from '../src/tryon/assets';
@@ -11,7 +11,7 @@ import { resolveFrame } from '../src/tryon/frameMeta';
     'query($h:String!){ collection(handle:$h){ products(first:100, sortKey:CREATED, reverse:true){ nodes { handle } } } }', { h: 'new-arrivals-all-collections' });
   const coll = d.collection?.products.nodes.map((n) => n.handle) ?? [];
   // plus every product that has a prepared asset in the Shopify manifest
-  const base = process.env.EXPO_PUBLIC_TRYON_ASSETS_URL ?? '';
+  const base = process.env.EXPO_PUBLIC_TRYON_APP_MANIFEST_URL ?? '';
   const man = base ? Object.keys(await (await fetch(base)).json() as Record<string, unknown>) : [];
   const handles = [...new Set([...man, ...coll])];
   console.log(`collection ${coll.length} + manifest ${man.length} = ${handles.length} products`);

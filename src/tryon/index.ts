@@ -1,4 +1,4 @@
-// Which products can be tried on: named in the approved list (approved.ts, the website uses the same file) AND with a
+// Which products can be tried on: named in the app's approved list (approved.ts) AND with a
 // prepared asset in the manifest (store.ts). Cards and the product page ask `hasTryOn(handle, variant)` synchronously and
 // re-render when a newer list arrives. No approved list = nothing can be tried on.
 import { useEffect, useState } from 'react';
@@ -42,9 +42,8 @@ export async function loadTryOnIndex(base: string = TRYON_ASSETS_URL): Promise<v
     const again = () => take(store.peek(), ok.peek());
     store.subscribe(again); ok.subscribe(again);
   }
-  // the manifest first: it answers from the bundled copy; the approved list may have to come over the network
-  const m = await store.get();
-  take(m, await ok.get());
+  const [m, list] = await Promise.all([store.get(), ok.get()]);
+  take(m, list);
 }
 
 /** True when this frame can be tried on, in this colour (no colour given: in at least one). False until the lists are loaded. */

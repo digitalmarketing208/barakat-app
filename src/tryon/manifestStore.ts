@@ -6,15 +6,16 @@ export type Snapshot = { generatedAt: number; source: string; data: Manifest };
 type Saved = { source: string; fetchedAt: number; url?: string; etag?: string; lastModified?: string; data: Manifest };
 
 export type ManifestDeps = {
-  bundled: () => Snapshot | null;
+  /** A list shipped inside the build. None today. */
+  bundled?: () => Snapshot | null;
   read: () => Promise<string | null>;
   write: (text: string) => void;
   fetch: (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; headers?: { get(n: string): string | null }; json(): Promise<unknown> }>;
   now: () => number;
   /** What counts as a good file (default: a try-on manifest). */
   usable?: (x: unknown) => boolean;
-  /** The file was taken down (404 / 410): forget the saved copy instead of keeping it. */
-  dropWhenGone?: boolean;
+  /** The file was taken down (404 / 410) or is broken: forget the saved copy instead of keeping it. */
+  strict?: boolean;
 };
 
 /** How old the list may be before the network is asked again. */
@@ -41,7 +42,7 @@ export function createManifestStore(source: string, deps: ManifestDeps) {
   const usable = (m: unknown): m is Manifest => (deps.usable ?? usableManifest)(m);
 
   const fromBundle = (): Saved | null => {
-    const b = deps.bundled();
+    const b = deps.bundled?.() ?? null;
     // fetchedAt = when the snapshot was taken, so an old build refreshes on first use
     return b && b.source === source && usable(b.data) ? { source, fetchedAt: b.generatedAt, data: b.data } : null;
   };
@@ -67,16 +68,17 @@ export function createManifestStore(source: string, deps: ManifestDeps) {
     const timer = ctrl ? setTimeout(() => ctrl.abort(), TIMEOUT_MS) : null;
     try {
       const r = await deps.fetch(url, { headers, signal: ctrl?.signal });
-      if (deps.dropWhenGone && (r.status === 404 || r.status === 410)) {
+      const drop = () => {
         failedAt = now;
         if (cur) { cur = null; emit(); }
         try { deps.write(''); } catch { /* nothing saved */ }
-        return;
-      }
+      };
+      if (deps.strict && (r.status === 404 || r.status === 410)) { drop(); return; }
       if (r.status === 304 && cur) { cur = { ...cur, fetchedAt: now }; }
       else {
-        const data = r.ok ? await r.json() : null;
-        if (!usable(data)) { failedAt = now; return; }
+        // not JSON at all = a broken file; any other error here = the connection
+        const data = r.ok ? await r.json().catch((e: unknown) => { if (e instanceof SyntaxError) return null; throw e; }) : null;
+        if (!usable(data)) { if (deps.strict && r.ok) drop(); else failedAt = now; return; }
         const changed = JSON.stringify(data) !== JSON.stringify(cur?.data);
         cur = { source, fetchedAt: now, url, etag: r.headers?.get('etag') ?? undefined, lastModified: r.headers?.get('last-modified') ?? undefined, data: changed ? data : cur!.data };
         if (changed) emit();
@@ -99,7 +101,7 @@ export function createManifestStore(source: string, deps: ManifestDeps) {
     /** Current list at once when there is one (refreshing behind it), else waits for the network. {} = none. */
     async get(): Promise<Manifest> {
       await load();
-      if (!cur) await refresh(!deps.dropWhenGone); // a list that is not there is not asked for again within a minute
+      if (!cur) await refresh(!deps.strict); // a list that is not there is not asked for again within a minute
       else void refresh();
       return cur?.data ?? {};
     },

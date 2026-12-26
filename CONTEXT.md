@@ -41,7 +41,7 @@ Arabic is the default on first run; only an explicit choice (AsyncStorage `lang`
 `react-native-vision-camera` v5 (+ `-face-detector`, `nitro-modules`, `nitro-image`) have no Expo config plugin; they need only the CAMERA permission (already in android.permissions and iOS NSCameraUsageDescription). Android minSdk comes from RN default (24). Autolinking handles the rest. Requires a dev/preview build, not Expo Go.
 
 ## Known gaps
-- Try-on v5 (docs/tryon-v2.md, last section): shows nowhere until `tryon-index.json` is on Shopify Files. Light limits, ML Kit eye points and iPhone still need a real phone.
+- Try-on v5 (docs/tryon-v2.md, last section): shows nowhere until `tryon-app-index.json` and `tryon-app-manifest.json` are on Shopify Files. Light limits, ML Kit eye points and iPhone still need a real phone.
 - Try-on (vision-camera + face detector + view-shot) not tested on a real device.
 - 4 frame variants still double-priced; find them in Shopify admin.
 - `userInterfaceStyle: light` needs `expo-system-ui` on Android to take effect.

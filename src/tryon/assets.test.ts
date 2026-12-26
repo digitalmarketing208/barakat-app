@@ -11,7 +11,7 @@ ok(parseEntry('https://x.y', { front: 'a.webp', spec: { ...spec, cxFrac: 'no' } 
 ok(parseEntry('https://x.y', undefined) === null, 'missing entry');
 const noT = parseEntry('https://x.y', { front: 'a.webp', spec })!;
 ok(noT.temple === null && noT.spec.temple === undefined, 'no arm file: no arm layer');
-const shop = 'https://cdn.shopify.com/s/files/1/0620/6888/3755/files/tryon-manifest.json?v=1797938269';
+const shop = 'https://cdn.shopify.com/s/files/1/0620/6888/3755/files/tryon-app-manifest.json?v=1797938269';
 ok(manifestUrl(shop) === shop && manifestUrl('https://x.y/tryon/') === 'https://x.y/tryon/manifest.json', 'manifest file URL used as is');
 const sAbs = parseEntry(shop, { front: 'https://cdn.shopify.com/s/files/1/a-f.webp?v=1', temple: 'a-t.webp', spec, mm: [49, 18, 135] })!;
 ok(sAbs.front === 'https://cdn.shopify.com/s/files/1/a-f.webp?v=1' && sAbs.temple === 'https://cdn.shopify.com/s/files/1/0620/6888/3755/files/a-t.webp' && sAbs.mm!.join() === '49,18,135', 'absolute URLs kept, relative next to the manifest, mm kept');

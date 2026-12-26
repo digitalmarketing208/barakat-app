@@ -264,12 +264,12 @@ export const REGION = { get code(): RegionCode { return active; } };
 /** Points every API client at the chosen country's store (falls back to Saudi Arabia when the UAE is not configured). */
 export function applyRegion(code: RegionCode) { setActiveCountry(code); }
 
-/** Frame try-on assets: the manifest on Shopify Files (174 frames, updated in place; `v` only busts the CDN cache).
- *  ON by default from 2.6.0. EXPO_PUBLIC_TRYON_ASSETS_URL overrides it; EXPO_PUBLIC_TRYON=0 switches the new try-on off. */
-export const TRYON_MANIFEST_DEFAULT = 'https://cdn.shopify.com/s/files/1/0620/6888/3755/files/tryon-manifest.json?v=1797951022';
-export const TRYON_ASSETS_URL = process.env.EXPO_PUBLIC_TRYON_ASSETS_URL || TRYON_MANIFEST_DEFAULT;
-/** The approved list (tryon/approved.ts): only frames and colours in this file get a try-on button. Not reachable = no button. */
-export const TRYON_INDEX_URL = process.env.EXPO_PUBLIC_TRYON_INDEX_URL || 'https://cdn.shopify.com/s/files/1/0620/6888/3755/files/tryon-index.json';
+/** Frame try-on: the app's own two release files on Shopify Files, published together. Only a frame and colour in the index, drawn
+ *  with the cut-out from this manifest, can be tried on. File missing = no buttons. The website's tryon-manifest.json /
+ *  tryon-index.json are never read (older cut-outs), nor is the old EXPO_PUBLIC_TRYON_ASSETS_URL that pointed at them.
+ *  EXPO_PUBLIC_TRYON=0 switches the try-on off. */
+export const TRYON_ASSETS_URL = process.env.EXPO_PUBLIC_TRYON_APP_MANIFEST_URL || 'https://cdn.shopify.com/s/files/1/0620/6888/3755/files/tryon-app-manifest.json';
+export const TRYON_INDEX_URL = process.env.EXPO_PUBLIC_TRYON_APP_INDEX_URL || 'https://cdn.shopify.com/s/files/1/0620/6888/3755/files/tryon-app-index.json';
 /** True-scale frame try-on (prepared assets, real millimetres, iris scale). */
 export const TRYON_V2 = process.env.EXPO_PUBLIC_TRYON !== '0' && /^https:\/\//.test(TRYON_ASSETS_URL);
 /** Debug overlay + still-photo test screen (test builds only). */

@@ -1,7 +1,5 @@
 // Bundled list first, saved copy, refresh, offline, corrupted data and a new version.
 import { Manifest, ManifestDeps, REFRESH_MS, createManifestStore } from './manifestStore';
-import bundled from '../data/tryon-manifest.json';
-import { parseEntry } from './assets';
 
 let fail = 0;
 const ok = (c: boolean, m: string) => { if (!c) { fail++; console.error('FAIL', m); } };
@@ -30,10 +28,6 @@ const keys = (m: Manifest | null) => Object.keys(m ?? {}).join();
 const settle = () => new Promise((r) => setTimeout(r, 5));
 
 (async () => {
-  // the shipped snapshot is real and every entry is drawable
-  const all = Object.values(bundled.data);
-  ok(all.length >= 174 && all.every((e) => !!parseEntry(bundled.source, e)), `bundled snapshot: ${all.length} drawable entries`);
-
   // bundled answers at once, offline included
   let { w, deps } = world({ bundledAt: 10 * REFRESH_MS });
   w.online = false;

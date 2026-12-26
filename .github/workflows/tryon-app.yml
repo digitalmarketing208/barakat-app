@@ -15,7 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: before, ref: a5d4a692eb3778274ff21283f972b9877e75340e }
           - { name: after, ref: '' }
     env: { EXPO_PUBLIC_TRYON: '1', EXPO_PUBLIC_TRYON_TEST: '0', EXPO_PUBLIC_PHOTO_SEARCH: '0', EXPO_PUBLIC_PHOTO_SEARCH_ENGINE: '0', EXPO_PUBLIC_LENS_TRYON: '1' }
     steps:

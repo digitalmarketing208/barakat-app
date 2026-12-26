@@ -1,4 +1,4 @@
-// The list that decides which frames can be tried on, the same file as on the website (Shopify Files: tryon-index.json):
+// The list that decides which frames can be tried on, same format as on the website but a file of the app's own (tryon-app-index.json):
 // { "v": 1, "f": { "<handle>": [variant ids] } }. Only a frame AND colour named here gets a try-on button.
 // No list, a broken list or a frame that is not in it = no button.
 export type Approved = { v: number; f: Record<string, (number | string)[]> };

@@ -27,7 +27,7 @@ corner, sale tag and try-on button on the reading-end side, brand, name, price, 
 `src/Navigation.tsx` (Home, Shop, Eye test, Cart, Account).
 
 ## Try-on
-- Frame try-on is ON by default (`TRYON_V2`). Assets: `TRYON_MANIFEST_DEFAULT` in `src/config.ts` (Shopify Files manifest).
+- Frame try-on is ON by default (`TRYON_V2`). Assets: `TRYON_ASSETS_URL` in `src/config.ts` (tryon-app-manifest.json on Shopify Files).
   `src/tryon/index.ts` answers `hasTryOn(handle)`; cards and the product page show the try-on only where an asset exists,
   otherwise the product page pill offers "try it in a branch". `EXPO_PUBLIC_TRYON=0` switches it off.
 - Coloured-lens try-on is ON by default for Lensme (`LENS_TRYON`); `EXPO_PUBLIC_LENS_TRYON=0` switches it off.
