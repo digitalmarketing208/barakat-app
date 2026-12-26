@@ -11,6 +11,6 @@ export const FRAMES: readonly Frame[] = [
   { brand: 'Monaco Lite', ar: 'موناكو لايت', handle: 'monaco-lite-ml1427-98-sunglasses', w: 151.2, h: 43.44 },
   { brand: 'Rossi Club', ar: 'روسي كلوب', handle: 'rossi-club-rc2018-043-gamer-edition', w: 175.2, h: 58.8 },
   { brand: 'R&B', ar: 'آر آند بي', handle: 'r-b-rb2027-99', w: 201.6, h: 55.8 },
-  { brand: 'Blue Beat', ar: 'بلو بيت', handle: 'blue-beat-bb2027-50-bu-c1', w: 230.4, h: 83.76 },
+  { brand: 'Blue Beat', ar: 'بلو بيت', handle: 'blue-beat-bb2027-50', w: 230.4, h: 83.76 },
   { brand: 'Selfie', ar: 'سيلفي', handle: 'selfie-sl2927-60-sunglasses', w: 266.4, h: 86.76 },
 ];
