@@ -210,7 +210,7 @@ def setup(person, scene, spp, pct):
     dark = (.010, .007, .005); irisc = (.035, .015, .007) if p['race'].get('caucasian', 0) < .9 else (.055, .028, .013)
     eyes = [(eyeball(eye, s, irisc), np.array(eye[s])) for s in 'lr']
     for kind, nm in (('eyebrows', 'eyebrow00' + str(1 + hash(p['look']) % 1 + (4 if p['male'] else 0))), ('eyelashes', 'eyelashes02')) + ((('hair', p['hair']),) if p.get('hair') else ()):
-        P, uv, fv, fu, mt = PP.proxy(kind, nm, V); t = mt.get('diffuseTexture'); m, nt, b = mat(kind, (.02, .015, .012), .5, tex=t, alpha=True, mul=(.30, .25, .22) if kind == 'hair' else (.3, .25, .22), Specular_IOR_Level=.3)
+        P, uv, fv, fu, mt = PP.proxy(kind, nm, V); t = mt.get('diffuseTexture'); m, nt, b = mat(kind, (.02, .015, .012), .5, tex=t, alpha=True, mul=p.get('hairmul', (.30, .25, .22)) if kind == 'hair' else (.3, .25, .22), Specular_IOR_Level=.3)
         if kind != 'hair': P = P + [0, 0, .25]
         rigid.append(mesh(kind, P, fv, uv, fu, [m]))
     if p.get('beard'): rigid.append(beard(V, faces, p, tr))

@@ -19,6 +19,11 @@ PEOPLE = {
  'm_wearer':       dict(fw=151, race=dict(caucasian=.8, asian=.2), male=1, age=dict(young=1), skin='young_caucasian_male', tone=(.95, .88, .82), pd=63, iris=11.7, hair='short02', glasses=1, look='man already wearing his own glasses'),
  'f_wearer_hijab': dict(fw=142, race=dict(caucasian=.7, african=.3), male=0, age=dict(young=1), skin='young_caucasian_female', tone=(.85, .76, .68), pd=62, iris=11.7, wear='hijab', cloth=(.10, .14, .22), glasses=1, look='woman in hijab already wearing her own glasses'),
 }
+# added 26 Dec 2026 for the arm test: cloth and hair that look like the skin beside them, or white
+PEOPLE['f_hijab_white'] = dict(PEOPLE['f_hijab_light'], cloth=(.80, .78, .74), look='woman, white hijab, light skin')
+PEOPLE['f_dark_hijab'] = dict({k: v for k, v in PEOPLE['f_dark'].items() if k != 'hair'}, wear='hijab', cloth=(.060, .034, .024), look='woman, dark skin, dark brown hijab')
+PEOPLE['f_dark_long'] = dict(PEOPLE['f_dark'], hair='long01', look='woman, dark skin, long hair')
+PEOPLE['f_blond_long'] = dict(PEOPLE['f_narrow_light'], hair='long01', hairmul=(2.2, 1.5, .95), look='woman, light skin, long light hair')
 def target(name):
     p = T + name + '.target.gz'; i = []; d = []
     for l in gzip.open(p, 'rt'):
