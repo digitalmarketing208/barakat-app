@@ -1,6 +1,6 @@
 // The live fit of the app's try-on, on top of the shared maths (fit3d.ts). Pure, so the lab recordings can be replayed
 // through exactly the code that runs on the phone (camera -> FaceSample -> LiveFit -> what is drawn).
-import type { FaceSample } from './fit';
+import type { FaceSample, Pt } from './fit';
 import { DEFAULT_PD_MM, EYE_RADIUS_MM, FaceMetric, FrameSpec, KIDS_PD_MM, Layers, fitVerdict, measureFromEyes, nearPdMm, solveLayers } from './fit3d';
 
 /** The long side of a selfie camera picture sees about 70 degrees (same figure as fit3d.defaultFocal). */
@@ -34,6 +34,9 @@ export function placed(l: Layers, face: FaceMetric, focalPx: number): Placed {
   };
 }
 
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** How far the nose is below the line between the eyes, px. */
+const dropPx = (l: Pt, r: Pt, n: Pt) => { const a = l.x <= r.x ? l : r, b = a === l ? r : l, d = Math.hypot(b.x - a.x, b.y - a.y) || 1; return ((b.x - a.x) * (n.y - a.y) - (b.y - a.y) * (n.x - a.x)) / d; };
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
 
 export type Live = {
@@ -48,8 +51,9 @@ export type Live = {
 export class LiveFit {
   private userPd: number | undefined; private irisPd: number | undefined;
   private widths: number[] = []; private sure = 0; private mirror = 0;
+  private drops: number[] = []; private pitch0 = 0;
   /** A new person or camera: forget everything measured (the customer's own PD stays). */
-  reset() { this.irisPd = undefined; this.widths = []; this.sure = 0; this.mirror = 0; }
+  reset() { this.irisPd = undefined; this.widths = []; this.sure = 0; this.mirror = 0; this.drops = []; this.pitch0 = 0; }
   /** The customer's own PD (prescription, far), or null. */
   setPd(mm: number | null | undefined) { this.userPd = mm ?? undefined; }
   /** PD from the iris stills, already converted with farPdMm(). */
@@ -75,8 +79,18 @@ export class LiveFit {
     const eyes = { leftEye: s.leftEye, rightEye: s.rightEye, yawDeg, pitchDeg, faceWidthPx: s.bounds.width };
     // the eyes turn inwards when the phone comes closer: distance first, then the PD the camera really sees
     const first = measureFromEyes(eyes, { w: view.w, h: view.h, focalPx, kids, pdMm: base });
-    const face = first && measureFromEyes(eyes, { w: view.w, h: view.h, focalPx, kids, pdMm: nearPdMm(base, first.distMm) });
+    const near = first ? nearPdMm(base, first.distMm) : base;
+    let face = first && measureFromEyes(eyes, { w: view.w, h: view.h, focalPx, kids, pdMm: near });
     if (!face) return null;
+    // On a turned head the distance between the eyes says little about the size (it shrinks with the turn). The height from
+    // the eyes to the nose does not change with a turn: learned while facing the phone, it holds the size.
+    const drop = s.nose ? dropPx(s.leftEye, s.rightEye, s.nose) / face.pxPerMm : 0, level = Math.abs(pitchDeg - this.pitch0) < 8;
+    if (drop > 15 && Math.abs(yawDeg) < 8) { this.drops.push(drop / base); if (this.drops.length > 31) this.drops.shift(); this.pitch0 += (pitchDeg - this.pitch0) * 0.1; }
+    else if (drop > 15 && level && this.drops.length >= 5) {
+      const w = Math.min(1, (Math.abs(yawDeg) - 8) / 10), k = 1 + w * (clamp(drop / base / median(this.drops), 0.82, 1.08) - 1);
+      face = measureFromEyes(eyes, { w: view.w, h: view.h, focalPx, kids, pdMm: near / k }) ?? face;
+      face.pdMm = near;
+    }
     if (s.outlinePx && !this.sure && Math.abs(yawDeg) < 8 && Math.abs(face.rollDeg) < 12) {
       const r = (s.outlinePx / face.pxPerMm / 2) * (1 + OUTLINE_BACK_MM / face.distMm) / base;
       if (r > 0.8 && r < 1.7) { this.widths.push(r); if (this.widths.length > 31) this.widths.shift(); }

@@ -594,7 +594,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   const shown = picked ? displayPrice(picked, offerNow) : null;
   const x = PD_TEXT[lang === 'ar' ? 'ar' : 'en'];
   const statusText = camErr ? L('تعذر تشغيل الكاميرا', 'Camera unavailable')
-    : exact && tracking && info ? (info.approx ? `${x.approx} · ${x.frame} ${info.frameMm} ${x.mm}` : `${x.frame} ${info.frameMm} ${x.mm}${info.verdict ? ` · ${x[info.verdict]}` : ''}`)
+    : exact && tracking && info ? (info.approx ? `${x.approx} · ${x.frame}\u00A0${info.frameMm}\u00A0${x.mm}` : `${x.frame}\u00A0${info.frameMm}\u00A0${x.mm}${info.verdict ? ` · ${x[info.verdict]}` : ''}`)
     : hint;
   const onScreen = lit ? colors.ink : colors.onBrand, onScreenSoft = lit ? colors.muted : colors.onBrandSoft;
   // Dark room: a smaller camera picture in the middle of a warm-white screen.
@@ -635,7 +635,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
       <View ref={liveRef} collapsable={false} onLayout={onLayout} style={[stage, { overflow: 'hidden', backgroundColor: '#000' }, lit && s.lamp]}>
         {auto && Auto
           ? <Auto.AutoCamera facing={facing} active={focused && appActive && !frozen && !waiting && !none} outline={!Mesh} onFace={onFace} onError={onCamError} shootRef={shootRef} toolsRef={toolsRef} />
-          : <CameraView ref={camRef} style={StyleSheet.absoluteFill} facing={facing} onMountError={() => { if (mounted.current) setCamErr(true); }} />}
+          : waiting || none ? null : <CameraView ref={camRef} style={StyleSheet.absoluteFill} facing={facing} onMountError={() => { if (mounted.current) setCamErr(true); }} />}
         {plainImg && !noAsset && !frozen && (
           <GestureDetector gesture={gesture}>
             <Animated.View style={[s.frame, style]}>{overlayBody}</Animated.View>
@@ -672,16 +672,16 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
         </Pressable>
         {!frozen ? (
           <View style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-            <View testID="tryon-status" style={[s.hintPill, { flexDirection: row }]}>
+            {none ? null : <View testID="tryon-status" style={[s.hintPill, { flexDirection: row }]}>
               {exact && tracking ? <Icon name="check" size={14} color={colors.onBrand} /> : auto ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tracking ? colors.success : colors.gold }} /> : null}
               <Text numberOfLines={2} style={{ flexShrink: 1, color: colors.onBrand, fontFamily: font.bold, fontSize: 13, lineHeight: 18, textAlign: 'center' }}>{statusText}</Text>
-            </View>
+            </View>}
             {exact ? (
               <Pressable testID="tryon-pd-open" onPress={() => setSheet('edit')} hitSlop={6} accessibilityRole="button" style={[s.pdPill, lit && { borderColor: colors.ink, backgroundColor: colors.card }]}>
-                <Text style={{ color: onScreen, fontFamily: font.bold, fontSize: 12, lineHeight: 18 }}>{pd ? `PD ${pd} ${x.mm} · ${x.edit}` : x.add}</Text>
+                <Text style={{ color: onScreen, fontFamily: font.bold, fontSize: 12, lineHeight: 18 }}>{pd ? `${rtl ? '\u200F' : ''}PD ${pd} ${x.mm} · ${x.edit}` : x.add}</Text>
               </Pressable>
             ) : null}
-            <BetaTag onDark={!lit} />
+            <View><BetaTag onDark={!lit} /></View>
           </View>
         ) : <View style={{ flex: 1 }} />}
         {!frozen ? (
@@ -692,7 +692,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
             <Pressable style={[s.disc, e1]} onPress={() => { setFacing((f) => (f === 'front' ? 'back' : 'front')); setCamErr(false); setArmCut(CUT_UNKNOWN); lastSeenJs.current = 0; snap.set(true); }} accessibilityRole="button" accessibilityLabel={t('flip')}>
               <Ionicons name="camera-reverse-outline" size={22} color={colors.ink} />
             </Pressable>
-            {facing === 'front' ? (
+            {facing === 'front' && !none ? (
               <Pressable testID="tryon-light" style={[s.disc, e1, lit && { backgroundColor: colors.gold }]} onPress={light.toggle} accessibilityRole="switch" accessibilityState={{ checked: lit }} accessibilityLabel={L('إضاءة الشاشة', 'Screen light')}>
                 <Icon name="sun" size={24} color={colors.ink} />
               </Pressable>
@@ -707,7 +707,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
         </Pressable>
       ) : null}
       {toast ? (
-        <View pointerEvents="none" style={[s.toast, { top: insets.top + 110 }]}>
+        <View pointerEvents="none" style={[s.toast, { top: insets.top + (lit ? 200 : 110) }]}>
           <Text style={{ color: colors.onBrand, fontFamily: font.medium, fontSize: 13, textAlign: 'center' }}>{toast}</Text>
         </View>
       ) : null}
