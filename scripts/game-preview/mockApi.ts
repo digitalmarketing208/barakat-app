@@ -1,12 +1,13 @@
 // Mock game services for the standalone preview (see entry.tsx). Nothing here talks to a server.
 // Every name, score, prize and code below is SAMPLE DATA and is labelled as such in the preview.
 import type { GameServices } from '../../src/game/GameScreen';
+import { POOL } from '../../src/game/lineup';
 import type { BoardRow, Coupon, GameConfig } from '../../src/game/types';
 
 export type MockOptions = {
   member: boolean; prizes: boolean; weeklyPrize: boolean; offline: boolean; disabled: boolean;
   /** finish() fails with a network error the first time, so the retry card can be seen */
-  failSubmit: boolean; emptyBoard: boolean; best: number; licence: boolean;
+  failSubmit: boolean; emptyBoard: boolean; best: number; licence: boolean; noPrices?: boolean;
 };
 
 const wait = <T,>(v: T, ms = 350) => new Promise<T>((r) => setTimeout(() => r(v), ms));
@@ -42,6 +43,7 @@ export function createMock(o: MockOptions): GameServices {
   const net = <T,>(v: () => T) => (o.offline ? fail('network') : wait(v()));
   return {
     isMember: async () => o.member,
+    prices: async () => (o.noPrices ? null : new Map(POOL.map((p) => [p.h, p.p]))),
     api: {
       config: () => net(() => config),
       start: () => (o.member ? net(() => ({ game_id: 'sample-game', seed: (Math.random() * 0x7fffffff) | 0 })) : fail('unauthorized')),

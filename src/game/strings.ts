@@ -5,9 +5,9 @@ import { useI18n } from '../i18n';
 const ar = {
   name: 'ادمج البركات',
   brand: 'نظارات البركات',
-  tagline: 'علاماتنا في فترينتك. نظارتين زي بعض تندمج وتطلع اللي بعدها، لين توصل سيلفي',
+  tagline: 'نظارات علاماتنا في فترينتك. كل جولة تشكيلة جديدة، وكل دمج يطلّع لك نظارة أغلى لين توصل سيلفي',
   cardTitle: 'ادمج البركات',
-  cardSub: 'ادمج نظارات علاماتنا لين توصل سيلفي',
+  cardSub: 'كل دمج يطلّع نظارة أغلى، والقمة سيلفي',
   cardSubPrize: 'العب، اكسر الرقم، ونافس على جائزة الأسبوع',
   cardCta: 'العب الحين',
   cardBest: 'رقمك',
@@ -17,7 +17,7 @@ const ar = {
   playOffline: 'العب بدون نت',
   howTitle: 'كيف تلعب',
   step1: 'اسحب وحدّد المكان وفلّت',
-  step2: 'نظارتين زي بعض تطلع اللي بعدها',
+  step2: 'نظارتين زي بعض تطلع وحدة أغلى',
   step3: 'لا تخلي النظارات تطلع فوق الخط',
   best: 'أعلى رقم لك',
   bestShort: 'رقمك',
@@ -25,8 +25,12 @@ const ar = {
   next: 'الجاية',
   rank: 'ترتيبك',
   rankWeek: 'ترتيبك هالأسبوع',
-  chain: 'سلّم علاماتنا',
-  chainSub: 'عشر علامات من بيت البركات. كل دمج يطلّعك درجة، والقمة سيلفي',
+  chain: 'تشكيلة جولتك',
+  chainSub: 'عشر نظارات من الأرخص للأغلى. كل دمج يطلّعك لسعر أعلى، والقمة سيلفي',
+  mix: 'غيّر التشكيلة',
+  price: '{n} ر.س',
+  kindE: 'نظارة طبية',
+  kindS: 'نظارة شمسية',
   builtTitle: 'نظارات طلّعتها في هالجولة',
   builtSub: 'نظارات حقيقية من متجرنا. اضغط على أي وحدة وشوفها',
   view: 'شوفها',
@@ -49,12 +53,12 @@ const ar = {
   menuRules: 'الشروط',
 
   cloth: 'الفوطة',
-  clothHint: 'تشيل أصغر نوعين من الفترينة: عزيز وشي',
+  clothHint: 'تشيل أصغر نوعين من الفترينة',
   shake: 'الهزّة',
   shakeHint: 'تهزّ الفترينة وتحرّك النظارات من مكانها',
   boosterEmpty: 'ما عندك منها. خذها من مهام اليوم',
   boosterUsed: 'استخدمتها في هالجولة',
-  boosterNothing: 'ما فيه عزيز ولا شي في الفترينة الحين',
+  boosterNothing: 'ما فيه نظارات صغيرة تنشال الحين',
   pause: 'إيقاف',
   paused: 'وقّفنا شوي',
   resume: 'كمّل',
@@ -75,7 +79,7 @@ const ar = {
   overTitle: 'امتلت الفترينة',
   endedTitle: 'خلصت الجولة',
   newBest: 'رقم جديد',
-  reached: 'أعلى علامة وصلتها',
+  reached: 'أغلى نظارة وصلتها',
   weekBest: 'أعلى رقم لك هالأسبوع',
   nextReward: 'باقي لك {n} نقطة على خصم {p}%',
   allRewards: 'جبت كل أكواد هالأسبوع. كفو!',
@@ -150,9 +154,9 @@ const ar = {
 const en: typeof ar = {
   name: 'Barakat Merge',
   brand: 'Barakat Optical',
-  tagline: 'Our home brands in your display case. Two of a kind merge into the next, all the way to Selfie',
+  tagline: 'Our home brands in your display case. A new mix every round, and every merge makes a pricier frame, all the way to Selfie',
   cardTitle: 'Barakat Merge',
-  cardSub: 'Merge our home brands all the way to Selfie',
+  cardSub: 'Every merge makes a pricier frame, up to Selfie',
   cardSubPrize: 'Play, beat your score, compete for the weekly prize',
   cardCta: 'Play now',
   cardBest: 'Your best',
@@ -162,7 +166,7 @@ const en: typeof ar = {
   playOffline: 'Play offline',
   howTitle: 'How to play',
   step1: 'Drag to aim, let go to drop',
-  step2: 'Two of a kind become the next brand',
+  step2: 'Two of a kind become a pricier frame',
   step3: 'Keep the pile under the line',
   best: 'Your best score',
   bestShort: 'Best',
@@ -170,8 +174,12 @@ const en: typeof ar = {
   next: 'Next',
   rank: 'Rank',
   rankWeek: 'Your rank this week',
-  chain: 'Our home brands',
-  chainSub: 'Ten Barakat house brands. Every merge takes you one step up, and Selfie is the top',
+  chain: 'Your round’s mix',
+  chainSub: 'Ten frames, lowest price to highest. Every merge moves you up in price, and Selfie is the top',
+  mix: 'New mix',
+  price: 'SAR {n}',
+  kindE: 'Eyeglasses',
+  kindS: 'Sunglasses',
   builtTitle: 'Frames you built this round',
   builtSub: 'Real frames from our store. Tap any one to see it',
   view: 'View',
@@ -194,12 +202,12 @@ const en: typeof ar = {
   menuRules: 'Terms',
 
   cloth: 'Cloth',
-  clothHint: 'Clears the two smallest frame types: Aziz and She',
+  clothHint: 'Clears the two smallest frame types',
   shake: 'Shake',
   shakeHint: 'Shakes the case and nudges the pile',
   boosterEmpty: 'You have none. Earn one in today’s missions',
   boosterUsed: 'Already used this round',
-  boosterNothing: 'No Aziz or She frames to clear right now',
+  boosterNothing: 'No small frames to clear right now',
   pause: 'Pause',
   paused: 'Paused',
   resume: 'Resume',
@@ -220,7 +228,7 @@ const en: typeof ar = {
   overTitle: 'The case is full',
   endedTitle: 'Round over',
   newBest: 'New best',
-  reached: 'Top brand you reached',
+  reached: 'Priciest frame you reached',
   weekBest: 'Your best this week',
   nextReward: '{n} more points to {p}% off',
   allRewards: 'You have every code this week. Well played!',
@@ -304,6 +312,13 @@ export const shortDate = (iso: string): string => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
 };
+
+/** Formats a price for the language in use; '' when today's price is not known. */
+export function usePrice(): (sar: number | null) => string {
+  const S = useGameStrings();
+  // isolated, so an Arabic price keeps its order next to a Latin brand name
+  return (sar) => (sar === null ? '' : `\u2068${S.price.replace('{n}', Number.isInteger(sar) ? num(sar) : sar.toFixed(2))}\u2069`);
+}
 
 export function useGameStrings(): GameStrings {
   const { lang } = useI18n();

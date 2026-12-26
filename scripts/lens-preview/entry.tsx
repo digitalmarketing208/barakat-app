@@ -27,7 +27,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, useNavigation } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { useFonts, Almarai_400Regular, Almarai_700Bold, Almarai_800ExtraBold } from '@expo-google-fonts/almarai';
+import { useFonts } from 'expo-font';
+import { fontFiles } from '../../src/fonts';
+import { font } from '../../src/theme';
 import { I18nProvider } from '../../src/i18n';
 import { colors } from '../../src/theme';
 import { LensGameView, type LensDemo, type LensViewName } from '../../src/lensgame/LensGameScreen';
@@ -43,7 +45,7 @@ let lang: 'ar' | 'en' = q.get('lang') === 'en' ? 'en' : 'ar'; // the strip at th
 const Stack = createNativeStackNavigator();
 // react-native-web has no I18nManager.isRTL; the app's useDir() compares against it, so give it the native default.
 (I18nManager as { isRTL?: boolean }).isRTL = false;
-const BOLD = 'Almarai_700Bold';
+const BOLD = font.bold;
 
 function Elsewhere({ route }: { route: { name: string } }) {
   const nav = useNavigation();
@@ -134,7 +136,7 @@ function Lenses() {
 }
 
 function Preview() {
-  const [fonts] = useFonts({ Almarai_400Regular, Almarai_700Bold, Almarai_800ExtraBold });
+  const [fonts] = useFonts(fontFiles);
   const [ready, setReady] = useState(false);
   const [round, setRound] = useState(0);
   useEffect(() => { AsyncStorage.setItem('lang', lang).catch(() => {}).finally(() => setReady(true)); }, [round]);

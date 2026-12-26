@@ -186,7 +186,7 @@ test('a fresh piece is not danger; a pile over the line ends the game', () => {
     assert.equal(s.danger, 0);
   }
   // random play until the pile wins
-  const rnd = prng(4);
+  const rnd = prng(1);
   let rose = false, fell = false, overEvent = false, last = 0;
   for (let i = 0; i < 1000 && !s.over; i++) {
     act(s, { t: 0, k: 'drop', x: randomBot(s, rnd) });

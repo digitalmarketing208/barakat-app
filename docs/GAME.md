@@ -1,6 +1,8 @@
 # Barakat Merge / «ادمج البركات»
-Merge-drop puzzle. Drop frames in the display case; two of the same brand merge into the next brand. The pile crossing the line ends the game.
-Ten real home-brand frames (src/game/frames.ts), cut out of their store photos: Aziz, She, Galia, Ultra Lite, Badaro, Monaco Lite, Rossi Club, R&B, Blue Beat, Selfie. Two Selfie frames burst for a big bonus.
+Merge-drop puzzle. Drop frames in the display case; two of a kind merge into a pricier one. The pile crossing the line ends the game.
+Products: the whole home-brand range (678 real frames, src/game/pool.json, cut out by scripts/game-art/cut-pool.py and pack.py). No gamer editions and no orange lenses.
+Each round src/game/lineup.ts picks ten: sorted by today's price, three Selfie frames, Selfie always on top, at most two of any other brand. Prices come from the offline catalogue (under 2 days old, sold-out frames left out); otherwise no price is shown.
+The line-up is only pictures: the engine and the Worker use the ten sizes in src/game/frames.ts. Two top Selfie frames burst for a big bonus.
 
 ## Files
 - `src/game/types.ts` contract (imports nothing; shared with the Worker)
