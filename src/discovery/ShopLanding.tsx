@@ -18,6 +18,8 @@ import { useOfferNow } from '../offers';
 import { TRYON_V2 } from '../config';
 import { BetaTag, SectionHeader } from '../ui';
 import type { RootParams } from '../types';
+import { prices } from './filters';
+import { usePriceLabel } from './FilterSheet';
 
 function CatCard({ id, title, sub, onPress }: { id: string; title: string; sub: string; onPress: () => void }) {
   const cat = CATEGORIES.find((c) => c.id === id)!;
@@ -28,8 +30,8 @@ function CatCard({ id, title, sub, onPress }: { id: string; title: string; sub: 
   return (
     <PressableScale testID={`shop-cat-${id}`} to={0.97} haptics onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flexBasis: '47%', flexGrow: 1 }}>
       <View style={st.cat}>
-      <View style={{ height: 64, alignItems: rtl ? 'flex-end' : 'flex-start' }}>
-        {url ? <View style={{ width: 110, height: 64, backgroundColor: colors.stage }}><View style={st.blend}><Image source={sized(url, 320)} style={{ width: 110, height: 64 }} contentFit="contain" /></View></View> : null}
+      <View style={{ height: 64, alignItems: 'center' }}>
+        {url ? <View style={{ width: 130, height: 64, backgroundColor: colors.stage }}><View style={st.blend}><Image source={sized(url, 320)} style={{ width: 130, height: 64 }} contentFit="contain" /></View></View> : null}
       </View>
       <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 15, lineHeight: 24, color: colors.ink, textAlign: al }}>{title}</Text>
       <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: colors.muted, textAlign: al }}>{sub}</Text>
@@ -53,10 +55,11 @@ function Row({ icon, title, sub, onPress, last }: { icon: IconName; title: strin
   );
 }
 
-export function ShopLanding({ onCategory, onCollection }: { onCategory: (id: string) => void; onCollection: (handle: string, title: string) => void }) {
+export function ShopLanding({ onCategory, onCollection, onPrice }: { onCategory: (id: string) => void; onCollection: (handle: string, title: string) => void; onPrice?: (id: string) => void }) {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
   const { lang } = useI18n();
-  const { row, rtl } = useDir();
+  const { row, rtl, flip } = useDir();
+  const priceLabel = usePriceLabel();
   const ar = lang === 'ar';
   const L = (a: string, e: string) => (ar ? a : e);
   const saleOn = useOfferNow() < Date.parse(SALE_ENDS_AT);
@@ -90,21 +93,36 @@ export function ShopLanding({ onCategory, onCollection }: { onCategory: (id: str
         <Row icon="gift" title={L('الإكسسوارات', 'Accessories')} onPress={() => onCategory('accessories')} last />
       </View>
       <SectionHeader title={L('تسوّق بطريقتك', 'Shop your way')} />
-      <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 8, paddingHorizontal: gutter }}>
-        {way('ruler', L('اعرف مقاسك', 'Find my size'), () => nav.navigate('SizeFinder'))}
-        {way('tune', L('ساعدني أختار', 'Help me choose'), () => nav.navigate('Finder'))}
-        {TRYON_V2 ? way('face', L('جرّب على وجهك', 'Try on your face'), () => nav.navigate('TryOn'), true) : null}
-      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={flip ? { transform: [{ scaleX: -1 }] } : undefined}
+        contentContainerStyle={{ gap: 8, paddingHorizontal: gutter }}>
+        {[way('ruler', L('مقاسي', 'My size'), () => nav.navigate('SizeFinder')),
+          way('tune', L('ساعدني أختار', 'Help me choose'), () => nav.navigate('Finder')),
+          TRYON_V2 ? way('face', L('جرّب على وجهك', 'Try on your face'), () => nav.navigate('TryOn'), true) : null,
+        ].filter(Boolean).map((n, i) => <View key={i} style={flip ? { transform: [{ scaleX: -1 }] } : undefined}>{n}</View>)}
+      </ScrollView>
+      {onPrice ? (<>
+        <SectionHeader title={L('تسوّق حسب السعر', 'Shop by price')} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={flip ? { transform: [{ scaleX: -1 }] } : undefined}
+          contentContainerStyle={{ gap: 8, paddingHorizontal: gutter }}>
+          {prices().map((x) => (
+            <View key={x.id} style={flip ? { transform: [{ scaleX: -1 }] } : undefined}>
+              <Pressable testID={`shop-price-${x.id}`} onPress={() => onPrice(x.id)} accessibilityRole="button" style={[st.way, { flexDirection: row }]}>
+                <Text style={{ fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: colors.ink }}>{priceLabel(x.id)}</Text>
+              </Pressable>
+            </View>
+          ))}
+        </ScrollView>
+      </>) : null}
     </ScrollView>
   );
 }
 
 const st = StyleSheet.create({
-  blend: { width: 110, height: 64, mixBlendMode: 'multiply' },
-  cat: { backgroundColor: colors.stage, borderRadius: radius.md, padding: 14, gap: 2 },
+  blend: { width: 130, height: 64, mixBlendMode: 'multiply' },
+  cat: { backgroundColor: colors.stage, borderRadius: radius.md, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, gap: 0 },
   sale: { marginHorizontal: gutter, marginTop: 12, height: 52, borderRadius: radius.md, backgroundColor: colors.red, alignItems: 'center', gap: 10, paddingHorizontal: 16 },
   card: { marginHorizontal: gutter, marginTop: 12, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line },
-  row: { alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 8, paddingHorizontal: 16 },
+  row: { alignItems: 'center', gap: 12, minHeight: 58, paddingVertical: 6, paddingHorizontal: 14 },
   icw: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center' },
   way: { height: 44, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line2, backgroundColor: colors.card, alignItems: 'center', gap: 6 },
 });

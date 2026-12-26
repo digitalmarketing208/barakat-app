@@ -1,6 +1,5 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import Ionicons from '../kit/Ion';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { T } from '../ui';
@@ -16,15 +15,17 @@ export function SortSheet({ visible, value, onPick, onClose }: { visible: boolea
   const { row } = useDir();
   const d = useD();
   return (
-    <Sheet visible={visible} onClose={onClose} title={d('sortTitle')}>
-      <View accessibilityRole="radiogroup" style={{ gap: 6, paddingBottom: 8 }}>
+    <Sheet visible={visible} onClose={onClose} title={d('sortTitle')} action={value !== SORTS[0].id ? { label: d('resetAll'), onPress: () => { haptic.light(); onPick(SORTS[0].id); } } : undefined}>
+      <View accessibilityRole="radiogroup" style={{ gap: 8, paddingTop: 8, paddingBottom: 8 }}>
         {SORTS.map((x) => {
           const on = x.id === value;
           return (
             <Pressable accessibilityLabel={t(x.label)} key={x.id} onPress={() => { haptic.tap(); onPick(x.id); }} accessibilityRole="radio" accessibilityState={{ checked: on }}
-              style={{ flexDirection: row, alignItems: 'center', gap: 12, height: 52, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: on ? colors.stage : colors.card }}>
-              <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? colors.red : colors.muted} />
-              <T style={{ flex: 1, fontFamily: on ? font.bold : font.medium, fontSize: 15, color: on ? colors.red : colors.text }}>{t(x.label)}</T>
+              style={{ flexDirection: row, alignItems: 'center', gap: 12, height: 54, paddingHorizontal: 16, borderRadius: radius.md, borderWidth: 1, borderColor: on ? colors.red : colors.line2, backgroundColor: on ? colors.red : colors.card }}>
+              <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: on ? colors.onBrand : colors.line2, backgroundColor: on ? colors.onBrand : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                {on ? <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: colors.red }} /> : null}
+              </View>
+              <T style={{ flex: 1, fontFamily: font.bold, fontSize: 16, color: on ? colors.onBrand : colors.ink }}>{t(x.label)}</T>
             </Pressable>
           );
         })}

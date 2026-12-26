@@ -36,7 +36,7 @@ const prefetchAround = (images: Img[], i: number, w: number) => {
  * tapped photo (shared-element style), with pinch / double-tap zoom, swipe between photos and drag to close.
  * `index` is always the logical image index; in Arabic the pages are laid out right-to-left.
  */
-function GalleryImpl({ images, index, onIndex, height = 330, quiet, onOpen, onTryOn, tryOnLabel, tryOnSub, tryOnIcon = 'face', beta, saleTag }: {
+function GalleryImpl({ images, index, onIndex, height = 330, quiet, onOpen, onTryOn, tryOnLabel, tryOnSub, tryOnIcon = 'face', beta, saleTag, thumbs = false }: {
   images: Img[]; index: number; onIndex: (i: number) => void; height?: number;
   /** true while the full-screen viewer covers the page: follow its index without animating */
   quiet?: boolean; onOpen: (origin: Rect) => void;
@@ -46,6 +46,8 @@ function GalleryImpl({ images, index, onIndex, height = 330, quiet, onOpen, onTr
   tryOnSub?: string; tryOnIcon?: 'face' | 'eye' | 'store'; beta?: boolean;
   /** Sale tag next to the counter (e.g. -20%). */
   saleTag?: string | null;
+  /** Thumbnail strip under the stage (off in the uiux v1.0 design: swipe + counter). */
+  thumbs?: boolean;
 }) {
   const { rtl, row } = useI18n();
   const s = useS();
@@ -126,7 +128,7 @@ function GalleryImpl({ images, index, onIndex, height = 330, quiet, onOpen, onTr
           {n > 1 ? <View style={g.count}><T style={{ fontFamily: font.bold, fontSize: 12, lineHeight: 16, color: colors.ink }}>{index + 1} / {n}</T></View> : null}
         </View>
       </View>
-      {n > 1 && (
+      {thumbs && n > 1 && (
         <ScrollView ref={thumbsRef} horizontal showsHorizontalScrollIndicator={false} onContentSizeChange={() => syncThumbs(false)}
           contentContainerStyle={{ flexDirection: row, gap: 8, paddingHorizontal: 16, paddingVertical: 10, flexGrow: 1, justifyContent: 'flex-start' }}>
           {images.map((im, i) => (

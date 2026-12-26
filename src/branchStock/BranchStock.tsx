@@ -1,14 +1,14 @@
 // Product page "Available at these branches" block + full-list sheet (designs app 22 / 22b), and the fallback when there is
 // no fresh branch data: "Confirm availability on WhatsApp 800 124 8882". Bands only, never quantities, never a promise.
 import React, { useCallback, useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '../kit/Ion';
 import * as Location from 'expo-location';
 import { Image } from 'expo-image';
 import { colors, font, radius } from '../theme';
 import { useI18n } from '../i18n';
 import { T } from '../ui';
-import { Sheet } from '../product/motion';
+import { Sheet } from '../discovery/Sheet';
 import { CONTACT } from '../config';
 import { branchByCode, distanceKm } from '../branches';
 import { openPlace, waUrl } from '../links';
@@ -63,18 +63,19 @@ function Chips({ lang, total, cities, city, setCity, near, locating }: { lang: L
       <Text style={[st.chipTxt, on && { color: colors.onBrand }]}>{label}</Text><Text style={[st.chipN, on && { color: colors.onBrand }]}>{n}</Text>
     </Pressable>
   );
-  return (
-    <View style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1, transform: flip ? [{ scaleX: -1 }] : undefined }} contentContainerStyle={{ gap: 8 }}>
-        <View style={{ flexDirection: 'row', gap: 8, transform: flip ? [{ scaleX: -1 }] : undefined }}>
-          {chip('all', tx(lang, 'الكل', 'All'), total, city === null, () => setCity(null))}
-          {cities.map(([c, n]) => chip(c, lang === 'ar' ? cityAr(c) : c, n, city === c, () => setCity(c)))}
-        </View>
-      </ScrollView>
-      <Pressable onPress={near} disabled={locating} accessibilityRole="button" style={[st.near, locating && { opacity: 0.6 }]}>
+  const items: { key: string; node: React.ReactNode }[] = [
+    { key: 'all', node: chip('all', tx(lang, 'الكل', 'All'), total, city === null, () => setCity(null)) },
+    ...cities.map(([c, n]) => ({ key: c, node: chip(c, lang === 'ar' ? cityAr(c) : c, n, city === c, () => setCity(c)) })),
+    { key: 'near', node: (
+      <Pressable key="near" onPress={near} disabled={locating} accessibilityRole="button" style={[st.near, locating && { opacity: 0.6 }]}>
         <Text style={st.nearTxt}>{tx(lang, 'الأقرب لي', 'Nearest to me')}</Text>
       </Pressable>
-    </View>
+    ) },
+  ];
+  // Starts at the reading start (right in Arabic), as the other chip rails (FlatList inverted in RTL).
+  return (
+    <FlatList horizontal inverted={flip} data={items} keyExtractor={(x) => x.key} showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -2 }} renderItem={({ item }) => <>{item.node}</>} />
   );
 }
 
@@ -171,6 +172,7 @@ export function BranchStockSheet({ visible, onClose, list, upd, item }: { visibl
   const chips = useChips(list);
   return (
     <Sheet visible={visible} onClose={onClose} title={tx(lang, 'متوفر في هذه الفروع', 'Available at these branches')}>
+      <View style={{ gap: 12, paddingTop: 8 }}>
       <View style={{ flexDirection: row, alignItems: 'center', gap: 12 }}>
         {!!item.image && <Image source={{ uri: item.image }} style={st.thumb} contentFit="contain" />}
         <View style={{ flex: 1 }}>
@@ -185,14 +187,15 @@ export function BranchStockSheet({ visible, onClose, list, upd, item }: { visibl
         {tx(lang, 'التوفر يتغير خلال اليوم. نؤكد لك عبر واتساب قبل زيارتك · ', 'Stock changes during the day. We confirm on WhatsApp before your visit · ')}
         <Text style={{ writingDirection: 'ltr' }}>{CONTACT.hotlineDisplay || '800 124 8882'}</Text>
       </T>
+      </View>
     </Sheet>
   );
 }
 
 const st = StyleSheet.create({
   card: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: 14, gap: 12, backgroundColor: colors.card },
-  count: { backgroundColor: colors.redSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 2 },
-  countTxt: { fontFamily: font.bold, fontSize: 13, color: colors.red },
+  count: { backgroundColor: colors.red, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 2 },
+  countTxt: { fontFamily: font.bold, fontSize: 13, color: colors.onBrand },
   chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, alignItems: 'center', gap: 6 },
   chipOn: { backgroundColor: colors.black, borderColor: colors.black },
   chipTxt: { fontFamily: font.medium, fontSize: 14, color: colors.text },

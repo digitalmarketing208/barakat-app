@@ -13,7 +13,8 @@ import type { Product } from '../shopify';
 import type { RootParams, TabParams } from '../types';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShopLanding } from '../discovery/ShopLanding';
-import { AppBar, BetaTag, IconButton } from '../ui';
+import { AppBar, BetaTag, IconButton, Tag } from '../ui';
+import { useLensAddons } from '../LensPicker';
 import { LENS_TRYON } from '../config';
 import { Icon } from '../kit/Icon';
 import { useCatalog } from '../discovery/useCatalog';
@@ -31,6 +32,7 @@ import { Enter, PressableScale, haptic } from '../discovery/motion';
 import { useDir } from '../discovery/dir';
 import { useD } from '../discovery/strings';
 import { alpha, white } from '../discovery/tint';
+import { AntiqueLanding, isAntique } from '../ui/new-a/AntiqueLanding';
 
 type CatItem = { id: string | null; label: string; icon?: keyof typeof Ionicons.glyphMap };
 
@@ -62,6 +64,8 @@ export default function ShopScreen() {
   const [note, setNote] = useState('');
   // A collection link that does not resolve (or has nothing in it) gets an honest message, not a fake list under its title.
   const [gone, setGone] = useState<string | null>(null);
+  // Antique: the landing until "see all" opens the plain list for that collection.
+  const [antiqueList, setAntiqueList] = useState<string | null>(null);
   useEffect(() => {
     if (!col) return;
     let alive = true;
@@ -151,6 +155,10 @@ export default function ShopScreen() {
   // Nothing chosen yet: the Shop landing (categories, sale, brands). Anything chosen: the product list (PLP).
   const landing = !text && !cat && !col && active === 0;
   const lensList = cat === 'lenses' || /colou?red|lensme|contact-lens/i.test(col ?? '');
+  // Eyeglasses lists carry the one lens price rule (design 05-plp): frame price here, lenses from the live lowest package.
+  const eyeList = cat === 'eyeglasses' || /eyeglass|optical|طبية/i.test(col ?? '');
+  const addons = useLensAddons(eyeList);
+  const lensFrom = addons ? Math.min(...Object.values(addons).filter((a): a is NonNullable<typeof a> => !!a && a.price > 0).map((a) => a.price), Infinity) : 0;
   const plpTitle = col ? colTitle || t('tabShop') : cat ? t(CATEGORIES.find((c) => c.id === cat)?.label ?? 'tabShop') : text ? `“${text}”` : t('tabShop');
   const renderItem = useCallback(({ item, index }: { item: Product; index: number }) => {
     const base = grid ? <ProductCard p={item} width={COL_W} onOpen={openProduct} /> : <ProductRow p={item} onOpen={openProduct} />;
@@ -189,7 +197,21 @@ export default function ShopScreen() {
           <AppBar title={t('tabShop')} right={<IconButton name="heart" label={t('wishlist')} onPress={() => nav.navigate('Wishlist')} testID="header-wishlist" />} />
           <View style={{ paddingHorizontal: 16, paddingBottom: 4 }}><SearchField value={text} onPress={() => setSheet('search')} onClear={() => setText('')} /></View>
         </View>
-        <ShopLanding onCategory={pickCat} onCollection={(h, title) => { setFilters(NO_FILTERS); setSortId('web'); setCol(h); setColTitle(title); }} />
+        <ShopLanding onCategory={pickCat} onPrice={(id) => setFilters({ ...NO_FILTERS, price: id })} onCollection={(h, title) => { setFilters(NO_FILTERS); setSortId('web'); setCol(h); setColTitle(title); }} />
+        <SearchOverlay visible={sheet === 'search'} initial={text} onClose={closeSheet}
+          onSubmit={submitSearch}
+          onProduct={(h) => { setSheet(null); openProduct(h); }}
+          onCollection={(h, title) => { setSheet(null); setText(''); setCat(null); setFilters(NO_FILTERS); setSortId('web'); setCol(h); setColTitle(title); }}
+          onCategory={(id) => { setSheet(null); setText(''); pickCat(id); }} />
+      </View>
+    );
+  }
+
+  // Antique AlBarakat (design 14-antique): its own landing instead of a plain list, until a filter or search is used.
+  if (isAntique(col) && !text && active === 0 && antiqueList !== col) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <AntiqueLanding onAll={() => setAntiqueList(col)} onBack={clearAll} onSearch={() => setSheet('search')} onWishlist={() => nav.navigate('Wishlist')} onOpen={openProduct} />
         <SearchOverlay visible={sheet === 'search'} initial={text} onClose={closeSheet}
           onSubmit={submitSearch}
           onProduct={(h) => { setSheet(null); openProduct(h); }}
@@ -213,7 +235,7 @@ export default function ShopScreen() {
           <PressableScale testID="shop-filter" haptics onPress={() => setSheet('filters')} accessibilityRole="button"
             accessibilityLabel={active ? `${t('filters')} (${active})` : t('filters')} style={[s.tool, { flexDirection: row }]}>
             <Icon name="filter" size={18} color={colors.ink} />
-            <Text style={s.toolText}>{t('filters')}</Text>
+            <Text style={s.toolText}>{d('filtersTitle')}</Text>
             {active > 0 && <View style={s.count}><Text style={{ color: white, fontFamily: font.bold, fontSize: 11, lineHeight: 14 }}>{active}</Text></View>}
           </PressableScale>
           <PressableScale testID="shop-sort" haptics onPress={() => setSheet('sort')} accessibilityRole="button" accessibilityLabel={`${t('sort')}: ${t(sort.label)}`}
@@ -233,9 +255,18 @@ export default function ShopScreen() {
             ListFooterComponent={chips.length > 1 ? <Chip label={d('resetAll')} icon="trash-outline" onPress={clearAll} /> : null} />
         )}
         {!loading && items.length > 0 ? (
-          <Text testID="plp-count" style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: colors.muted, paddingHorizontal: 16, paddingBottom: 6, textAlign: flip ? 'right' : 'left' }}>
-            {lang === 'ar' ? `${items.length}${hasNext ? '+' : ''} نظارة` : `${items.length}${hasNext ? '+' : ''} items`}
-          </Text>
+          <View style={{ flexDirection: row, alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 8 }}>
+            <Text testID="plp-count" style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: colors.muted, textAlign: flip ? 'right' : 'left' }}>
+              {lang === 'ar' ? `${items.length}${hasNext ? '+' : ''} نظارة` : `${items.length}${hasNext ? '+' : ''} items`}
+            </Text>
+            <View style={{ flex: 1 }} />
+            {eyeList && Number.isFinite(lensFrom) && lensFrom > 0 ? (<>
+              <Text testID="plp-lens-note" numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: colors.muted }}>
+                {lang === 'ar' ? 'سعر الإطار · العدسات من ' : 'Frame price · lenses from '}<Text style={{ fontFamily: font.bold, color: colors.ink }}>{lensFrom}</Text>
+              </Text>
+              <Tag label={lang === 'ar' ? 'حصري أونلاين' : 'Online only'} tone="web" />
+            </>) : null}
+          </View>
         ) : null}
         <Animated.View style={[s.lift, lift]} />
       </View>
