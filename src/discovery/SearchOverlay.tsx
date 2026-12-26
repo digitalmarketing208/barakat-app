@@ -4,15 +4,15 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootParams } from '../types';
 import { PHOTO_SEARCH } from '../config';
 import { PhotoSearchEntry } from '../photosearch/Entry';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import Ionicons from '../kit/Ion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, font, radius, shadow } from '../theme';
+import { colors, e1, font, radius } from '../theme';
 import { useI18n } from '../i18n';
-import { Chip, Price, T } from '../ui';
+import { Chip, Price, SizePill, T } from '../ui';
 import { BRANDS } from '../siteData';
-import { CATEGORIES } from '../catalog';
+import { CATEGORIES, typeLabel } from '../catalog';
 import { sized } from '../shopify';
 import { visible as visibleOnly } from '../catalog/visibility';
 import { Suggest, isInternalCollection, predictiveSearchBoth } from './api';
@@ -31,16 +31,21 @@ export type SearchActions = {
 
 const POPULAR = BRANDS.slice(0, 10);
 
-function Row({ icon, label, onPress, trailing, onTrailing, trailingLabel }: {
+function Row({ icon, label, onPress, trailing, onTrailing, trailingLabel, match }: {
   icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void;
   trailing?: keyof typeof Ionicons.glyphMap; onTrailing?: () => void; trailingLabel?: string;
+  /** Typed text, set bold inside the label (design 04-search). */
+  match?: string;
 }) {
   const { row } = useDir();
+  const at = match ? label.toLowerCase().indexOf(match.toLowerCase()) : -1;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} android_ripple={{ color: colors.line }}
-      style={{ flexDirection: row, alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 20 }}>
-      <Ionicons name={icon} size={18} color={colors.muted} />
-      <T numberOfLines={1} style={{ flex: 1, fontSize: 15 }}>{label}</T>
+      style={{ flexDirection: row, alignItems: 'center', gap: 12, minHeight: 56, marginHorizontal: 16, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+      <Ionicons name={icon} size={18} color={colors.ink} />
+      <T numberOfLines={1} style={{ flex: 1, fontSize: 16, color: colors.ink }}>
+        {at >= 0 && match ? (<>{label.slice(0, at)}<Text style={{ fontFamily: font.bold }}>{label.slice(at, at + match.length)}</Text>{label.slice(at + match.length)}</>) : label}
+      </T>
       {trailing && (
         <Pressable onPress={onTrailing ?? onPress} accessibilityRole="button" accessibilityLabel={trailingLabel} style={s.hit}>
           <Ionicons name={trailing} size={18} color={colors.muted} />
@@ -53,10 +58,10 @@ function Row({ icon, label, onPress, trailing, onTrailing, trailingLabel }: {
 const Label = ({ children, action, onAction }: { children: string; action?: string; onAction?: () => void }) => {
   const { row } = useDir();
   return (
-    <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginTop: 22, marginBottom: 8 }}>
-      <T style={{ fontFamily: font.black, fontSize: 15 }} accessibilityRole="header">{children}</T>
+    <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 24, marginBottom: 8 }}>
+      <T style={{ fontFamily: font.bold, fontSize: 17 }} accessibilityRole="header">{children}</T>
       {action && onAction && (
-        <Pressable accessibilityLabel={action} onPress={onAction} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}><Text style={{ fontFamily: font.bold, color: colors.red, fontSize: 13 }}>{action}</Text></Pressable>
+        <Pressable accessibilityLabel={action} onPress={onAction} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}><Text style={{ fontFamily: font.bold, color: colors.red, fontSize: 15 }}>{action}</Text></Pressable>
       )}
     </View>
   );
@@ -68,7 +73,7 @@ export function SearchOverlay({ visible, initial = '', onClose, onSubmit, onProd
 }) {
   const insets = useSafeAreaInsets();
   const { t, lang, align } = useI18n();
-  const { row, rtl, back } = useDir();
+  const { row, rtl, flip } = useDir();
   const d = useD();
   const store = useDiscoveryStore();
   const input = useRef<TextInput>(null);
@@ -111,15 +116,12 @@ export function SearchOverlay({ visible, initial = '', onClose, onSubmit, onProd
       onShow={() => setTimeout(() => input.current?.focus(), 60)}>
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <View style={[s.head, { paddingTop: insets.top + 10, flexDirection: row }]}>
-          <Pressable onPress={onClose} hitSlop={10} style={s.back} accessibilityRole="button" accessibilityLabel={d('cancel')}>
-            <Ionicons name={back} size={22} color={colors.ink} />
-          </Pressable>
-          <View style={[s.field, { flexDirection: row }]}>
-            <Ionicons name="search" size={19} color={colors.muted} style={{ marginHorizontal: 8 }} />
+          <View style={[s.field, e1, { flexDirection: row }]}>
+            <Ionicons name="search" size={22} color={colors.ink} style={{ marginHorizontal: 6 }} />
             <TextInput testID="search-input" ref={input} value={text} onChangeText={setText} onSubmitEditing={() => submit(text)} returnKeyType="search"
               placeholder={t('searchPh')} placeholderTextColor={colors.muted} autoCorrect={false} autoCapitalize="none"
               accessibilityLabel={d('search')} selectionColor={colors.red}
-              style={[{ flex: 1, fontFamily: font.regular, fontSize: 15, textAlign: align, writingDirection: rtl ? 'rtl' : 'ltr', color: colors.text, paddingVertical: 0 }, noOutline]} />
+              style={[{ flex: 1, minWidth: 0, fontFamily: font.regular, fontSize: 16, textAlign: align, writingDirection: rtl ? 'rtl' : 'ltr', color: colors.ink, paddingVertical: 0 }, noOutline]} />
             {PHOTO_SEARCH && text.length === 0 && (
               <Pressable testID="search-camera" onPress={openPhoto} accessibilityRole="button" accessibilityLabel={lang === 'ar' ? 'ابحث بالصورة' : 'Search by photo'} style={s.hit}>
                 <Ionicons name="camera-outline" size={22} color={colors.text} />
@@ -127,16 +129,19 @@ export function SearchOverlay({ visible, initial = '', onClose, onSubmit, onProd
             )}
             {text.length > 0 && (
               <Pressable onPress={() => { setText(''); input.current?.focus(); }} accessibilityRole="button" accessibilityLabel={d('clear')} style={s.hit}>
-                <Ionicons name="close-circle" size={20} color={colors.muted} />
+                <Ionicons name="close" size={20} color={colors.ink} />
               </Pressable>
             )}
           </View>
-          {/* Always-visible submit: the keyboard's search key is not obvious to everyone. */}
-          <Pressable testID="search-submit" onPress={() => submit(text)} accessibilityRole="button" accessibilityLabel={d('searchGo')}
-            style={[s.go, { opacity: q ? 1 : 0.55 }]} disabled={!q}>
-            <Text style={{ fontFamily: font.bold, fontSize: 14, color: colors.onBrand }}>{d('searchGo')}</Text>
+          <Pressable testID="search-cancel" onPress={onClose} hitSlop={8} style={s.cancel} accessibilityRole="button" accessibilityLabel={d('cancel')}>
+            <Text style={{ fontFamily: font.bold, fontSize: 16, color: colors.red }}>{d('cancel')}</Text>
           </Pressable>
         </View>
+        {q.length >= 2 && (
+          <FlatList horizontal inverted={flip} data={CATEGORIES} keyExtractor={(c) => c.id} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+            style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingBottom: 6 }}
+            renderItem={({ item }) => <Chip label={t(item.label)} onPress={() => onCategory(item.id)} />} />
+        )}
 
         <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
@@ -166,11 +171,6 @@ export function SearchOverlay({ visible, initial = '', onClose, onSubmit, onProd
             </>
           ) : (
             <>
-              <PressableScale accessibilityLabel={d('seeAll', { q })} to={0.98} onPress={() => submit(q)} accessibilityRole="button" style={[s.all, { flexDirection: row }]}>
-                <Ionicons name="search" size={18} color={colors.red} />
-                <T numberOfLines={1} style={{ flex: 1, fontFamily: font.bold, color: colors.red, fontSize: 14.5 }}>{d('seeAll', { q })}</T>
-                <Ionicons name={rtl ? 'arrow-back' : 'arrow-forward'} size={18} color={colors.red} />
-              </PressableScale>
 
               {busy && !res && [0, 1, 2, 3].map((i) => (
                 <View key={i} style={{ flexDirection: row, alignItems: 'center', gap: 12, paddingHorizontal: 20, marginTop: 14 }}>
@@ -185,7 +185,7 @@ export function SearchOverlay({ visible, initial = '', onClose, onSubmit, onProd
               {!!res && res.queries.length > 0 && (
                 <View style={{ marginTop: 6 }}>
                   {res.queries.map((x) => (
-                    <Row key={x} icon="search-outline" label={x} onPress={() => submit(x)}
+                    <Row key={x} icon="search-outline" label={x} match={q} onPress={() => submit(x)}
                       trailing="arrow-up-outline" trailingLabel={x} onTrailing={() => setText(x)} />
                   ))}
                 </View>
@@ -194,25 +194,40 @@ export function SearchOverlay({ visible, initial = '', onClose, onSubmit, onProd
               {!!res && res.collections.length > 0 && (
                 <>
                   <Label>{d('collections')}</Label>
-                  {res.collections.map((c) => <Row key={c.handle} icon="albums-outline" label={c.title} onPress={() => { haptic.tap(); onCollection(c.handle, c.title); }} />)}
+                  {res.collections.map((c) => <Row key={c.handle} icon="albums-outline" label={c.title} match={q} onPress={() => { haptic.tap(); onCollection(c.handle, c.title); }} />)}
                 </>
               )}
 
               {!!res && res.products.length > 0 && (
                 <>
-                  <Label>{d('products')}</Label>
+                  <Label action={lang === 'ar' ? 'عرض الكل' : 'See all'} onAction={() => submit(q)}>{d('products')}</Label>
                   {res.products.map((p) => (
                     <PressableScale key={p.id} to={0.98} onPress={() => openProduct(p.handle)} accessibilityRole="button" accessibilityLabel={p.title}
-                      style={[s.prod, shadow, { flexDirection: row }]}>
+                      style={[s.prod, { flexDirection: row }]}>
                       <View style={s.thumb}>
-                        {!!p.featuredImage?.url && <Image source={sized(p.featuredImage.url, 160)} style={StyleSheet.absoluteFill} contentFit="contain" cachePolicy="memory-disk" transition={150} />}
+                        {!!p.featuredImage?.url && <View style={[StyleSheet.absoluteFill, { mixBlendMode: 'multiply' }]}><Image source={sized(p.featuredImage.url, 160)} style={StyleSheet.absoluteFill} contentFit="contain" cachePolicy="memory-disk" transition={150} /></View>}
                       </View>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <T numberOfLines={2} style={{ fontFamily: font.medium, fontSize: 13.5 }}>{p.title}</T>
-                        <Price p={p} size={14} />
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <T numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 15, color: colors.ink }}>{p.title}</T>
+                        {(!!p.productType || !!p.mm) && (
+                          <View style={{ flexDirection: row, alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            {!!p.productType && <T numberOfLines={1} style={{ color: colors.muted, fontSize: 13 }}>{typeLabel(p.productType, lang, p.tags)}</T>}
+                            {p.mm ? <SizePill mm={p.mm} /> : null}
+                          </View>
+                        )}
                       </View>
+                      <Price p={p} size={17} />
                     </PressableScale>
                   ))}
+                </>
+              )}
+
+              {store.searches.length > 0 && (
+                <>
+                  <Label>{d('searchRecent')}</Label>
+                  <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 }}>
+                    {store.searches.slice(0, 6).map((x) => <Chip key={x} icon="time-outline" label={x} onPress={() => submit(x)} />)}
+                  </View>
                 </>
               )}
 
@@ -254,14 +269,15 @@ export function SearchField({ value, onPress, onClear }: { value?: string; onPre
 const noOutline = (Platform.OS === 'web' ? { outlineStyle: 'none', outlineWidth: 0, boxShadow: 'none' } : {}) as object;
 
 const s = StyleSheet.create({
-  head: { backgroundColor: colors.bg, paddingHorizontal: 10, paddingBottom: 10, alignItems: 'center', gap: 6 },
+  head: { backgroundColor: colors.bg, paddingHorizontal: 16, paddingBottom: 12, alignItems: 'center', gap: 12 },
+  cancel: { minHeight: 44, justifyContent: 'center' },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   go: { height: 44, minWidth: 56, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
   hit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  field: { flex: 1, height: 48, borderRadius: radius.pill, backgroundColor: colors.stage, alignItems: 'center', paddingHorizontal: 6, gap: 6 },
+  field: { flex: 1, height: 48, borderRadius: radius.pill, backgroundColor: colors.card, alignItems: 'center', paddingHorizontal: 8, gap: 6 },
   all: { alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 16, paddingHorizontal: 16, height: 48, borderRadius: radius.md, backgroundColor: colors.stage },
-  prod: { alignItems: 'center', gap: 12, marginHorizontal: 16, marginBottom: 10, padding: 8, borderRadius: radius.md, backgroundColor: colors.card },
-  thumb: { width: 60, height: 60, borderRadius: radius.sm, backgroundColor: colors.card, overflow: 'hidden' },
+  prod: { alignItems: 'center', gap: 12, marginHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line },
+  thumb: { width: 64, height: 48, borderRadius: radius.sm, backgroundColor: colors.stage, overflow: 'hidden' },
   pill: { backgroundColor: colors.stage, borderRadius: radius.pill, height: 48, alignItems: 'center', paddingHorizontal: 14, gap: 10 },
   emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: alpha(colors.muted, 0.1), alignItems: 'center', justifyContent: 'center' },
 });

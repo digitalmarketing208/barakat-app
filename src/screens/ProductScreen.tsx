@@ -35,14 +35,12 @@ import { REORDER_PLANS } from '../account/reorder';
 import { scheduleReorderReminder } from '../account/reminders';
 import { Gallery, GalleryViewer, Rect } from '../product/Gallery';
 import { StickyBar } from '../product/StickyBar';
-import { DeliveryCard, Fold, FrameFit, LinkRow, ProductNotes, PickupCard, RatingLine, Reviews, SizeGuide } from '../product/Sections';
+import { Fold, FrameFit, LinkRow, ProductNotes, PickupCard, RatingLine, Reviews, SizeGuide } from '../product/Sections';
 import { Sheet } from '../product/motion';
 import { Extras, fetchCards, fetchExtras, fetchSimilar, primeProductPage } from '../product/api';
 import { CompleteLook } from '../product/CompleteLook';
 import { isInternalProduct, visible } from '../catalog/visibility';
 import { isContactKind, isFrameKind, optionLabel, productKind, typeLabel } from '../catalog';
-import { PayLater } from '../kit/PayLater';
-import { TrustRow } from '../kit/TrustRow';
 import { GapLine } from '../cart/GapRail';
 import { NotifyButton } from '../features/watch/NotifyButton';
 import { FitAnswer } from '../features/fit/FitAnswer';
@@ -55,7 +53,10 @@ import { useCLS } from '../features/contactLens/strings';
 import { parseFit } from '../product/fit';
 import { useS } from '../product/strings';
 import { tint } from '../product/tint';
-import { CompareAdd } from '../features/compare/CompareAdd';
+import { InstalmentLine } from '../ui/new-a/Kit';
+import { FulfilmentCards, Measurements, PdpTitle, SizeCompareRow, shortTitle } from '../ui/new-a/Pdp';
+import { verdictFor } from '../features/fit/verdict';
+import { useMyFit } from '../features/fit/store';
 import { isGamerEdition, offerAllowed } from '../product/rules';
 import { earnFor, useEarnRate } from '../rewards/earn';
 import { nf } from '../rewards/strings';
@@ -64,7 +65,7 @@ import { countdown, displayVariantPrice, offerForProduct, useOfferNow } from '..
 const stripHtml = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const imgKey = (u?: string | null) => (u ? u.split('?')[0] : '');
 const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-const GALLERY_H = 330;
+const GALLERY_H = 290;
 const DESC_LONG = 180;
 
 const isDefaultTitle = (v?: string) => /^(default title|العنوان الافتراضي|عنوان افتراضي)$/i.test((v ?? '').trim());
@@ -117,6 +118,7 @@ export default function ProductScreen() {
   const lensFrom = addons ? Math.min(...Object.values(addons).filter((a): a is NonNullable<typeof a> => !!a && a.price > 0).map((a) => a.price)) : 0;
   const { stock: branchStock, loading: stockLoading } = useProductStock(state === 'ok' ? handle : undefined);
   const earn = useEarnRate();
+  const myFit = useMyFit();
 
   const load = () => {
     setState('loading');
@@ -401,7 +403,7 @@ export default function ProductScreen() {
       {statusBar}
       <Animated.ScrollView ref={scrollRef as never} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: barH + 28 }} showsVerticalScrollIndicator={false}>
         <View style={{ backgroundColor: colors.stage, paddingTop: insets.top + 44 }}>
-          <Gallery images={images} index={Math.min(idx, Math.max(0, images.length - 1))} onIndex={setIdx} height={GALLERY_H} quiet={!!viewer} onOpen={setViewer}
+          <Gallery thumbs={false} images={images} index={Math.min(idx, Math.max(0, images.length - 1))} onIndex={setIdx} height={GALLERY_H} quiet={!!viewer} onOpen={setViewer}
             saleTag={was && pct > 0 ? `-${pct}%` : null}
             onTryOn={frameTry ? tryOn : isFrame ? (tryKnown && hasBranches() ? () => nav.navigate('TryInBranch', { handle: p.handle }) : undefined) : lensTryOn}
             beta={frameTry || (!isFrame && !!lensTryOn)}
@@ -415,14 +417,17 @@ export default function ProductScreen() {
             <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.bold, fontSize: 12, lineHeight: 16, letterSpacing: 1, color: colors.muted, textTransform: 'uppercase' }}>{p.vendor || typeText}</Text>
             <Tag testID="pdp-stock" label={!canBuy ? t('soldOut') : qty != null && qty <= 5 ? t('lowStock') : t('inStock')} tone={!canBuy ? 'quiet' : qty != null && qty <= 5 ? 'warn' : 'ok'} icon={canBuy ? 'check' : undefined} />
           </View>
-          <T testID="pdp-title" accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, lineHeight: 34, color: colors.ink }}>{p.title}</T>
-          {typeText && p.vendor ? <T style={{ color: colors.muted, fontSize: 15, marginTop: -8 }}>{typeText}</T> : null}
+          <PdpTitle testID="pdp-title" title={p.vendor ? shortTitle(p.title, p.vendor) : p.title} type={p.vendor ? typeText : undefined} />
           <RatingLine rating={extras?.rating} onPress={() => scrollRef.current?.scrollTo({ y: Math.max(0, reviewsY.current - 80), animated: true })} />
-          <View style={{ flexDirection: row, alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-            <Text testID="pdp-price" style={{ fontFamily: font.bold, fontSize: 32, lineHeight: 40, color: was ? colors.red : colors.ink }}>{money(price)}<Text style={{ fontFamily: font.regular, fontSize: 20 }}> {t('sar')}</Text></Text>
-            {was && <Text style={{ fontFamily: font.regular, fontSize: 15, color: colors.muted, textDecorationLine: 'line-through' }}>{money(was)}</Text>}
+          <View style={{ gap: 2 }}>
+            <View style={{ flexDirection: row, alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+              <Text testID="pdp-price" style={{ fontFamily: font.bold, fontSize: 30, lineHeight: 38, color: was ? colors.red : colors.ink }}>
+                {lang === 'ar' ? null : <Text style={{ fontFamily: font.regular, fontSize: 18 }}>{t('sar')} </Text>}{money(price)}{lang === 'ar' ? <Text style={{ fontFamily: font.regular, fontSize: 18 }}> {t('sar')}</Text> : null}
+              </Text>
+              {was && <Text style={{ fontFamily: font.regular, fontSize: 15, color: colors.muted, textDecorationLine: 'line-through' }}>{money(was)}</Text>}
+            </View>
+            {canBuy && <InstalmentLine amount={Number(price.amount) + lensPrice} />}
           </View>
-          {canBuy && <PayLater amount={Number(price.amount) + lensPrice} />}
           {needsLens && lensFrom ? (
             <Pressable testID="pdp-lens-banner" onPress={() => scrollRef.current?.scrollTo({ y: Math.max(0, innerY.current + lensY.current - 90), animated: true })} accessibilityRole="button"
               style={{ flexDirection: row, gap: 10, alignItems: 'flex-start', padding: 14, borderRadius: 12, backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.goldLine }}>
@@ -433,7 +438,6 @@ export default function ProductScreen() {
               </View>
             </Pressable>
           ) : null}
-          <TrustRow variant="product" />
           {!!live && (
             <View style={{ flexDirection: row, alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <Ionicons name="pricetag" size={14} color={colors.red} />
@@ -478,8 +482,8 @@ export default function ProductScreen() {
           {realOptions.filter((o) => o.name !== powerOpt?.name).map((o) => (
             <View key={o.name} style={{ gap: 8, marginTop: 8 }}>
               <View style={{ flexDirection: row, alignItems: 'baseline', gap: 8 }}>
-                <T style={{ fontFamily: font.bold }}>{optionLabel(o.name, lang)}</T>
-                {!!sel[o.name] && <T style={{ color: colors.muted, fontSize: 14 }}>{sel[o.name]}</T>}
+                <T style={{ color: colors.muted, fontSize: 14 }}>{optionLabel(o.name, lang)}{sel[o.name] ? ':' : ''}</T>
+                {!!sel[o.name] && <T style={{ fontFamily: font.bold, fontSize: 14, color: colors.ink }}>{sel[o.name]}</T>}
               </View>
               <View accessibilityRole="radiogroup" accessibilityLabel={optionLabel(o.name, lang)} style={{ flexDirection: row, flexWrap: 'wrap', gap: 8 }}>
                 {o.values.map((v) => {
@@ -515,10 +519,17 @@ export default function ProductScreen() {
           )}
 
           {!canBuy && similar.length > 0 && <SimilarRail title={s('similarOut')} items={similar} flip={flip} onOpen={(h) => nav.push('Product', { handle: h })} />}
-
+          {isFrame && <SizeCompareRow mm={p.mm ?? (fit?.lens != null && fit?.bridge != null && fit?.temple != null ? [fit.lens, fit.bridge, fit.temple] : null)} fits={verdictFor(myFit?.size ?? null, fit) === 'fits'} handle={p.handle} />}
+          <FulfilmentCards price={Number(price.amount)} onBranches={openBranches} />
+          <PickupCard handle={p.handle} onBranches={openBranches} />
+          {isFrame && <ReserveRow onPress={() => nav.navigate('TryInBranch', { handle: p.handle })} />}
           {isFrame && <FitAnswer fit={fit} onGuide={() => setGuide(true)} />}
           <ProductNotes promo={extras?.promo} />
-
+          {UPSELL && (isFrame || isContact) && canBuy && <AddonTicks product={p} kind={isFrame ? 'frame' : 'contact'} onChange={setTicks} />}
+          {!isContact && (
+            <BranchStockBlock stock={branchStock} loading={stockLoading}
+              item={{ title: p.title, variantTitle: variant?.title, variantId: variant?.id, sku: variant?.sku, url: productUrl, image: variant?.image?.url ?? p.featuredImage?.url }} />
+          )}
           {needsLens && (
             <View onLayout={(e) => { lensY.current = e.nativeEvent.layout.y; }}>
               <LensPicker addons={addons} value={lensState} onChange={(v) => { setLensErr(null); setLensState(v); }} productHandle={p.handle} error={lensErr} errorTick={errTick} />
@@ -526,25 +537,15 @@ export default function ProductScreen() {
           )}
 
           {needsLens && UPSELL && <LensNudge current={lensState.lens} addons={addons} onSwitch={(l) => setLensState((v) => ({ ...v, lens: l }))} />}
-
-          {UPSELL && (isFrame || isContact) && canBuy && <AddonTicks product={p} kind={isFrame ? 'frame' : 'contact'} onChange={setTicks} />}
-
-          {!isContact && (
-            <BranchStockBlock stock={branchStock} loading={stockLoading}
-              item={{ title: p.title, variantTitle: variant?.title, variantId: variant?.id, sku: variant?.sku, url: productUrl, image: variant?.image?.url ?? p.featuredImage?.url }} />
-          )}
-
-          {isFrame && <ReserveRow onPress={() => nav.navigate('TryInBranch', { handle: p.handle })} />}
-
+          {isFrame && !!fit && (<>
+            <Measurements fit={fit} image={images[idx]?.url ?? p.featuredImage?.url} />
+            <LinkRow icon="resize-outline" label={t('sizeGuide')} onPress={() => setGuide(true)} />
+          </>)}
           <View style={{ gap: 8, marginTop: 4 }}>
-            <Fold icon="rocket-outline" title={s('deliveryRow')}>
-              <DeliveryCard />
-              <PickupCard handle={p.handle} onBranches={openBranches} />
-            </Fold>
             <Fold icon="return-down-back-outline" title={s('returnsRow')}>
               <T style={{ color: colors.muted, fontSize: 14 }}>{t('shipReturnsBody')}</T>
             </Fold>
-            {!isContact && (
+            {!isContact && !fit && (
               <Fold icon="resize-outline" title={s('sizeRow')}>
                 <FrameFit fit={fit} onGuide={() => setGuide(true)} />
                 <LinkRow icon="resize-outline" label={t('sizeGuide')} onPress={() => setGuide(true)} />
@@ -552,9 +553,14 @@ export default function ProductScreen() {
             )}
           </View>
 
+
+
+
+
+
+
           <LinkRow icon="logo-whatsapp" label={s('linkAsk')} onPress={() => ask(s('askMsg'))} />
           <LinkRow icon="eye-outline" label={s('linkEyeTest')} onPress={() => nav.navigate('Booking')} />
-          <CompareAdd handle={p.handle} />
 
           {p.description ? (<>
             <T style={{ fontFamily: font.bold, marginTop: 8 }}>{t('details')}</T>
@@ -598,7 +604,7 @@ export default function ProductScreen() {
           <Pressable style={[st.round, shadow]} onPress={() => toggleWish(p.handle)} accessibilityRole="button" accessibilityLabel={t('wishlist')} accessibilityState={{ selected: wished }}>
             <Ionicons name={wished ? 'heart' : 'heart-outline'} size={20} color={wished ? colors.red : colors.text} />
           </Pressable>
-          <Animated.View style={bumpStyle}>
+          <Animated.View style={[bumpStyle, cartCount === 0 && !justAdded && { display: 'none' }]}>
             <Pressable style={[st.round, shadow]} onPress={() => nav.navigate('Cart')} accessibilityRole="button" accessibilityLabel={`${t('cart')} ${cartCount}`}>
               <Ionicons name="bag-outline" size={20} color={colors.text} />
               {cartCount > 0 && <View style={[st.badge, rtl ? { left: -2 } : { right: -2 }]}><Text style={{ fontFamily: font.black, fontSize: 10, color: colors.card }}>{cartCount > 99 ? '99+' : cartCount}</Text></View>}
@@ -611,7 +617,8 @@ export default function ProductScreen() {
         extraLabel={ticks.length ? (lang === 'ar' ? (isFrame ? 'النظارة + الإضافات' : 'المنتج + الإضافات') : (isFrame ? 'Frame + add-ons' : 'Item + add-ons')) : undefined} canBuy={canBuy} busy={adding || (cartBusy && !justAdded)} added={justAdded} error={addErr}
         onAdd={add} onViewCart={() => nav.navigate('Cart')} onWhatsApp={() => ask(s('askMsg'))} bottomInset={insets.bottom} onHeight={setBarH}
         notify={notifyProduct ? <NotifyButton handle={p.handle} product={notifyProduct} /> : null} onAlternative={() => ask(s('askAltMsg'))}
-        label={stickyLabel} top={<GapLine />} />
+        label={stickyLabel} top={<GapLine />} was={was ? money(was) : null}
+        sub={needsLens && lensFrom ? L(`الإطار · العدسات من ${lensFrom}`, `Frame · lenses from ${lensFrom}`) : undefined} />
 
       {UPSELL && <PostAddSheet visible={postAdd} product={p} kind={isFrame ? 'frame' : isContact ? 'contact' : 'other'} onClose={() => setPostAdd(false)}
         onAdd={(x) => addLines([{ variantId: x.variantId, quantity: 1, attributes: [upsellTag('post-add', x.source)] }])}

@@ -211,11 +211,12 @@ export default function HomeScreen() {
           <CategoryCircles onCategory={(id) => nav.navigate('Tabs', { screen: 'Shop', params: { categoryId: id } })} />
           {hero ? <View style={{ marginTop: 14 }}>{renderSection(hero)}</View> : null}
           <EyeTestCard nearest={nearest} km={list[0]?.km} onPress={() => nav.navigate('Booking')} />
-          <TryOnCard />
           <DesignRail testID="home-rail" title={L('الأكثر طلباً من Selfie', 'Most wanted from Selfie')} query="available_for_sale:true" collection="selfie"
             onOpen={open} onAll={() => go({ collection: 'selfie', title: 'Selfie' })} />
           <LensPriceBanner onPress={() => nav.navigate('LensGuide')} />
           <GenderTiles onGender={(g) => nav.navigate('Tabs', { screen: 'Shop', params: { gender: g, title: g === 'men' ? L('رجالي', 'Men') : L('نسائي', 'Women') } })} />
+          {/* uiux 03-home order: try-on entry after the men / women tiles (cards carry their own try-on button). */}
+          <TryOnCard />
           <PriceChips onPrice={(id) => nav.navigate('Tabs', { screen: 'Shop', params: { price: id } })} />
           <HouseBrands onOpen={open} onAll={(h, n) => go({ collection: h, title: n })} />
           {showGame && feature('rewards') ? (

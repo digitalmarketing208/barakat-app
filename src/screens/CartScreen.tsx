@@ -12,7 +12,7 @@ import { border, colors, font, hit, radius, shadow } from '../theme';
 import { useI18n, useIsOffline } from '../i18n';
 import { useStore } from '../store';
 import { useAuth } from '../auth';
-import { Button, Empty, FocusedStatusBar, T } from '../ui';
+import { Button, Empty, FocusedStatusBar, T, Tag } from '../ui';
 import { CART_GONE, NetworkError, Product, cartGet, fetchProducts, money, sized } from '../shopify';
 import { CONTACT, PICKUP, UPSELL, feature, storeKey } from '../config';
 import { PickupChoice } from '../cart/PickupChoice';
@@ -24,9 +24,9 @@ import { LENSES, lensName, useLensAddons } from '../LensPicker';
 import { visible } from '../catalog/visibility';
 import { cartTotals, checkoutUrlLang, isYes, needsRxSend } from '../cart/logic';
 import { earnFor, useEarnRate } from '../rewards/earn';
-import { PayLater } from '../kit/PayLater';
-import { PaymentMarks } from '../kit/PaymentMarks';
-import { TrustRow } from '../kit/TrustRow';
+import { InstalmentLine, PayChips, SumRow, k as kit } from '../ui/new-a/Kit';
+import { shortTitle } from '../ui/new-a/Pdp';
+import { swatchOf } from '../kit/swatch';
 import { deliveryDate } from '../kit/policy';
 import { CheckoutHelpCard, CheckoutReturnState, CheckoutThanks, returnState } from '../cart/CheckoutReturn';
 import { RxReminderCard, useRxSent } from '../cart/RxReminderCard';
@@ -38,7 +38,7 @@ import { Group, attr, groupLines, isLensLine, restoreLines } from '../product/ca
 import { Upsell, fetchCards, fetchUpsells, quickVariant, saveOrderNote } from '../product/api';
 import { CodeResult, discountTotal } from '../product/discount';
 import { FreeDeliveryBar, MiniCard, SwipeRow } from '../product/CartParts';
-import { AnimatedNumber, Snack, Snackbar } from '../product/motion';
+import { Snack, Snackbar } from '../product/motion';
 import { SKey, useS } from '../product/strings';
 import { checkoutNote, offersMeta, pricesAsOf, useOfferNow } from '../offers';
 
@@ -65,6 +65,7 @@ export default function CartScreen() {
   const [rxSent, markRxSent] = useRxSent();
   const [retRaw, setRetRaw] = useState<{ id?: string; v: CheckoutReturnState }>({ v: 'none' });
   const [promoOpen, setPromoOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
   const launched = useRef(false);
   useOfferNow(); // re-render so the as-of note stays current
   const { cart, cartBusy, cartPending, setQty, removeLine, addLines, addToCart, wishlist, isWished, toggleWish, discountCodes, pendingCodes, applyDiscountCode, removeDiscountCode, setCartAttributes, swapLens } = useStore();
@@ -264,6 +265,7 @@ export default function CartScreen() {
     openCheckout();
   };
 
+  const cur = (v: string) => (rtl ? `${v} ${t('sar')}` : `${t('sar')} ${v}`);
   const pad = kb > 0 ? kb + 24 : barH + 24;
   // Problems are shown in a banner at the top of the list (the fixed bar stays one row), so bring it into view.
   useEffect(() => { if (err) scroll.current?.scrollTo({ y: 0, animated: true }); }, [err]);
@@ -379,10 +381,6 @@ export default function CartScreen() {
                 })()}
               </Animated.View>
             ))}
-            <Animated.View layout={LinearTransition} style={{ flexDirection: row, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-              <Ionicons name="swap-horizontal" size={14} color={colors.muted} />
-              <T style={{ color: colors.muted, fontSize: 12 }}>{s('swipeHint')}</T>
-            </Animated.View>
           </View>
 
           {railProducts.length > 0 && rail(gap > 0 ? cs('gapTitle', { n: gap }) : s('upsellTitle'), railProducts, s('add'), 'add', false, 'cart-gap-rail')}
@@ -390,12 +388,12 @@ export default function CartScreen() {
 
           <Animated.View layout={LinearTransition} style={{ paddingHorizontal: 16, gap: 12, marginTop: 14 }}>
             {PICKUP && <PickupChoice value={ful} onChange={changeFul} stock={cartStock} freeOver={CONTACT.freeDeliveryOver} error={pickErr} />}
-            <View style={c.box}>
+            <View style={c.rowBox}>
               <Pressable testID="cart-promo-toggle" onPress={() => setPromoOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: promoShown }} accessibilityLabel={cs('promoToggle')}
-                style={{ flexDirection: row, alignItems: 'center', gap: 8, minHeight: hit.min }}>
-                <Ionicons name="pricetag-outline" size={18} color={colors.text} />
-                <T style={{ fontFamily: font.bold, flex: 1 }}>{promoShown ? s('promoTitle') : cs('promoToggle')}</T>
-                <Ionicons name={promoShown ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+                style={{ flexDirection: row, alignItems: 'center', gap: 10, minHeight: 52 }}>
+                <Ionicons name="gift-outline" size={20} color={colors.ink} />
+                <T style={{ flex: 1, fontSize: 15, color: colors.ink }}>{promoShown ? s('promoTitle') : (rtl ? 'لديك كود خصم؟' : 'Have a discount code?')}</T>
+                <Ionicons name={promoShown ? 'remove' : 'add'} size={20} color={colors.ink} />
               </Pressable>
               {promoShown && (<>
                 {codeChips.map((x) => (
@@ -423,41 +421,40 @@ export default function CartScreen() {
               </>)}
             </View>
 
-            <View style={c.box}>
-              <View style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
-                <Ionicons name="create-outline" size={18} color={colors.text} />
-                <T style={{ fontFamily: font.bold, flex: 1 }}>{s('noteTitle')}</T>
+            <View style={[c.rowBox, { borderTopWidth: 0, marginTop: -12 }]}>
+              <Pressable testID="cart-note-toggle" onPress={() => setNoteOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: noteOpen || !!note.trim() }}
+                style={{ flexDirection: row, alignItems: 'center', gap: 10, minHeight: 52 }}>
+                <Ionicons name="create-outline" size={20} color={colors.ink} />
+                <T style={{ flex: 1, fontSize: 15, color: colors.ink }}>{s('noteTitle')}</T>
                 {!!note.trim() && <T style={{ color: colors.muted, fontSize: 12 }}>{s('noteSaved')}</T>}
-              </View>
-              <TextInput value={note} onChangeText={(v) => { setNote(v); remember(noteKey(), v); }} onFocus={focusScroll} placeholder={s('notePh')} placeholderTextColor={colors.muted}
+                <Ionicons name={noteOpen || !!note.trim() ? 'remove' : 'add'} size={20} color={colors.ink} />
+              </Pressable>
+              {(noteOpen || !!note.trim()) && <TextInput value={note} onChangeText={(v) => { setNote(v); remember(noteKey(), v); }} onFocus={focusScroll} placeholder={s('notePh')} placeholderTextColor={colors.muted}
                 multiline maxLength={300} textAlignVertical="top" accessibilityLabel={s('noteTitle')}
-                style={[c.input, { minHeight: 76, paddingTop: 10, textAlign: align, writingDirection: rtl ? 'rtl' : 'ltr' }]} />
+                style={[c.input, { minHeight: 76, paddingTop: 10, marginBottom: 12, textAlign: align, writingDirection: rtl ? 'rtl' : 'ltr' }]} />}
             </View>
 
-            <View style={[c.box, { gap: 8 }]}>
-              <View style={{ flexDirection: row, justifyContent: 'space-between', alignItems: 'center' }}>
-                <T style={{ fontFamily: font.medium }}>{t('subtotal')}</T>
-                <T style={{ fontFamily: font.bold, fontSize: 15 }}>{money({ amount: String(totals.gross) })} {t('sar')}</T>
-              </View>
+            <View testID="cart-summary" style={{ gap: 10 }}>
+              <SumRow label={rtl ? 'المنتجات' : 'Items'} value={cur(money({ amount: String(totals.gross) }))} />
               {discount > 0 && (<>
-                <View style={{ flexDirection: row, justifyContent: 'space-between', alignItems: 'center' }}>
-                  <T style={{ color: colors.success, fontFamily: font.medium, fontSize: 13 }}>{s('discount')}</T>
-                  <T style={{ color: colors.success, fontFamily: font.bold, fontSize: 14 }}>{'‎-'}{money({ amount: String(discount) })} {t('sar')}</T>
-                </View>
-                <View style={{ flexDirection: row, justifyContent: 'space-between', alignItems: 'center' }}>
-                  <T style={{ color: colors.success, fontFamily: font.medium, fontSize: 13 }}>{s('afterDiscount')}</T>
-                  <T style={{ color: colors.success, fontFamily: font.black, fontSize: 16 }}>{money({ amount: String(total) })} {t('sar')}</T>
-                </View>
+                <SumRow label={s('discount')} tone="ok" value={`‎-${cur(money({ amount: String(discount) }))}`} />
               </>)}
-              <View style={{ flexDirection: row, alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <Ionicons name={freeShip ? 'checkmark-circle' : 'cube-outline'} size={16} color={freeShip ? colors.success : colors.muted} />
-                <T style={{ flex: 1, fontSize: 12, color: freeShip ? colors.success : colors.muted }}>{freeShip ? s('shipFree') : s('shipCalc')}</T>
+              <SumRow label={rtl ? 'التوصيل' : 'Delivery'} tone={freeShip ? 'ok' : undefined} value={freeShip ? (rtl ? 'مجاني' : 'Free') : s('shipCalc')} />
+              {discountCodes.some((x) => x.applicable) && (
+                <View style={{ flexDirection: row, gap: 6, flexWrap: 'wrap' }}>
                 {discountCodes.filter((x) => x.applicable).slice(0, 2).map((x) => (
                   <View key={x.code} style={[c.code, { flexDirection: row }]}>
                     <Ionicons name="pricetag" size={12} color={colors.success} />
                     <Text style={{ fontFamily: font.bold, fontSize: 12, color: colors.success }}>{x.code}</Text>
                   </View>
                 ))}
+                </View>
+              )}
+              <View style={kit.rule} />
+              <SumRow testID="cart-grand" strong label={discount > 0 ? s('afterDiscount') : (rtl ? 'الإجمالي' : 'Total')} value={cur(money({ amount: String(total) }))} />
+              <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: -6 }}>
+                <T style={{ color: colors.muted, fontSize: 13 }}>{rtl ? 'شامل ضريبة القيمة المضافة' : 'VAT included'}</T>
+                <InstalmentLine amount={total} chips={false} short />
               </View>
               {eta === null && ful.method !== 'pickup' && (
                 <View testID="cart-eta" style={{ flexDirection: row, alignItems: 'center', gap: 6 }}>
@@ -472,10 +469,7 @@ export default function CartScreen() {
                 </View>
               )}
             </View>
-
-            <PayLater amount={total} />
-            <TrustRow variant="cart" />
-            <PaymentMarks />
+            <View style={{ alignItems: 'center', marginTop: 4 }}><PayChips center /></View>
           </Animated.View>
         </ScrollView>
 
@@ -483,17 +477,9 @@ export default function CartScreen() {
           // Total and checkout in one row; the reason checkout is paused (if any) sits on a caption line above it.
           <View onLayout={(e) => setBarH(e.nativeEvent.layout.height)} style={[c.bar, { paddingBottom: insets.bottom + 12 }, shadow]}>
             {!!blockedWhy && <T testID="cart-checkout-why" accessibilityLiveRegion="polite" style={{ color: colors.muted, fontSize: 12, textAlign: 'center' }}>{blockedWhy}</T>}
-            <View style={{ flexDirection: row, alignItems: 'center', gap: 12 }}>
-              <View style={{ minWidth: 96, flexShrink: 1 }} accessible accessibilityLabel={`${discount > 0 ? s('afterDiscount') : cs('total')} ${money({ amount: String(total) })} ${t('sar')}`}>
-                <T testID="cart-total-label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: discount > 0 ? colors.success : colors.muted, fontSize: 12 }}>{discount > 0 ? s('afterDiscount') : cs('total')}</T>
-                <View testID="cart-total" style={{ flexDirection: row, alignItems: 'baseline', gap: 4 }}>
-                  <AnimatedNumber value={total} style={{ fontFamily: font.black, fontSize: 22, lineHeight: 32, color: colors.text }} />
-                  <Text style={{ fontFamily: font.bold, fontSize: 13, color: colors.text }}>{t('sar')}</Text>
-                </View>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Button testID="cart-checkout" title={t('checkout')} icon="lock-closed-outline" loading={cartBusy || going} disabled={blocked} onPress={checkout} />
-              </View>
+            {/* Design 23: one full-width button that carries the total (hand-off to Shopify's secure checkout). */}
+            <View testID="cart-total" accessible accessibilityLabel={`${discount > 0 ? s('afterDiscount') : cs('total')} ${money({ amount: String(total) })} ${t('sar')}`}>
+              <Button testID="cart-checkout" title={`${rtl ? 'إتمام الطلب' : 'Checkout'} · ${cur(money({ amount: String(total) }))}`} icon="lock-closed-outline" loading={cartBusy || going} disabled={blocked} onPress={checkout} />
             </View>
           </View>
         )}
@@ -530,80 +516,68 @@ const GroupCard = memo(function GroupCard({ g, busy, onQty, onRemove, onSave, on
   const rx = attr(l, 'Prescription');
   const price = (m: { amount: string }) => `${money(m)} ${t('sar')}`;
   const extra = (l.attributes ?? []).filter((a) => !a.key.startsWith('_') && a.value && !['Lens', 'Prescription', 'For frame'].includes(a.key));
+  const p = l.merchandise.product as { title: string; vendor?: string; handle: string };
+  const variant = l.merchandise.title !== 'Default Title' ? l.merchandise.title : '';
+  const hex = variant ? swatchOf(variant.split('(')[0].trim()) : null;
+  const vendor = (p as { vendor?: string }).vendor;
   return (
     <View testID="cart-line" style={c.card}>
-      {!!g.lens && (
-        <View style={[c.pairTag, { flexDirection: row, alignSelf: rtl ? 'flex-end' : 'flex-start' }]}>
-          <Ionicons name="glasses" size={14} color={colors.text} />
-          <Text style={{ fontFamily: font.bold, fontSize: 12, color: colors.text }}>{s('pair')}</Text>
-        </View>
-      )}
       <View style={{ flexDirection: row, gap: 12 }}>
-        <Pressable onPress={onOpen} disabled={orphanLens} accessibilityRole="button" accessibilityLabel={l.merchandise.product.title}>
-          <Image source={sized(l.merchandise.image?.url, 220)} cachePolicy="memory-disk" style={c.img} contentFit="contain" transition={120} />
+        <Pressable onPress={onOpen} disabled={orphanLens} accessibilityRole="button" accessibilityLabel={p.title}>
+          <View style={c.img}><View style={{ flex: 1, mixBlendMode: 'multiply' }}><Image source={sized(l.merchandise.image?.url, 220)} cachePolicy="memory-disk" style={{ width: '100%', height: '100%' }} contentFit="contain" transition={120} /></View></View>
         </Pressable>
-        <View style={{ flex: 1, gap: 3 }}>
-          <T numberOfLines={2} style={{ fontFamily: font.medium, fontSize: 14 }}>{l.merchandise.product.title}</T>
-          {l.merchandise.title !== 'Default Title' && <T style={{ color: colors.muted, fontSize: 12 }}>{l.merchandise.title}</T>}
+        <View style={{ flex: 1, gap: 2 }}>
+          {!!vendor && <Text numberOfLines={1} style={[c.brand, { textAlign: rtl ? 'right' : 'left' }]}>{vendor}</Text>}
+          <T numberOfLines={2} style={{ fontFamily: font.bold, fontSize: 15, color: colors.ink }}>{shortTitle(p.title, vendor)}</T>
           {orphanLens && <T style={{ color: colors.muted, fontSize: 12 }}>{s('forFrame')}: {attr(l, 'For frame')}</T>}
           {extra.map((a) => <T key={a.key} style={{ color: colors.muted, fontSize: 12 }}>{a.key}: {a.value}</T>)}
-          <T style={{ fontFamily: font.bold, fontSize: 14, color: colors.price }}>{price(l.merchandise.price)}</T>
+          <View style={{ flexDirection: row, alignItems: 'center', gap: 8, marginTop: 4 }}>
+            {!!hex && <View style={[c.dot, { backgroundColor: hex }]} />}
+            {!!variant && <View style={c.pill}><Text numberOfLines={1} style={c.pillTxt}>{variant}</Text></View>}
+            <View style={{ flex: 1 }} />
+            <Text numberOfLines={1} style={{ flexShrink: 0, fontFamily: font.bold, fontSize: 17, color: colors.ink }}>{!rtl && <Text style={{ fontFamily: font.regular, fontSize: 12 }}>{t('sar')} </Text>}{money(l.merchandise.price)}{rtl && <Text style={{ fontFamily: font.regular, fontSize: 12 }}> {t('sar')}</Text>}</Text>
+          </View>
         </View>
+        <Pressable testID={l.quantity === 1 ? 'cart-remove' : 'cart-remove-all'} accessibilityLabel={s('remove')} onPress={onRemove} disabled={busy} accessibilityRole="button" hitSlop={6} style={c.trash}>
+          <Ionicons name="trash-outline" size={20} color={colors.ink} />
+        </Pressable>
       </View>
 
-      {!!g.lens && (
+      {(!!g.lens || (!orphanLens && !!lensName)) && (
         <View style={[c.lens, { flexDirection: row }]}>
-          <View style={c.lensIcon}><Ionicons name="add" size={16} color={colors.red} /></View>
-          <View style={{ flex: 1 }}>
-            <T numberOfLines={2} style={{ fontFamily: font.bold, fontSize: 13 }}>{s('lens')}: {lensName}</T>
-            {!!rx && <T style={{ color: colors.muted, fontSize: 12 }}>{s('rx')}: {isYes(rx) ? s('rxYes') : s('rxNo')}</T>}
+          <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flexDirection: row, alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <T numberOfLines={2} style={{ fontSize: 14, color: colors.ink }}>{s('lens')}: {lensName}</T>
+              {!!g.lens && <Tag label={rtl ? 'حصري أونلاين' : 'Online only'} tone="web" />}
+            </View>
+            {!!rx && <T style={{ color: colors.muted, fontSize: 13 }}>{s('rx')}: {isYes(rx) || rx === 'Yes' ? s('rxYes') : s('rxNo')}</T>}
           </View>
-          <T style={{ fontFamily: font.bold, fontSize: 14 }}>{price(g.lens.merchandise.price)}</T>
-        </View>
-      )}
-      {!g.lens && !orphanLens && !!lensName && (
-        <View style={[c.lens, { flexDirection: row }]}>
-          <View style={c.lensIcon}><Ionicons name="checkmark" size={16} color={colors.success} /></View>
-          <View style={{ flex: 1 }}>
-            <T numberOfLines={2} style={{ fontFamily: font.bold, fontSize: 13 }}>{s('lens')}: {lensName}</T>
-            {!!rx && <T style={{ color: colors.muted, fontSize: 12 }}>{s('rx')}: {rx === 'Yes' ? s('rxYes') : s('rxNo')}</T>}
-          </View>
-          <T style={{ fontFamily: font.bold, fontSize: 13, color: colors.success }}>{s('included')}</T>
+          {g.lens
+            ? <Text style={{ fontFamily: font.bold, fontSize: 17, color: colors.ink }}>{!rtl && <Text style={{ fontFamily: font.regular, fontSize: 12 }}>{t('sar')} </Text>}{money(g.lens.merchandise.price)}{rtl && <Text style={{ fontFamily: font.regular, fontSize: 12 }}> {t('sar')}</Text>}</Text>
+            : <T style={{ fontFamily: font.bold, fontSize: 13, color: colors.success }}>{s('included')}</T>}
         </View>
       )}
       {rxPending && <RxReminderCard onDone={onRxDone} />}
 
-      <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between' }}>
-        {orphanLens ? <Text style={{ fontFamily: font.bold, color: colors.muted }}>×{l.quantity}</Text> : (
+      {!orphanLens ? (
+        <View style={[c.actions, { flexDirection: row }]}>
+          <Pressable accessibilityLabel={s('saveLater')} onPress={onSave} disabled={busy} accessibilityRole="button" style={{ flexDirection: row, alignItems: 'center', gap: 5, minHeight: 40 }}>
+            <Ionicons name="heart-outline" size={16} color={colors.muted} />
+            <Text style={{ fontFamily: font.regular, fontSize: 13, color: colors.muted }}>{s('saveLater')}</Text>
+          </Pressable>
+          <View style={{ flex: 1 }} />
+          {!!g.lens && <T style={{ color: colors.muted, fontSize: 12 }}>{s('pairTotal')} {price({ amount: String(g.total) })}</T>}
           <View style={[c.stepper, { flexDirection: row }]}>
-            <Pressable testID={l.quantity === 1 ? 'cart-remove' : 'cart-qty-minus'} style={c.qty} disabled={busy} onPress={() => onQty(l.quantity - 1)} accessibilityRole="button" accessibilityLabel={l.quantity === 1 ? s('remove') : t('a11yDecrease')}>
-              <Ionicons name={l.quantity === 1 ? 'trash-outline' : 'remove'} size={16} color={colors.text} />
+            <Pressable testID={l.quantity === 1 ? 'cart-qty-remove' : 'cart-qty-minus'} style={c.qty} disabled={busy} onPress={() => onQty(l.quantity - 1)} accessibilityRole="button" accessibilityLabel={l.quantity === 1 ? s('remove') : t('a11yDecrease')}>
+              <Ionicons name="remove" size={14} color={colors.ink} />
             </Pressable>
-            <Text style={{ fontFamily: font.bold, minWidth: 22, textAlign: 'center', color: colors.text }} accessibilityLabel={`${l.quantity}`}>{l.quantity}</Text>
+            <Text style={{ fontFamily: font.bold, minWidth: 18, textAlign: 'center', color: colors.ink, fontSize: 14 }} accessibilityLabel={`${l.quantity}`}>{l.quantity}</Text>
             <Pressable testID="cart-qty-plus" style={c.qty} disabled={busy} onPress={() => onQty(l.quantity + 1)} accessibilityRole="button" accessibilityLabel={t('a11yIncrease')}>
-              <Ionicons name="add" size={16} color={colors.text} />
+              <Ionicons name="add" size={14} color={colors.ink} />
             </Pressable>
           </View>
-        )}
-        <View style={{ alignItems: rtl ? 'flex-start' : 'flex-end' }}>
-          {!!g.lens && <T style={{ color: colors.muted, fontSize: 12 }}>{s('pairTotal')}</T>}
-          <Text style={{ fontFamily: font.black, fontSize: 17, color: colors.price }}>{price({ amount: String(g.total) })}</Text>
         </View>
-      </View>
-
-      <View style={[c.actions, { flexDirection: row }]}>
-        {!orphanLens && (
-          <Pressable accessibilityLabel={s('saveLater')} onPress={onSave} disabled={busy} accessibilityRole="button" style={{ flexDirection: row, alignItems: 'center', gap: 5, minHeight: 44 }}>
-            <Ionicons name="heart-outline" size={16} color={colors.text} />
-            <Text style={{ fontFamily: font.medium, fontSize: 13, color: colors.text }}>{s('saveLater')}</Text>
-          </Pressable>
-        )}
-        <View style={{ flex: 1 }} />
-        <Pressable testID="cart-remove" accessibilityLabel={s('remove')} onPress={onRemove} disabled={busy} accessibilityRole="button" style={{ flexDirection: row, alignItems: 'center', gap: 5, minHeight: 44 }}>
-          <Ionicons name="trash-outline" size={16} color={colors.muted} />
-          <Text style={{ fontFamily: font.medium, fontSize: 13, color: colors.muted }}>{s('remove')}</Text>
-        </Pressable>
-      </View>
+      ) : <Text style={{ fontFamily: font.bold, color: colors.muted }}>×{l.quantity}</Text>}
     </View>
   );
 });
@@ -613,12 +587,18 @@ const c = StyleSheet.create({
   h: { fontFamily: font.black, fontSize: 18, paddingHorizontal: 16 },
   card: { ...border, backgroundColor: colors.card, borderRadius: radius.md, padding: 12, gap: 10 },
   pairTag: { alignItems: 'center', gap: 5, backgroundColor: colors.surfaceAlt, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
-  img: { width: 84, height: 84, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt },
-  lens: { alignItems: 'center', gap: 10, backgroundColor: colors.surfaceAlt, borderRadius: radius.sm, padding: 10 },
+  img: { width: 92, height: 72, borderRadius: radius.sm, backgroundColor: colors.stage, overflow: 'hidden' },
+  brand: { fontFamily: font.bold, fontSize: 11, lineHeight: 14, letterSpacing: 0.9, color: colors.muted, textTransform: 'uppercase' },
+  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(0,0,0,0.14)' },
+  pill: { flexShrink: 1, height: 24, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.stage, justifyContent: 'center' },
+  pillTxt: { fontFamily: font.medium, fontSize: 12, color: colors.ink },
+  trash: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  lens: { alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: colors.line, borderStyle: 'dashed', paddingTop: 10 },
   lensIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
-  stepper: { alignItems: 'center', gap: 4, backgroundColor: colors.surfaceAlt, borderRadius: radius.pill, padding: 2 },
-  qty: { width: hit.min, height: hit.min, borderRadius: hit.min / 2, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
-  actions: { alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: 2 },
+  stepper: { alignItems: 'center', gap: 2, borderWidth: 1, borderColor: colors.line, borderRadius: radius.pill, padding: 2 },
+  qty: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  actions: { alignItems: 'center', gap: 10 },
+  rowBox: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line, gap: 8 },
   box: { ...border, backgroundColor: colors.card, borderRadius: radius.md, padding: 14, gap: 10 },
   input: { backgroundColor: colors.surfaceAlt, borderRadius: radius.sm, paddingHorizontal: 12, fontFamily: font.regular, fontSize: 14, color: colors.text, borderWidth: 1, borderColor: colors.line },
   apply: { height: hit.min, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
