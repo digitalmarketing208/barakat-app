@@ -28,7 +28,7 @@ export function writeBytes(dir: string, name: string, bytes: Uint8Array): boolea
     if (tmp.exists) tmp.delete();
     tmp.create(); tmp.write(bytes);
     if (dst.exists) dst.delete();
-    tmp.move(dst);
+    tmp.moveSync(dst);
     return true;
   } catch { return false; }
 }

@@ -1,4 +1,4 @@
-import { FrameSpec, OneEuro, PdTracker, eulerToR, fitVerdict, measureFace, measureFromEyes, quadToMatrix3d, rToEuler, solveLayers } from './fit3d';
+import { FrameSpec, HeadTracker, nearPdMm, OneEuro, PdTracker, eulerToR, fitVerdict, measureFace, measureFromEyes, quadToMatrix3d, rToEuler, solveLayers } from './fit3d';
 import { Scene, evaluate, landmarks } from './fit3d.sim';
 
 let fail = 0;
@@ -36,8 +36,8 @@ for (const known of [true, false]) {
 {
   const m = measureFace(landmarks({ ...base, yaw: 20 }), { w: base.w, h: base.h })!; const l = solveLayers(m, frame);
   const nearT = l.left!.near ? l.left! : l.right!, farT = l.left!.near ? l.right! : l.left!;
-  // v3: with a face outline the far arm is drawn but clipped by the face; without a mask it is still switched off
-  ok(nearT.opacity > 0.95 && nearT.clip !== 'face' && farT.clip === 'face' && (farT.opacityNoMask ?? 1) < 0.05, `yaw 20: near ${nearT.opacity.toFixed(2)} far clip ${farT.clip} noMask ${farT.opacityNoMask}`);
+  // v5: the far arm is not drawn at all; facing the camera neither arm is (its own end piece hides it)
+  ok(nearT.opacity > 0.95 && nearT.clip !== 'face' && farT.opacity < 0.05 && (farT.opacityNoMask ?? 1) < 0.05, `yaw 20: near ${nearT.opacity.toFixed(2)} far clip ${farT.clip} noMask ${farT.opacityNoMask}`);
   ok(nearT.lengthPx > 12 * l.pxPerMmFrame, `near arm has visible length ${(nearT.lengthPx / l.pxPerMmFrame).toFixed(1)} mm`);
   const m0 = measureFace(landmarks(base), { w: base.w, h: base.h })!; const l0 = solveLayers(m0, frame);
   ok(l0.left!.lengthPx < 25 * l0.pxPerMmFrame && near(l0.left!.lengthPx, l0.right!.lengthPx, 1), 'frontal arms are short, symmetric stubs');
@@ -63,6 +63,19 @@ for (const known of [true, false]) {
   const k = measureFromEyes({ leftEye: { x: 400, y: 800 }, rightEye: { x: 640, y: 800 } }, { w: 1080, h: 1920 })!;
   ok(!k.metric && near(k.pxPerMm, 240 / 63, 1e-6), 'ml kit fallback uses assumed PD and says so');
   ok(fitVerdict(138, 146) === 'good' && fitVerdict(120, 150) === 'narrow' && fitVerdict(152, 140) === 'wide', 'verdict');
+}
+
+// v5: near PD, and the head tracker: learns facing the phone, then keeps size and place when the head turns or the phone comes closer
+ok(near(nearPdMm(63, 420), 61.2, 0.1), `near pd ${nearPdMm(63, 420)}`);
+{
+  const T = new HeadTracker(63 / (1 - 12.7 / 432.7)); let m = null as ReturnType<HeadTracker['next']>, t = 0;
+  for (let i = 0; i < 20; i++) m = T.next(landmarks({ ...base, distMm: 420 }), { w: base.w, h: base.h, focalPx: base.focalPx }, (t += 33));
+  ok(T.ready && !!m && near(m.distMm, 420, 12), `learned, distance ${m?.distMm.toFixed(0)}`);
+  for (let d = 420; d > 270; d -= 6) m = T.next(landmarks({ ...base, distMm: d }), { w: base.w, h: base.h, focalPx: base.focalPx }, (t += 33));
+  ok(near(m!.distMm / 276, 1, 0.05), `follows a closer phone ${m!.distMm.toFixed(0)}`);
+}
+{ // never quite facing the phone: still measured after 2.5 s
+  const T = new HeadTracker(); let t = 0; for (let i = 0; i < 110; i++) T.next(landmarks({ ...base, yaw: 14 }), { w: base.w, h: base.h }, (t += 33)); ok(T.ready, 'measured although turned 14 degrees');
 }
 
 if (fail) process.exit(1);

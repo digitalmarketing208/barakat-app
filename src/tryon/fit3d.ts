@@ -24,6 +24,11 @@ export const NOSE_UP_REF_MM = 6.5;
 export const NOSE_FWD_REF_MM = 17.7;
 /** The MediaPipe ear landmark (234 / 454) is the face outline at tragus height; the arm rests on top of the ear, ~22 mm higher. */
 export const EAR_TOP_ABOVE_LM_MM = 22;
+/** v5: the pupil sits this far in front of the centre of the eyeball. The eyes keep looking at the phone while the head
+ *  turns, so the pupils stay put and only the eyeball centres move with the head. */
+export const EYE_RADIUS_MM = 12.7;
+/** v5: MediaPipe's depth is too large (about 1.35 x on 14 lab heads with known geometry). */
+export const MESH_DEPTH = 0.7;
 export const FACE_OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109] as const;
 
 /** One entry of the asset manifest (built by tools/build_assets.py from the product photos + metafields). */
@@ -135,6 +140,14 @@ export type MeshOpts = {
   pdMm?: number;
 };
 
+/**
+ * v5: the PD on a prescription is for looking far away. Looking at a phone the eyes turn inwards, so the camera sees a
+ * smaller distance: 1.9 mm less at 42 cm for a PD of 63 (camera lab, 25 Dec 2026).
+ */
+export function nearPdMm(farPdMm: number, distMm = 420): number {
+  return farPdMm * (1 - EYE_RADIUS_MM / (clamp(distMm, 220, 900) + EYE_RADIUS_MM));
+}
+
 /** Typical selfie camera / webcam: about 70 deg across the long side (phones 64-76 deg). */
 export const defaultFocal = (w: number, h: number) => 0.72 * Math.max(w, h);
 
@@ -219,7 +232,8 @@ export function measureFromEyes(s: { leftEye: P2; rightEye: P2; yawDeg?: number;
   const pxPerMm = dist / fh / pdMm;
   const f = o.focalPx ?? defaultFocal(o.w, o.h);
   return {
-    pxPerMm, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, R, yawDeg: yaw, pitchDeg: pitch, rollDeg: roll, pdMm,
+    // v5: the pupils mark the eyeball centres (the gaze stays on the phone), 12.7 mm behind the origin of the head axes
+    pxPerMm, mid: { x: (a.x + b.x) / 2 + pxPerMm * EYE_RADIUS_MM * R[2], y: (a.y + b.y) / 2 - pxPerMm * EYE_RADIUS_MM * R[5] }, R, yawDeg: yaw, pitchDeg: pitch, rollDeg: roll, pdMm,
     noseUpMm: 6.5, noseOffMm: 0, earHalfMm: s.faceWidthPx ? clamp(s.faceWidthPx / pxPerMm / 2, o.kids ? 54 : 60, 85) : o.kids ? 64 : 73,
     distMm: f / pxPerMm, pp: { x: o.w / 2, y: o.h / 2 }, metric: !!o.pdMm, quality: o.pdMm ? 0.8 : 0.4, flags: o.pdMm ? [] : ['assumed-pd'],
   };
@@ -317,9 +331,10 @@ export function solveLayers(face: FaceMetric, frame: FrameSpec, o: SolveOpts = {
         // v3: the far arm is no longer switched off: it is drawn and clipped by the face outline (clip: 'face'), so the
         // piece seen past the cheek, through the far lens, is there like on a real face. Renderers without a mask
         // (app) keep the old rule through `opacityNoMask`.
-        opacity: (face.oval && toward <= 0 ? 1 : smoothstep(-0.16, -0.05, toward)) * smoothstep(0.4, 1.2, lengthPx / Math.max(1, frame.temple!.heightMm * face.pxPerMm)),
-        opacityNoMask: smoothstep(-0.16, -0.05, toward) * smoothstep(0.4, 1.2, lengthPx / Math.max(1, frame.temple!.heightMm * face.pxPerMm)),
-        clip: face.oval && toward < 0.05 ? 'face' : null, fadeFrom: 0.78,
+        // v5: only the arm on the side turned to the camera is drawn, from about 5 degrees. Facing the camera an arm is
+        // hidden by its own end piece; drawing it there left stubs above the end pieces, and on the far side a stub in the lens.
+        opacity: smoothstep(0.08, 0.17, toward), opacityNoMask: smoothstep(0.08, 0.17, toward),
+        clip: null, fadeFrom: 0.72,
         attachFrac: frame.temple!.attachFrac, near: toward > 0,
       };
     };
@@ -368,20 +383,145 @@ export class PdTracker {
   }
 }
 
+/** The point of the head that is held steady: the middle of the frame, on the nose. */
+const ANCHOR: P3 = { x: 0, y: -3, z: 15 };
+
 /** Smooths a FaceMetric over time (position, scale, angles). */
 export class FaceSmoother {
-  private f = { x: new OneEuro(1.5, 0.03), y: new OneEuro(1.5, 0.03), s: new OneEuro(0.6, 0.01), yaw: new OneEuro(1, 0.02), pitch: new OneEuro(0.8, 0.02), roll: new OneEuro(1, 0.02), nu: new OneEuro(0.3, 0), no: new OneEuro(0.3, 0), ear: new OneEuro(0.3, 0), nf: new OneEuro(0.3, 0), eu: new OneEuro(0.3, 0) };
+  private f = { x: new OneEuro(1.2, 0.2, 2), y: new OneEuro(1.2, 0.2, 2), s: new OneEuro(0.8, 80, 3), yaw: new OneEuro(1, 0.1, 2), pitch: new OneEuro(0.8, 0.1, 2), roll: new OneEuro(1, 0.1, 2), nu: new OneEuro(0.3, 0), no: new OneEuro(0.3, 0), ear: new OneEuro(0.3, 0), nf: new OneEuro(0.3, 0), eu: new OneEuro(0.3, 0) };
   reset() { Object.values(this.f).forEach((x) => x.reset()); }
   next(m: FaceMetric, tMs: number): FaceMetric {
     const yaw = this.f.yaw.next(m.yawDeg, tMs), pitch = this.f.pitch.next(m.pitchDeg, tMs), roll = this.f.roll.next(m.rollDeg, tMs);
-    const pxPerMm = this.f.s.next(m.pxPerMm, tMs);
+    // v5: the scale is filtered as a ratio (log), so a phone moved closer is followed at any distance and picture size
+    const pxPerMm = Math.exp(this.f.s.next(Math.log(m.pxPerMm), tMs));
+    // v5: what is held steady is the point where the frame sits, not the pupils 15 mm behind it; a late angle no longer moves the frame
+    const a = project(m, ANCHOR), px = { x: this.f.x.next(a.x, tMs), y: this.f.y.next(a.y, tMs) };
+    const R = eulerToR(yaw, pitch, roll), distMm = (m.distMm * m.pxPerMm) / pxPerMm;
     return {
-      ...m, mid: { x: this.f.x.next(m.mid.x, tMs), y: this.f.y.next(m.mid.y, tMs) }, pxPerMm, distMm: (m.distMm * m.pxPerMm) / pxPerMm,
-      yawDeg: yaw, pitchDeg: pitch, rollDeg: roll, R: eulerToR(yaw, pitch, roll),
+      ...m, mid: midFrom(px, ANCHOR, R, pxPerMm, distMm, m.pp), pxPerMm, distMm,
+      yawDeg: yaw, pitchDeg: pitch, rollDeg: roll, R,
       noseUpMm: this.f.nu.next(m.noseUpMm, tMs), noseOffMm: this.f.no.next(m.noseOffMm, tMs), earHalfMm: this.f.ear.next(m.earHalfMm, tMs),
       noseFwdMm: m.noseFwdMm === undefined ? undefined : this.f.nf.next(m.noseFwdMm, tMs), earUpMm: m.earUpMm === undefined ? undefined : this.f.eu.next(m.earUpMm, tMs),
     };
   }
+}
+
+// ---------- v5: rigid head tracking ----------
+/** Points that keep their place when a person talks, blinks or looks around: eye corners, nose, brows' bones, cheekbones, sides. */
+const RIGID = [4, 6, 10, 33, 54, 67, 117, 119, 121, 127, 129, 132, 133, 136, 143, 147, 198, 205, 263, 284, 297, 330, 332, 334, 346, 348, 350, 356, 358, 361, 362, 365, 372, 376, 420, 425];
+/** Points around the place where the frame sits. They decide the position; all RIGID points together decide angle and distance. */
+const SEATPTS = [33, 133, 362, 263, 168, 6, 197, 195, 5, 4];
+const ALLPTS = [...RIGID, ...SEATPTS.filter((i) => !RIGID.includes(i))];
+const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s[s.length >> 1]; };
+
+type Sample = { q: P3[]; ipdPd: number; nu: number; no: number; nf: number; eu: number; eh: number; dist: number };
+
+/**
+ * Follows the head as one rigid body. While the person faces the phone it learns the shape of this head (a few dozen points,
+ * in units of the pupil distance); after that every picture gives angle, position and distance from all those points together.
+ * The pupils are used for the size only while facing the phone: they keep looking at the phone when the head turns, and turn
+ * inwards when the phone comes closer.
+ */
+export class HeadTracker {
+  private s: Sample[] = []; private shape: P3[] | null = null; private known: Sample | null = null; private t0 = -1; private n = 0;
+  private prev: { R: Mat3; t: P3 } | null = null;
+  readonly smoother = new FaceSmoother(); readonly pd = new PdTracker();
+  /** farPdMm: the customer's own PD (from a prescription), if given. */
+  constructor(public farPdMm?: number) {}
+  reset() { this.s = []; this.shape = null; this.known = null; this.t0 = -1; this.n = 0; this.prev = null; this.pd.reset(); this.smoother.reset(); }
+  /** The face was lost for a moment: keep the learned head, forget the movement. */
+  lost() { this.prev = null; this.smoother.reset(); }
+  get ready() { return !!this.shape; }
+  /** The customer typed a PD (or took it back): measure this head again with it. */
+  setPd(farPdMm?: number) { this.farPdMm = farPdMm; this.reset(); }
+  next(lm: ArrayLike<P3>, o: MeshOpts, tMs: number): FaceMetric | null {
+    let raw = measureFace(lm, o); if (!raw) return null;
+    if (this.t0 < 0) this.t0 = tMs;
+    this.pd.add(raw);
+    const waited = tMs - this.t0;
+    if (this.farPdMm) raw = measureFace(lm, { ...o, pdMm: nearPdMm(this.farPdMm, measureFace(lm, { ...o, pdMm: this.farPdMm })!.distMm) }) ?? raw;
+    else if (this.pd.pdMm) raw = measureFace(lm, { ...o, pdMm: this.pd.pdMm }) ?? raw;
+    // learn the head: facing the phone; a person who never quite does is measured as they are after 2.5 s
+    const lim = waited > 2500 && !this.shape ? 28 : 8;
+    if (Math.abs(raw.yawDeg) < lim && Math.abs(raw.pitchDeg) < lim * 2 && (this.s.length < 45 || ++this.n % 15 === 0)) this.learn(lm, o, raw, lim > 8);
+    const m = this.shape ? this.solve(lm, o, raw) ?? raw : raw;
+    return this.smoother.next(m, tMs);
+  }
+  private learn(lm: ArrayLike<P3>, o: MeshOpts, raw: FaceMetric, any: boolean) {
+    const k = raw.pxPerMm, d = raw.distMm, cx = o.w / 2, cy = o.h / 2; let z0 = 0;
+    for (const i of [LM.rOut, LM.rIn, LM.lIn, LM.lOut]) z0 -= lm[i].z / 4;
+    // the pupils are 12.7 mm behind the origin along the head's own axis once the head is turned
+    const mx = raw.mid.x + k * EYE_RADIUS_MM * raw.R[2], my = raw.mid.y - k * EYE_RADIUS_MM * raw.R[5];
+    const q = ALLPTS.map((i) => {
+      const z = ((-lm[i].z - z0) / k) * MESH_DEPTH, g = d / (d - z);          // undo the perspective of near points
+      const c: P3 = { x: ((lm[i].x - cx) / g - (mx - cx)) / k, y: -((lm[i].y - cy) / g - (my - cy)) / k, z };
+      return applyT(raw.R, c);
+    });
+    // without the customer's own PD the size is still settling while the head is learned: keep the shape in pupil distances
+    const pd = this.farPdMm ?? raw.pdMm;
+    this.s.push({ q: q.map((p) => ({ x: p.x / pd, y: p.y / pd, z: p.z / pd })), ipdPd: pd, nu: raw.noseUpMm, no: raw.noseOffMm, nf: raw.noseFwdMm ?? NOSE_FWD_REF_MM, eu: raw.earUpMm ?? -19.5, eh: raw.earHalfMm, dist: d });
+    if (this.s.length > 45) this.s.shift();
+    if (this.s.length < (any ? 8 : 5) || (!this.farPdMm && !this.pd.pdMm && !any)) return;
+    if (this.shape && this.s.length < 45 && this.s.length % 5) return;
+    const S = this.s, pdNow = this.farPdMm ?? clamp(this.pd.pdMm ?? median(S.map((x) => x.ipdPd)), 46, 75);
+    this.shape = ALLPTS.map((_, j) => ({ x: median(S.map((a) => a.q[j].x)) * pdNow, y: median(S.map((a) => a.q[j].y)) * pdNow, z: median(S.map((a) => a.q[j].z)) * pdNow }));
+    const md = (f: (a: Sample) => number) => median(S.map((a) => f(a) / a.ipdPd)) * pdNow;
+    this.known = { q: [], ipdPd: pdNow, nu: md((a) => a.nu), no: md((a) => a.no), nf: md((a) => a.nf), eu: md((a) => a.eu), eh: md((a) => a.eh), dist: d };
+  }
+  /** Angle, position and distance of the learned head that put its points where the camera sees them (Gauss-Newton, 6 unknowns). */
+  private solve(lm: ArrayLike<P3>, o: MeshOpts, raw: FaceMetric): FaceMetric | null {
+    const f = o.focalPx ?? defaultFocal(o.w, o.h), cx = o.w / 2, cy = o.h / 2, X = this.shape!, k = this.known!, nR = RIGID.length;
+    let R = raw.R, t: P3 = { x: (raw.mid.x - cx) / raw.pxPerMm, y: -(raw.mid.y - cy) / raw.pxPerMm, z: -raw.distMm };
+    if (this.prev) ({ R, t } = this.prev);
+    for (let it = 0; it < 8; it++) {
+      const A = new Float64Array(36), b = new Float64Array(6);
+      for (let j = 0; j < nR; j++) {
+        const Y = apply(R, X[j]), Z = -(Y.z + t.z); if (Z < 60) return null;
+        const x = Y.x + t.x, y = Y.y + t.y, p = lm[RIGID[j]], ru = p.x - cx - (f * x) / Z, rv = p.y - cy + (f * y) / Z, g = f / Z;
+        // derivative of the picture point by (rotation x y z, shift x y z)
+        const zx = Y.y, zy = -Y.x;                       // d(depth)/d(rotation x, y)
+        const u = [g * (x / Z) * zx, g * (Y.z + (x / Z) * zy), -g * Y.y, g, 0, g * (x / Z)];
+        const v = [g * (Y.z - (y / Z) * zx), -g * (y / Z) * zy, -g * Y.x, 0, -g, -g * (y / Z)];
+        for (let r = 0; r < 6; r++) { b[r] += u[r] * ru + v[r] * rv; for (let c = 0; c < 6; c++) A[r * 6 + c] += u[r] * u[c] + v[r] * v[c]; }
+      }
+      const d = solve6(A, b); if (!d) return null;
+      R = mul(rodrigues(d[0], d[1], d[2]), R); t = { x: t.x + d[3], y: t.y + d[4], z: t.z + d[5] };
+      if (Math.abs(d[0]) + Math.abs(d[1]) + Math.abs(d[2]) < 1e-5 && Math.abs(d[5]) < 0.02) break;
+    }
+    if (!(t.z < -100 && t.z > -3000)) { this.prev = null; return null; }
+    this.prev = { R, t };
+    // position: the eye corners and the nose bridge decide where the frame sits
+    let ex = 0, ey = 0;
+    for (const i of SEATPTS) { const Y = apply(R, X[ALLPTS.indexOf(i)]), Z = -(Y.z + t.z); ex += (((lm[i].x - cx) / f) * Z - Y.x - t.x) / SEATPTS.length; ey += (-((lm[i].y - cy) / f) * Z - Y.y - t.y) / SEATPTS.length; }
+    const pxPerMm = f / -t.z;
+    return {
+      ...raw, ...rToEuler(R), R, distMm: -t.z, pxPerMm, mid: { x: cx + (t.x + ex) * pxPerMm, y: cy - (t.y + ey) * pxPerMm }, pdMm: this.farPdMm ? nearPdMm(this.farPdMm, -t.z) : k.ipdPd,
+      noseUpMm: k.nu, noseOffMm: k.no, noseFwdMm: k.nf, earUpMm: k.eu, earHalfMm: k.eh,
+    };
+  }
+}
+
+/** The image point of the head origin, given where another head point is seen. */
+function midFrom(px: P2, p: P3, R: Mat3, pxPerMm: number, distMm: number, pp: P2): P2 {
+  const c = apply(R, p), k = distMm / Math.max(distMm - c.z, distMm * 0.3), s = pxPerMm * k;
+  return { x: (px.x - s * c.x + pp.x * (k - 1)) / k, y: (px.y + s * c.y + pp.y * (k - 1)) / k };
+}
+const applyT = (R: Mat3, p: P3): P3 => ({ x: R[0] * p.x + R[3] * p.y + R[6] * p.z, y: R[1] * p.x + R[4] * p.y + R[7] * p.z, z: R[2] * p.x + R[5] * p.y + R[8] * p.z });
+function rodrigues(x: number, y: number, z: number): Mat3 {
+  const a = Math.hypot(x, y, z); if (a < 1e-12) return [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const c = Math.cos(a), s = Math.sin(a), k = 1 - c, u = x / a, v = y / a, w = z / a;
+  return [c + u * u * k, u * v * k - w * s, u * w * k + v * s, v * u * k + w * s, c + v * v * k, v * w * k - u * s, w * u * k - v * s, w * v * k + u * s, c + w * w * k];
+}
+/** 6 x 6 linear system, Gauss with pivoting. */
+function solve6(A: Float64Array, b: Float64Array): Float64Array | null {
+  for (let i = 0; i < 6; i++) {
+    let p = i; for (let r = i + 1; r < 6; r++) if (Math.abs(A[r * 6 + i]) > Math.abs(A[p * 6 + i])) p = r;
+    if (Math.abs(A[p * 6 + i]) < 1e-9) return null;
+    if (p !== i) { for (let c = 0; c < 6; c++) { const q = A[i * 6 + c]; A[i * 6 + c] = A[p * 6 + c]; A[p * 6 + c] = q; } const q = b[i]; b[i] = b[p]; b[p] = q; }
+    for (let r = i + 1; r < 6; r++) { const m = A[r * 6 + i] / A[i * 6 + i]; for (let c = i; c < 6; c++) A[r * 6 + c] -= m * A[i * 6 + c]; b[r] -= m * b[i]; }
+  }
+  for (let i = 5; i >= 0; i--) { for (let c = i + 1; c < 6; c++) b[i] -= A[i * 6 + c] * b[c]; b[i] /= A[i * 6 + i]; }
+  return b;
 }
 
 /** Plain-language fit verdict from real millimetres (frame front width against the width of the head at the temples). */
