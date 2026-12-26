@@ -1,0 +1,38 @@
+# TEST APK of the app with the two games. Installs next to the real app (package ...app.gamestest), debug key, no secrets.
+name: games-test-apk
+on:
+  push:
+    branches: [app-2.7.0]
+    paths-ignore: ['docs/**', '**.md', 'game-worker/**']
+permissions:
+  contents: read
+concurrency: { group: games-test-apk, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      EXPO_PUBLIC_TRYON: '1'
+      EXPO_PUBLIC_TRYON_TEST: '0'
+      EXPO_PUBLIC_PHOTO_SEARCH: '0'
+      EXPO_PUBLIC_PHOTO_SEARCH_ENGINE: '0'
+      EXPO_PUBLIC_LENS_TRYON: '1'
+      EXPO_PUBLIC_SHOPIFY_STOREFRONT_TOKEN: '${{ vars.EXPO_PUBLIC_SHOPIFY_STOREFRONT_TOKEN }}'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci --no-audit --no-fund
+      - name: Separate test identity
+        run: |
+          sed -i 's/"package": "sa.com.barakatoptical.app"/"package": "sa.com.barakatoptical.app.gamestest"/; 0,/"name": "Barakat Optical"/s//"name": "Barakat Games TEST"/' app.json
+          grep -n 'gamestest\|Games TEST' app.json
+      - run: npx expo prebuild --platform android --no-install
+      - run: |
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g/' android/gradle.properties
+          cd android && ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=arm64-v8a
+          cp app/build/outputs/apk/release/app-release.apk ../Barakat-Games-TEST-2.7.0.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: Barakat-Games-TEST-2.7.0, path: Barakat-Games-TEST-2.7.0.apk, retention-days: 30 }

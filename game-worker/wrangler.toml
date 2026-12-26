@@ -1,0 +1,32 @@
+name = "barakat-game"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Replaying a game takes up to about 0.6 s of CPU: needs the Workers Paid plan (see README).
+[limits]
+cpu_ms = 5000
+
+[[d1_databases]]
+binding = "DB"
+database_name = "barakat-game"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+# Token checks go to the Rewards Worker on the same account (a plain workers.dev fetch would be blocked).
+[[services]]
+binding = "REWARDS"
+service = "barakat-rewards"
+
+# Secrets (never here): TOKEN_SECRET, ADMIN_KEY  ->  wrangler secret put <NAME>
+[vars]
+REWARDS_API = "https://barakat-rewards.digitalmarketing-b5c.workers.dev"
+TIERS = '[{"id":"t5","score":1600,"percent":5,"min_order_sar":0},{"id":"t10","score":2100,"percent":10,"min_order_sar":200},{"id":"t15","score":2900,"percent":15,"min_order_sar":400}]'
+# Lens Rush scores for the same tier ids (percent and minimum order come from TIERS)
+LENS_TIERS = '[{"id":"t5","score":10000},{"id":"t10","score":30000},{"id":"t15","score":50000}]'
+WEEKLY_PRIZE = "null"  # e.g. '{"ar":"...","en":"...","winners":1,"game":"merge"}'
+LICENCE_NO = ""        # competition licence number; empty = no prizes, no codes
+ENABLED = "0"          # "1" turns prizes on (with LICENCE_NO and inside the dates)
+START_AT = ""          # e.g. "2027-02-01T00:00:00+03:00"
+END_AT = ""            # e.g. "2027-02-28T23:59:59+03:00"
+FLAG_SCORE = "7000"   # scores from here are held for review
+LENS_FLAG_SCORE = "75000"
+GAME_ONLINE = "1"      # "0" stops new games

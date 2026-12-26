@@ -10,6 +10,8 @@ import { Button, T } from '../ui';
 import type { RootParams } from '../types';
 import { FadeIn, ScreenHeader, tintRed } from '../account/kit';
 import { hasBranches } from '../branches';
+import { feature, showGame } from '../config';
+import { LensGameCard } from '../lensgame/LensGameCard';
 
 const GUIDE = [
   { icon: 'eye-outline' as const,
@@ -48,6 +50,7 @@ export default function LensGuideScreen() {
             </View>
           </FadeIn>
         ))}
+        {showGame && feature('rewards') ? <LensGameCard onPress={() => nav.navigate('LensGame')} /> : null}
         {hasBranches() ? <Button title={t('bookExam')} icon="calendar-outline" onPress={() => nav.navigate('Booking')} style={{ marginTop: 6 }} /> : null}
         <Button title={t('uploadRx')} icon="document-text-outline" variant="ghost" onPress={() => nav.navigate('Prescription')} />
       </ScrollView>

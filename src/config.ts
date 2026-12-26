@@ -18,6 +18,8 @@ export const showInsuranceCheck = process.env.EXPO_PUBLIC_INSURANCE_CHECK !== '0
 
 /** Spin wheel: OFF (owner rule) until EXPO_PUBLIC_SPIN=1 is set in the EAS environment. */
 export const showSpin = process.env.EXPO_PUBLIC_SPIN === '1';
+/** Mini-games («ادمج البركات», «وش عدسته؟»): ON unless EXPO_PUBLIC_GAME=0. Saudi store only (feature 'rewards'). Prizes stay hidden until the game server says so. */
+export const showGame = process.env.EXPO_PUBLIC_GAME !== '0';
 
 /** Staff-only WhatsApp mobile (internal routing, never shown to customers; customers use the 800 hotline). */
 export const STAFF_WA_MOBILE = (process.env.EXPO_PUBLIC_STAFF_WA_MOBILE ?? '').replace(/\D/g, '') || '966559071446';

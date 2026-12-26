@@ -31,6 +31,8 @@ import SizeFinderScreen from './screens/SizeFinderScreen';
 import AdmanScreen from './screens/AdmanScreen';
 import PlansScreen from './screens/PlansScreen';
 import RewardsRoute from './screens/RewardsRoute';
+import GameScreen from './game/GameScreen';
+import LensGameScreen from './lensgame/LensGameScreen';
 import ReceiptScanScreen from './receipts/ReceiptScanScreen';
 import { SpinScreen } from './spin';
 import type { SpinResult } from './spin/api';
@@ -46,7 +48,7 @@ import { linking } from './linking';
 import { useStore } from './store';
 import { registerPush, retryPendingUnregister, useNotificationTaps } from './push';
 import { readToken } from './rewards/session';
-import { ASSISTANT, LENS_TRYON, PHOTO_SEARCH, TRYON_TEST, feature, showInsuranceCheck, showSpin } from './config';
+import { ASSISTANT, LENS_TRYON, PHOTO_SEARCH, TRYON_TEST, feature, showGame, showInsuranceCheck, showSpin } from './config';
 import TryInBranchScreen from './screens/TryInBranchScreen';
 import AssistantScreen from './screens/AssistantScreen';
 import PhotoSearchScreen from './screens/PhotoSearchScreen';
@@ -200,6 +202,8 @@ export default function Navigation() {
         <Stack.Screen name="Account" component={AccountScreen} />
         <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
         <Stack.Screen name="Spin" component={showSpin && feature('rewards') ? SpinRoute : UnavailableScreen} />
+        <Stack.Screen name="Game" component={showGame && feature('rewards') ? GameScreen : UnavailableScreen} options={{ gestureEnabled: false }} />
+        <Stack.Screen name="LensGame" component={showGame && feature('rewards') ? LensGameScreen : UnavailableScreen} options={{ gestureEnabled: false }} />
         <Stack.Screen name="Support" component={SupportScreen} />
         <Stack.Screen name="OrderTrack" component={OrderTrackScreen} />
         <Stack.Screen name="Insurance" component={feature('insurance') && showInsuranceCheck ? InsuranceScreen : UnavailableScreen} />

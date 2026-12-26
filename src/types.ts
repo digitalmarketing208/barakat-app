@@ -27,6 +27,8 @@ export type RootParams = {
   InsuranceGuide: undefined;
   Adman: undefined;
   SizeFinder: undefined;
+  Game: undefined;
+  LensGame: undefined;
   Spin: undefined;
   Support: { order?: string; product?: string } | undefined;
   OrderTrack: { order?: string } | undefined;

@@ -38,6 +38,8 @@ export const linking: LinkingOptions<RootParams> = {
       Branches: 'pages/branches',
       Cart: 'cart',
       Wishlist: 'wishlist',
+      Game: 'games/merge',
+      LensGame: 'games/lens',
       Finder: 'finder',
       Prescription: 'prescription',
       Booking: 'book/:branch?',

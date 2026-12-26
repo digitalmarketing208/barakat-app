@@ -14,7 +14,7 @@ import { useI18n } from '../i18n';
 import { AppBar, FocusedStatusBar, IconButton, T } from '../ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { whatsapp } from '../links';
-import { ASSISTANT, HEARING, PHOTO_SEARCH, CONTACT, SITE, TRYON_TEST, feature, multiCountry, showAdman, showInsuranceCheck, showInsuranceGuide, showPaidPlans } from '../config';
+import { ASSISTANT, HEARING, PHOTO_SEARCH, CONTACT, SITE, TRYON_TEST, feature, multiCountry, showAdman, showGame, showInsuranceCheck, showInsuranceGuide, showPaidPlans } from '../config';
 import { hasBranches } from '../branches';
 import { activeCountry, countryFlag, countryName } from '../country';
 import { askCountry } from '../country/CountryPicker';
@@ -132,6 +132,13 @@ export default function MoreScreen() {
             <View style={{ height: 3, backgroundColor: colors.gold }} />
           </Pressable>
           {showPaidPlans ? <Row icon="diamond-outline" title={L('باقات بركات بلس وماكس', 'Barakat Plus / Max')} sub={L('اشتراكات سنوية بمزايا حصرية', 'Annual plans with exclusive perks')} onPress={() => nav.navigate('Plans')} alone /> : null}</> : null}
+
+          {showGame && feature('rewards') ? (
+            <Section title={L('الألعاب', 'Games')}>
+              <Row testID="more-game-merge" icon="game-controller-outline" title={L('ادمج البركات', 'Barakat Merge')} sub={L('ادمج نظارات علاماتنا لين توصل سيلفي', 'Merge our frames all the way to Selfie')} onPress={() => nav.navigate('Game')} />
+              <Row testID="more-game-lens" icon="glasses-outline" title={L('وش عدسته؟', 'Lens Rush')} sub={L('شوف بعيون الزبون واختر له العدسة الصح', 'See through their eyes, pick the right lens')} onPress={() => nav.navigate('LensGame')} />
+            </Section>
+          ) : null}
 
           <Section title={L('الفروع والحجز', 'Branches and booking')}>
           {hasBranches() ? <Row icon="calendar-outline" title={t('bookExam')} sub={t('bookExamSub')} onPress={() => nav.navigate('Booking')} /> : null}

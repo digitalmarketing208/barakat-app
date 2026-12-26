@@ -17,7 +17,7 @@ import { BranchesRail, GUTTER, GamerPromo, HeroCarousel, InsuranceBanner, RailHe
 import { GAMER_COLLECTION, Go } from '../siteData';
 import { useProducts } from '../useProducts';
 import { useNearest } from '../useNearest';
-import { CONTACT, feature, showInsuranceCheck, showInsuranceGuide, showSpin } from '../config';
+import { CONTACT, feature, showGame, showInsuranceCheck, showInsuranceGuide, showSpin } from '../config';
 import type { Product } from '../shopify';
 import type { RootParams } from '../types';
 import { MyLensesCard } from '../features/contactLens/MyLensesCard';
@@ -26,6 +26,8 @@ import { SearchField, SearchOverlay } from '../discovery/SearchOverlay';
 import type { LastBrowse } from '../discovery/storage';
 import { Enter } from '../discovery/motion';
 import { useDir } from '../discovery/dir';
+import { GameCard } from '../game/GameCard';
+import { LensGameCard } from '../lensgame/LensGameCard';
 import { SpinEntryCard } from '../spin';
 import { useHomeFeed } from '../home/feed';
 import type { HomeSection, Link, RailSection } from '../home/types';
@@ -216,6 +218,15 @@ export default function HomeScreen() {
           <GenderTiles onGender={(g) => nav.navigate('Tabs', { screen: 'Shop', params: { gender: g, title: g === 'men' ? L('رجالي', 'Men') : L('نسائي', 'Women') } })} />
           <PriceChips onPrice={(id) => nav.navigate('Tabs', { screen: 'Shop', params: { price: id } })} />
           <HouseBrands onOpen={open} onAll={(h, n) => go({ collection: h, title: n })} />
+          {showGame && feature('rewards') ? (
+            <View testID="home-games" style={{ marginTop: 24 }}>
+              <RailHeading title={L('العب مع البركات', 'Play with Barakat')} />
+              <View style={{ marginHorizontal: GUTTER, gap: 12 }}>
+                <GameCard onPress={() => nav.navigate('Game')} />
+                <LensGameCard onPress={() => nav.navigate('LensGame')} />
+              </View>
+            </View>
+          ) : null}
           <View style={{ marginHorizontal: GUTTER, marginTop: 24 }}><MyLensesCard /></View>
           {rest.map((sec, i) => (
             <React.Fragment key={`${sec.type}-${sec.id}`}>

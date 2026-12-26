@@ -1,3 +1,5 @@
+import { completeMission } from '../game/storage';
+import { showGame } from '../config';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, LayoutChangeEvent, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -397,6 +399,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
       const uri = await captureRef(frozenRef, { format: 'jpg', quality: 0.92, result: 'tmpfile' });
       if (!mounted.current) return;
       setOutUri(uri);
+      if (showGame) completeMission('tryon');
     } catch {
       if (!mounted.current) return;
       hold.set(false); snap.set(true); setFrozen(null);
@@ -442,6 +445,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
       hold.set(true);
       setFrozen({ uri, mirror: false, composite: false });
       setOutUri(uri);
+      if (showGame) completeMission('tryon');
       setBusy(false);
     } catch {
       if (mounted.current) { setBusy(false); say(L('تعذر التقاط الصورة', 'Could not take the photo')); }

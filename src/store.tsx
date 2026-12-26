@@ -1,3 +1,5 @@
+import { completeMission } from './game/storage';
+import { showGame } from './config';
 import { CONTACT } from './config';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -342,7 +344,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     // Before the saved list is read: remember the tap (merged on load) instead of overwriting storage.
     const early = earlyWish.current;
     if (early) early.push(h);
-    setWishlist((p) => { const n = p.includes(h) ? p.filter((x) => x !== h) : [h, ...p]; if (!early) save(storeKey('wishlist'), n); return n; });
+    setWishlist((p) => { const n = p.includes(h) ? p.filter((x) => x !== h) : [h, ...p]; if (!early) save(storeKey('wishlist'), n); if (showGame && n.length > p.length) completeMission('wishlist'); return n; });
   }, []);
   const pushRecent = useCallback((h: string) => {
     const early = earlyRecent.current;
