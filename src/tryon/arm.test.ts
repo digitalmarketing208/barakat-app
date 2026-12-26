@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { armShape, armSlices, edgeDeg, hingePx, joinWalls, slant, wallColour } from './arm';
 import { FrameSpec, P2, quadToMatrix3d } from './fit3d';
 import { LiveFit } from './live';
-import { CUT_UNKNOWN } from './cover';
 import { parseEntry } from './assets';
 
 const join = { l: { x: 68.8, xIn: 66.2, top: 14, bot: 4 }, r: { x: 69, xIn: 66.4, top: 14, bot: 4 }, t0: 0.12, t1: 0.88 };
@@ -37,7 +36,6 @@ for (const yaw of [-32, -20, 20, 32]) {
 { // covered: ends there and fades; under the temple itself: nothing
   const sh = { hr: 0.85, persp: 1.2, share: 0.9 }, S = armSlices(0.6, sh);
   assert.ok(Math.abs(S[S.length - 1].s1 - 0.54) < 1e-9); assert.ok(S.every((p, i) => !i || p.o <= S[i - 1].o) && S[S.length - 1].o < 0.2);
-  assert.ok(armSlices(CUT_UNKNOWN, sh).filter((p) => p.o < 1)[0].s0 < 0.2, 'not looked at: a long soft end');
   assert.equal(armSlices(0.1, sh).length, 0);
 }
 { // colour just inside the edge, a little darker

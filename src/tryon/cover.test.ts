@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ArmCover, Sampler, patchBox, readCells } from './cover';
+import { ArmCover, Sampler, armUp, sameHead, patchBox, readCells } from './cover';
 
 const k = 2, room = { dark: false, lamp: false }, night = { dark: true, lamp: true };
 type C = [number, number, number];
@@ -29,6 +29,13 @@ assert.equal(run(() => scene(true, SKINS[1], [240, 240, 236], 0.2), { both: true
   const c = run(() => scene(false, SKINS[1], SKINS[1], 9)); c.look(readCells(scene(false, SKINS[1], [20, 20, 20], 0.2), probe(false), k), false, 25, 2100, room); assert.equal(c.cut, 1);
   for (let i = 0; i < 30; i++) c.look(readCells(scene(false, SKINS[1], [20, 20, 20], 0.2), probe(false), k), false, 25, 2300 + i * 200, room); assert.equal(c.cut, 0);
 }
+for (const t of [8, 14, 16]) assert.equal(run(() => scene(false, SKINS[1], SKINS[1], 9), { turn: t, n: 40 }).cut, null, 'no decision below 17 degrees');
+assert.equal(run(() => scene(false, SKINS[1], [215, 170, 165], 0.2), { turn: 18, n: 40 }).cut, null, 'a scarf close to the skin, turned a little: unclear, no arm');
+{ // known to be bare: stays so at small angles; away or somebody else: afresh
+  const c = run(() => scene(false, SKINS[1], SKINS[1], 9)); for (let i = 0; i < 20; i++) c.look(readCells(scene(false, SKINS[1], [20, 20, 20], 0.2), probe(false), k), false, 14, 5000 + i * 200, room); assert.equal(c.cut, 1);
+  assert.equal(sameHead({ x: 100, y: 100 }, { x: 130, y: 100 }, 66, 2), true); assert.equal(sameHead({ x: 100, y: 100 }, { x: 300, y: 100 }, 66, 2), false); assert.equal(sameHead({ x: 100, y: 100 }, { x: 100, y: 100 }, 1100, 2), false); assert.equal(sameHead({ x: 100, y: 100 }, { x: 290, y: 100 }, 900, 2), true);
+}
+assert.deepEqual([armUp(0.5, false), armUp(0.75, false), armUp(0.5, true), armUp(0.2, true)], [false, true, true, false], 'solid or absent');
 assert.equal(run(() => scene(false, SKINS[1], [20, 20, 20], 0.2), { turn: 8 }).cut, null, 'facing the phone says nothing'); assert.equal(run(() => scene(false, SKINS[1], [20, 20, 20], 0.2), { turn: 60 }).cut, null);
 for (const skin of [SKINS[0], SKINS[3]]) { // grain: many looks are compared
   assert.equal(run((n) => scene(false, skin, skin, 9, { grain: 40, seed: n }), { n: 20, room: night }).cut, 1, 'grain on a bare head is no edge');

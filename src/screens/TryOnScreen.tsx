@@ -33,7 +33,7 @@ import { fetchExtras, quickVariant } from '../product/api';
 import { FaceSample, computeFit, sizeBoost, speedBoost, stepAngle, stepToward, DEAD_PX } from '../tryon/fit';
 import type { TempleLayer } from '../tryon/fit3d';
 import { Live, LiveFit, farPdMm } from '../tryon/live';
-import { ArmCover, CUT_UNKNOWN, TURN_MAX, TURN_MIN } from '../tryon/cover';
+import { ARM_FADE, ArmCover, TURN_MAX, TURN_MIN, armUp, sameHead } from '../tryon/cover';
 import { HeadLine } from '../tryon/probe';
 import { takeLook } from '../tryon/snapshot';
 import { NearArm } from '../tryon/NearArm';
@@ -87,11 +87,8 @@ const TRAY_PAD = 12;
 const TRAY_MAX = 30;
 /** Dark room: the colour of the screen around the smaller camera picture. Warm white, like a lamp. */
 const LAMP = '#FFF6E6';
-/** Preview snapshots that failed in a row before the arm is drawn without having been looked at. */
+/** Preview snapshots that failed in a row before the hair test gives up (this phone cannot read its preview). */
 const SNAP_FAILS = 5;
-/** Turned pictures (10 a second) without a known head before the same. */
-const HEAD_WAIT = 50;
-const ARM_START = Platform.OS === 'android' && Mesh ? null : CUT_UNKNOWN;
 
 function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   const insets = useSafeAreaInsets();
@@ -259,10 +256,13 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   const [cover] = useState(() => new ArmCover());
   const [headLine] = useState(() => new HeadLine());
   useEffect(() => { headLine.setPd(pd ?? pdFor(scale)); }, [headLine, pd, scale]);
-  // (browser test page: __BARAKAT_ARM__ sets it, as __BARAKAT_SIM__ sets the face)
-  // null = not decided yet: no arm. Only Android can look (cover.ts); elsewhere the arm fades out half way.
-  const [armCut, setArmCut] = useState<number | null>(() => (Platform.OS === 'web' ? (globalThis as unknown as { __BARAKAT_ARM__?: number }).__BARAKAT_ARM__ ?? CUT_UNKNOWN : ARM_START));
-  const armOn = useSharedValue(armCut ? 1 : 0);
+  // The arm is drawn only after a clear decision that it is not under cloth or hair (cover.ts): never where nobody can look (iPhone, no face mesh).
+  // armCut = where it ends, armOn = drawn at all. (Browser test page: __BARAKAT_ARM__ sets it, as __BARAKAT_SIM__ sets the face.)
+  const testArm = Platform.OS === 'web' ? (globalThis as unknown as { __BARAKAT_ARM__?: number }).__BARAKAT_ARM__ ?? 0 : 0;
+  const [armCut, setArmCut] = useState(testArm || 1);
+  const armOn = useSharedValue(testArm ? 1 : 0);
+  const setArm = useCallback((c: number | null) => { if (c) setArmCut(Math.round(c * 20) / 20); armOn.set(withTiming(c ? 1 : 0, { duration: ARM_FADE })); }, [armOn]);
+  const up = useRef({ l: false, r: false }), headAt = useRef<{ x: number; y: number; t: number } | null>(null);
   const [shape, setShape] = useState<ArmShape>({ hr: 0.85, persp: 1.2, share: 1 });
   const shapeRef = useRef('');
   const waiting = sheet === 'wait' || (sheet === 'first' && !none);
@@ -279,7 +279,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   useEffect(() => {
     if (!Mesh) return;
     let live = true;
-    Mesh.load().then((r) => { if (live && !r.ok) { setMeshFailed(true); setArmCut(CUT_UNKNOWN); setScale(calib.current.mode(true, true)); } }).catch(() => { if (live) { setMeshFailed(true); setArmCut(CUT_UNKNOWN); setScale(calib.current.mode(true, true)); } });
+    Mesh.load().then((r) => { if (live && !r.ok) { setMeshFailed(true); setScale(calib.current.mode(true, true)); } }).catch(() => { if (live) { setMeshFailed(true); setScale(calib.current.mode(true, true)); } });
     return () => { live = false; };
   }, []);
   useEffect(() => { calib.current.reset(); fitter.reset(); cover.reset(); headLine.reset(); setScale(calib.current.mode(!!Mesh, meshFailed)); }, [facing, meshFailed, fitter, cover, headLine]);
@@ -350,6 +350,9 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
     if (spec && v) {
       // True scale: the frame's real millimetres against the face's millimetres (live.ts).
       const p = v.place, L = v.layers;
+      const t = Date.now(), h = headAt.current;
+      if (h && cover.decided && !sameHead(h, v.face.mid, t - h.t, v.face.pxPerMm)) { cover.reset(); setArm(null); }
+      headAt.current = { ...v.face.mid, t };
       nowRef.current = { live: v, eyes: smp.leftEye!.x < smp.rightEye!.x ? [smp.leftEye!, smp.rightEye!] : [smp.rightEye!, smp.leftEye!] };
       const key = `${v.frameMm}|${v.approx}|${v.verdict}`;
       if (key !== infoRef.current) { infoRef.current = key; setInfo({ frameMm: v.frameMm, approx: v.approx, verdict: v.verdict }); }
@@ -365,16 +368,18 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
       const mix = (sv: typeof lLen, to: number) => sv.set(sv.get() + (to - sv.get()) * 0.4);
       const c = Math.cos((p.rotDeg * Math.PI) / 180), sn = Math.sin((p.rotDeg * Math.PI) / 180);
       const arm = (a: TempleLayer | undefined, X: typeof lLen, Y: typeof lLen, len: typeof lLen, h: typeof lLen, ang: typeof lLen, edge: typeof lLen, op: typeof lLen, base: number) => {
-        if (!a) { op.set(0); return; }
+        if (!a) { op.set(0); up.current[base ? 'l' : 'r'] = false; return; }
         const ux = (a.from.x - p.cx) / p.width, uy = (a.from.y - p.cy) / p.width;
         mix(X, ux * c + uy * sn); mix(Y, uy * c - ux * sn); mix(len, a.lengthPx / p.width); mix(h, hingePx(a) / p.width);
-        mix(ang, ((((a.angleDeg - p.rotDeg - base + 180) % 360) + 360) % 360) - 180 + base); mix(edge, edgeDeg(a) - p.rotDeg); mix(op, a.opacity);
+        mix(ang, ((((a.angleDeg - p.rotDeg - base + 180) % 360) + 360) % 360) - 180 + base); mix(edge, edgeDeg(a) - p.rotDeg);
+        const side = base ? 'l' : 'r', on = armUp(a.opacity, up.current[side]);
+        if (on !== up.current[side]) { up.current[side] = on; op.set(withTiming(on ? 1 : 0, { duration: ARM_FADE })); }
       };
       arm(L.left, lX, lY, lLen, lH, lAng, lEdge, lOp, 180); arm(L.right, rX, rY, rLen, rH, rAng, rEdge, rOp, 0);
       const nearArm = L.left?.near ? L.left : L.right;
       if (nearArm && nearArm.opacity > 0) { const f = armShape(nearArm), k = `${f.hr}|${f.persp}|${f.share}`; if (k !== shapeRef.current) { shapeRef.current = k; setShape(f); } }
     } else {
-      lOp.set(0); rOp.set(0); nowRef.current = null;
+      lOp.set(0); rOp.set(0); up.current = { l: false, r: false }; nowRef.current = null;
       if (TRYON_TEST && Date.now() - debugAt.current > 500) {
         debugAt.current = Date.now();
         const mm = resolvedRef.current.meta;
@@ -389,7 +394,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
     markTracking(true);
     if (lostTimer.current) clearTimeout(lostTimer.current);
     lostTimer.current = setTimeout(() => markTracking(false), LOST_MS + 50);
-  }, [tx, ty, tw, tr, ts, tturn, focal, seen, snap, markTracking, fitter, lX, lY, lLen, lH, lAng, lEdge, lOp, rX, rY, rLen, rH, rAng, rEdge, rOp]);
+  }, [tx, ty, tw, tr, ts, tturn, focal, seen, snap, markTracking, fitter, cover, setArm, lX, lY, lLen, lH, lAng, lEdge, lOp, rX, rY, rLen, rH, rAng, rEdge, rOp]);
 
   // Test hook: a browser test page can define window.__BARAKAT_SIM__ () => FaceSample | null to simulate a tracked face.
   useEffect(() => {
@@ -442,28 +447,26 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   const lWall = useAnimatedStyle(() => ({ opacity: lOp.get() * armOn.get() })), rWall = useAnimatedStyle(() => ({ opacity: rOp.get() * armOn.get() }));
 
   // Is the arm under a hijab, a shemagh or hair? Looked at while the head is turned (cover.ts). Nothing is drawn before the first answer.
-  useEffect(() => { armOn.set(withTiming(armCut !== null && armCut > 0 ? 1 : 0, { duration: 250 })); }, [armCut, armOn]);
   const room = light.room;
   useEffect(() => {
     if (!Mesh || meshFailed || !auto || !tracking || frozen || !focused || !asset?.spec.temple) return;
-    let live = true, timer: ReturnType<typeof setTimeout>, fails = 0, blind = 0;
+    let live = true, timer: ReturnType<typeof setTimeout>, fails = 0;
     const next = (ms: number) => { if (live) timer = setTimeout(go, ms); };
-    const giveUp = () => { if (!cover.decided) setArmCut(CUT_UNKNOWN); };
     const go = async () => {
       const a = nowRef.current, now = room(), turn = a ? Math.abs(a.live.face.yawDeg) : 0;
       if (!a || turn < TURN_MIN - 3 || turn > TURN_MAX + 3) { next(100); return; }
-      if (!headLine.known) { if (++blind === HEAD_WAIT) giveUp(); next(100); return; }
+      if (!headLine.known) { next(100); return; }
       try {
         const o = await takeLook(toolsRef.current, Mesh!, headLine, view.current, a.live.place.focalPx, now.dark);
         if (!live) return;
-        if (o === 'no-picture') { if (++fails >= SNAP_FAILS) { giveUp(); return; } }
-        else if (o) { fails = 0; cover.look(o.cells, o.probe.left, o.probe.turnDeg, Date.now(), now); const c = cover.cut; if (c !== null) setArmCut(Math.round(c * 20) / 20); }
-      } catch { if (++fails >= SNAP_FAILS) { giveUp(); return; } }
+        if (o === 'no-picture') { if (++fails >= SNAP_FAILS) return; }
+        else if (o) { fails = 0; cover.look(o.cells, o.probe.left, o.probe.turnDeg, Date.now(), now); if (cover.decided) setArm(cover.cut); }
+      } catch { if (++fails >= SNAP_FAILS) return; }
       next(cover.pause(now));
     };
     next(100);
     return () => { live = false; clearTimeout(timer); };
-  }, [auto, tracking, frozen, focused, asset, cover, headLine, meshFailed, room]);
+  }, [auto, tracking, frozen, focused, asset, cover, headLine, meshFailed, room, setArm]);
 
   const resetAdjust = () => { dx.set(0); dy.set(0); sc.set(1); rAdj.set(0); if (!auto) placeDefault(); };
   const onLayout = (e: LayoutChangeEvent) => { view.current = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }; snap.set(true); if (!auto) placeDefault(); };
@@ -631,14 +634,14 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
         <>
           {exact.spec.temple && look?.ready && (imgs.temple || exact.armRgb) ? (
             <>
-              <Animated.View style={[s.pin, lPin]}><Animated.View style={[s.arm, { transformOrigin: `0% ${attach * 100}%` }, lArm]}><NearArm source={look.arm} rgb={exact.armRgb} cut={armCut ?? 0} shape={shape} attach={attach} /></Animated.View></Animated.View>
-              <Animated.View style={[s.pin, rPin]}><Animated.View style={[s.arm, { transformOrigin: `0% ${attach * 100}%` }, rArm]}><NearArm source={look.arm} rgb={exact.armRgb} cut={armCut ?? 0} shape={shape} attach={attach} /></Animated.View></Animated.View>
+              <Animated.View style={[s.pin, lPin]}><Animated.View style={[s.arm, { transformOrigin: `0% ${attach * 100}%` }, lArm]}><NearArm source={look.arm} rgb={exact.armRgb} cut={armCut} shape={shape} attach={attach} /></Animated.View></Animated.View>
+              <Animated.View style={[s.pin, rPin]}><Animated.View style={[s.arm, { transformOrigin: `0% ${attach * 100}%` }, rArm]}><NearArm source={look.arm} rgb={exact.armRgb} cut={armCut} shape={shape} attach={attach} /></Animated.View></Animated.View>
             </>
           ) : null}
           <Animated.View style={[StyleSheet.absoluteFill, turned]}>
             {/* the side wall of each end piece, between the front and the arm: without it skin shows through */}
-            {walls && look?.l && (armCut ?? 0) >= 0.13 ? <Animated.View style={[s.wall, box(walls.l), { backgroundColor: `rgb(${look.l.join(',')})` }, lWall]} /> : null}
-            {walls && look?.r && (armCut ?? 0) >= 0.13 ? <Animated.View style={[s.wall, box(walls.r), { backgroundColor: `rgb(${look.r.join(',')})` }, rWall]} /> : null}
+            {walls && look?.l && armCut >= 0.13 ? <Animated.View style={[s.wall, box(walls.l), { backgroundColor: `rgb(${look.l.join(',')})` }, lWall]} /> : null}
+            {walls && look?.r && armCut >= 0.13 ? <Animated.View style={[s.wall, box(walls.r), { backgroundColor: `rgb(${look.r.join(',')})` }, rWall]} /> : null}
             {/* soft contact shadow of the frame on the skin */}
             <Image source={imgs.front} tintColor="#000" blurRadius={5} style={[StyleSheet.absoluteFill, { opacity: 0.16, transform: [{ translateY: 3 }] }]} contentFit="fill" />
             <Image source={imgs.front} style={StyleSheet.absoluteFill} contentFit="fill" onError={imgs.broken} />
@@ -718,7 +721,7 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
             <Pressable style={[s.disc, e1]} onPress={resetAdjust} accessibilityRole="button" accessibilityLabel={t('reset')}>
               <Icon name="refresh" size={24} color={colors.ink} />
             </Pressable>
-            <Pressable style={[s.disc, e1]} onPress={() => { setFacing((f) => (f === 'front' ? 'back' : 'front')); setCamErr(false); setArmCut(ARM_START); lastSeenJs.current = 0; snap.set(true); }} accessibilityRole="button" accessibilityLabel={t('flip')}>
+            <Pressable style={[s.disc, e1]} onPress={() => { setFacing((f) => (f === 'front' ? 'back' : 'front')); setCamErr(false); setArm(null); lastSeenJs.current = 0; snap.set(true); }} accessibilityRole="button" accessibilityLabel={t('flip')}>
               <Ionicons name="camera-reverse-outline" size={22} color={colors.ink} />
             </Pressable>
             {facing === 'front' && !none ? (

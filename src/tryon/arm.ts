@@ -1,7 +1,6 @@
 // How an arm is drawn with plain views (React Native cannot warp a picture into four corners): the flat strip of fit3d.ts,
 // seen in perspective, as a row of slices that get smaller towards the ear. Pure, so plain-Node tests can check it.
 import { EndPiece, FaceMetric, FrameSpec, P2, Pixels, TempleLayer, eulerToR, solveLayers } from './fit3d';
-import { CUT_UNKNOWN } from './cover';
 
 /** hr: height at the ear end / at the hinge. persp: see TempleLayer. share: length of the tested line / of the arm, on screen. */
 export type ArmShape = { hr: number; persp: number; share: number };
@@ -40,9 +39,7 @@ const SOLID = 8, FADE = 7, OVERLAP = 0.025; // slices lie a pixel over each othe
 export function armSlices(cut: number, a: ArmShape): Slice[] {
   if (cut < 0.13) return [];
   const p = a.persp, toPicture = (s: number) => s / (p - s * (p - 1)), toScreen = (t: number) => (t * p) / (1 + t * (p - 1));
-  // not looked at (or an iPhone, where it cannot be): a long soft end instead of a cut across a bare cheek
-  const fade = cut === CUT_UNKNOWN ? 0.35 : 0.1;
-  const end = cut < 1 ? cut * a.share : 1, from = cut < 1 ? Math.max(0, cut - fade) * a.share : toScreen(0.72);
+  const end = cut < 1 ? cut * a.share : 1, from = cut < 1 ? Math.max(0, cut - 0.1) * a.share : toScreen(0.72);
   const out: Slice[] = [], add = (s0: number, s1: number, o: number, over: number) => { const e = Math.min(1, s1 + over); if (s1 - s0 > 0.001) out.push({ s0, s1: e, t0: toPicture(s0), t1: toPicture(e), h: 1 - (1 - a.hr) * ((s0 + s1) / 2), o }); };
   for (let i = 0; i < SOLID; i++) add((from * i) / SOLID, (from * (i + 1)) / SOLID, 1, OVERLAP);
   for (let i = 0; i < FADE; i++) add(from + ((end - from) * i) / FADE, from + ((end - from) * (i + 1)) / FADE, 1 - (i + 0.5) / FADE, 0);

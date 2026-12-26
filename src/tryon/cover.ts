@@ -1,10 +1,12 @@
 // Is the arm of the glasses covered (hijab, shemagh, ghutra, long hair)? Port of the `cover` block of the website
-// (theme assets/bo-tryon-photo.js, branch tryon-arms e024d32): same cells, same edges, same thresholds. Change both together.
+// (theme assets/bo-tryon-photo.js, branch tryon-arms 8786fb3): same cells, same edges, same thresholds. Change both together.
 // There is no list of skin or cloth colours: a patch of the camera picture along the side of the head is compared with this
 // person's own cheek in the same picture, as ratios, so it works the same on light and dark skin and in any light. Hair and
 // cloth in front of the ear have one long edge from the arm down past the jaw, with cheek before it and something else behind it; a
 // bare head has none. The answer belongs to the head: both sides count together, views turned further count more, and a
-// decision is only given up against clear evidence. Without clear evidence the arm goes to the ear; before the first decision there is none.
+// decision is only given up against clear evidence. Nothing is drawn before the first decision, and that needs a turn of 17
+// degrees or more: nearer to the front a scarf cannot be told from skin. Once a head is known to be bare its arm shows at small
+// angles too; a covered one stays without. A face that was away or changed starts afresh (sameHead).
 // Left out: the website's rules for a single uploaded photo (the app has no photo mode).
 import type { TempleLayer } from './fit3d';
 
@@ -80,13 +82,20 @@ const area = (F: Float32Array, x0: number, x1: number, y0: number, y1: number) =
 let sets: { lit: Edge[]; dim: Edge[]; arm: Edge[] } | null = null;
 const lines = () => (sets ??= { lit: edges(9, 15, 3, 7, 3, 33, 18, 42), dim: edges(8, 14, 7, 7, 6, 33, 18, 42), arm: edges(3, 7, 3, 3, 3, 33, 12, 46) });
 
-/** Not looked at, because this phone cannot (iPhone): the arm fades out half way. */
-export const CUT_UNKNOWN = 0.5;
 /** Head turns in which a look says something, degrees. */
-export const TURN_MIN = 13, TURN_MAX = 48;
+export const TURN_MIN = 17, TURN_MAX = 48;
 export type Room = { /** dark room: the picture is full of grain */ dark: boolean; /** screen light on */ lamp: boolean };
 /** One side of the head in the dark: the last looks, and the running sums over them. */
 type Grain = { looks: { p: Float32Array; v: Float32Array }[]; s1: Float64Array; s2: Float64Array };
+
+/** Away for a second, or back at another place: maybe somebody else. A shorter gap (dark room) is the same head. */
+export function sameHead(before: { x: number; y: number }, now: { x: number; y: number }, gapMs: number, pxPerMm: number): boolean {
+  return gapMs <= 1000 && Math.hypot(now.x - before.x, now.y - before.y) <= (75 + 0.075 * gapMs) * pxPerMm;
+}
+/** An arm is either there or not: past 13 degrees it comes, below 11 it goes. No half transparent arm on a head held still. */
+export const armUp = (opacity: number, was: boolean) => opacity > (was ? 0.25 : 0.7);
+/** Arms come and go within this time, ms. */
+export const ARM_FADE = 150;
 
 export class ArmCover {
   private hid = 0; private seen = 0; private since = 0; private cuts: number[] = []; private side: [Grain | null, Grain | null] = [null, null];
@@ -99,7 +108,7 @@ export class ArmCover {
   pause(room: Room) { return room.dark ? (this.state ? 200 : 20) : !this.state ? 90 : this.seen < 6 ? 200 : 500; }
 
   private decide(now: number) {
-    if (this.seen < 1.5) return; // two good looks, or a second and a half of small turns
+    if (this.seen < 1.5) return; // two good looks, or more from a small turn
     const e = this.hid / this.seen; let to: 'ear' | 'part' | 'none' = 'ear';
     // cloth that leaves the front of the arm free (shemagh, ghutra) crosses it beyond 40 % in nearly every look; hijab and hair cross it earlier
     if (e > (!this.state ? 0.45 : this.state === 'ear' ? 0.6 : 0.4)) to = this.cuts.length > 1 && mid(this.cuts) > (this.state === 'part' ? 0.34 : 0.38) && this.cuts.filter((x) => x < 0.34).length < this.cuts.length * 0.3 ? 'part' : 'none';
@@ -114,8 +123,10 @@ export class ArmCover {
     if (!room.dark) {
       const F = feats(P, 16, 1), C = sums(F); this.side[at] = null;
       for (const e of lit) best = Math.max(best, size(step(C, e, 2)) ** 0.75 * size(step(C, e, 7)) ** 0.25);
-      // turned less, the side of the head is seen shorter and the same edge is weaker
-      vote = ramp(best, turn < 17 ? 0.09 : Math.min(0.22, 0.125 + (turn - 17) * 0.0136), 0.05);
+      // turned less than 24 degrees the side of the head is seen shorter and the same edge is weaker: below `bare` it is clearly a bare head, above
+      // at0 + 0.05 clearly covered, and between the two this look says nothing (vote -1): the arm waits until the head turns further
+      const at0 = Math.min(0.22, 0.15 + (turn - 17) * 0.01), bare = turn < 24 ? 0.1 + (turn - 17) * 0.0171 : 0;
+      vote = !bare ? ramp(best, at0, 0.05) : best < bare ? 0 : best > at0 + 0.05 ? 1 : -1;
       // a full beard joined to the sideburns is such an edge too, but behind it comes the ear: this person's skin again
       const ck = area(F, 3, 8, 11, 15), er = area(F, 40, 47, 5, 10), bd = area(F, 22, 33, 6, 11);
       if (Math.hypot(er[0] - ck[0], er[1] - ck[1]) < 0.22 && Math.abs(er[2] - ck[2]) < 0.4 && er[2] - bd[2] > 0.3 && bd[2] - ck[2] < -0.25) vote = 0;
@@ -132,14 +143,15 @@ export class ArmCover {
         best = Math.max(best, z2 ** 0.25);
       }
       // without the screen light the picture is mostly grain: clearer evidence is asked for
-      vote = ramp(best, room.lamp ? 0.1 : 0.14, 0.02);
+      const gt = room.lamp ? 0.1 : 0.14; vote = ramp(best, gt, 0.02); if (turn < 24 && best > gt - 0.02 && best < gt + 0.02) vote = -1;
       if (vote > 0.5) { P = new Float32Array(cells.length); for (const l of S.looks) for (let i = 0; i < P.length; i++) P[i] += l.p[i] / n; }
     }
-    if (vote > 0.5 && turn > 17) { // where it crosses the arm: the first strong edge in the arm's own rows
+    if (vote < 0) return;
+    if (vote > 0.5) { // where it crosses the arm: the first strong edge in the arm's own rows
       const C = sums(feats(P, room.dark ? 30 : 16, 1)), z = arm.map((e) => size(step(C, e, 3))), top = Math.max(...z); let first = 99;
       if (top > 0.15) { arm.forEach((e, q) => { if (z[q] >= Math.max(0.15, 0.6 * top)) first = Math.min(first, e.m); }); this.cuts.push(first * 0.025 - 0.1); if (this.cuts.length > 15) this.cuts.shift(); }
     }
-    const wt = turn < 17 ? 0.08 : Math.min(1, 0.3 + (turn - 17) * 0.12), cap = room.dark ? 5 : 12, keep = this.seen > cap ? cap / this.seen : 1; // in grain each look already sums up the last 14
+    const wt = Math.min(1, 0.3 + (turn - 17) * 0.12), cap = room.dark ? 5 : 12, keep = this.seen > cap ? cap / this.seen : 1; // in grain each look already sums up the last 14
     this.hid = this.hid * keep + wt * vote; this.seen = this.seen * keep + wt;
     this.decide(now);
   }
