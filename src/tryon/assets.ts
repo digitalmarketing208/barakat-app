@@ -2,7 +2,7 @@
 // calibration. One manifest.json keyed by product handle sits next to the images at TRYON_ASSETS_URL
 // (config.ts).
 // No manifest, or no entry for a product: the screen falls back to the on-device cut-out (cutout.ts) and the old fit.
-import type { FrameSpec } from './fit3d';
+import type { EndPiece, FrameSpec } from './fit3d';
 import { approvedMap, variantNo } from './approved';
 import { TRYON_ASSETS_URL } from '../config';
 
@@ -32,8 +32,8 @@ export function parseEntry(base: string, e: unknown, variant?: string | null): T
   const t = s.temple && [s.temple.w, s.temple.h, s.temple.lengthMm, s.temple.heightMm, s.temple.attachFrac].every(num) && typeof x.temple === 'string';
   const mm = Array.isArray(x.mm) && x.mm.length === 3 && x.mm.every(num) ? (x.mm as [number, number, number]) : undefined;
   // where the arm meets the front (tools: measureJoin); a broken one is left out and measured on the phone
-  const J = s.temple?.join, piece = (q?: { x: number; xIn: number; top: number; bot: number }) => !!q && [q.x, q.xIn, q.top, q.bot].every(num) && q.x > q.xIn && q.top > q.bot;
-  if (J && !(piece(J.l) && piece(J.r) && num(J.t0) && num(J.t1) && J.t1 > J.t0)) s = { ...s, temple: { ...s.temple!, join: undefined } };
+  const J = s.temple?.join, opt = (v: unknown) => v === undefined || num(v), piece = (q?: EndPiece) => !!q && opt(q.metal) && [q.x, q.xIn, q.top, q.bot].every(num) && q.x > q.xIn && q.top > q.bot;
+  if (J && !(piece(J.l) && piece(J.r) && opt(J.metal) && num(J.t0) && num(J.t1) && J.t1 > J.t0)) s = { ...s, temple: { ...s.temple!, join: undefined } };
   return { front: join(x.front), temple: t ? join(x.temple!) : null, armRgb, spec: t || armRgb ? s : { ...s, temple: undefined }, tinted: x.lens?.kind === 'tint', review: !!x.review, mm };
 }
 

@@ -45,4 +45,6 @@ for (const yaw of [-32, -20, 20, 32]) {
 assert.equal(joinWalls({ ...spec, temple: { ...spec.temple!, join: undefined } }), null);
 const E = (j: unknown) => parseEntry('https://x/m.json', { front: 'f.webp', temple: 't.webp', spec: { ...spec, temple: { ...spec.temple, join: j } } })!.spec.temple!.join;
 assert.deepEqual(E(join), join); assert.equal(E({ l: join.l }), undefined, 'a broken join is measured instead'); assert.equal(E({ ...join, t1: 0 }), undefined);
+const inlay = { l: { ...join.l, metal: 9 }, r: { ...join.r, metal: 9 }, t0: 0.12, t1: 0.88, metal: 0.5 };
+assert.deepEqual(E(inlay), inlay, 'metal inlay kept'); assert.equal(E({ ...inlay, metal: 'x' }), undefined);
 console.log('tryon arm ok');

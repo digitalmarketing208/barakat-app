@@ -45,9 +45,10 @@ export type FrameSpec = {
 };
 
 /** v6: the end piece of the front where an arm meets it, mm from the boxing centre (x: always positive = outwards, y: up). */
-export type EndPiece = { x: number; xIn: number; top: number; bot: number };
+export type EndPiece = { x: number; xIn: number; top: number; bot: number;
+  /** height of a metal inlay (spear, T bar) that runs over the edge to the arm: mm above the datum line. */ metal?: number };
 /** v6: measured once from the two pictures (measureJoin). t0 / t1: where the arm itself starts and ends in the height of its strip, at the hinge. */
-export type ArmJoin = { l: EndPiece; r: EndPiece; t0: number; t1: number };
+export type ArmJoin = { l: EndPiece; r: EndPiece; t0: number; t1: number; /** the same inlay on the strip, as a part of its height */ metal?: number };
 
 export type FaceMetric = {
   /** Pixels per millimetre at the depth of the eyes. */
@@ -87,7 +88,7 @@ export type TempleLayer = { from: P2; to: P2; lengthPx: number; heightPx: number
   join?: [P2, P2, P2, P2];
   /** v6: camera distance of the ear end / of the hinge. Screen fraction s of the arm -> strip fraction: s / (persp - s * (persp - 1)). */
   persp?: number;
-  /** v6: the line along which the picture is tested for hair and cloth (hinge point -> ear point of the face mesh): the test was tuned on it. */
+  /** v6: the line along which the picture is tested for hair and cloth. It belongs to the head, not to the frame, so all frames get the same answer. */
   probe?: { from: P2; to: P2 } };
 export type Layers = {
   /** tl, tr, br, bl of the front PNG, px. */
@@ -313,6 +314,15 @@ export function measureJoin(front: Pixels, arm: Pixels | null, frame: FrameSpec)
     }
     if (a0.length > 2) { t0 = med(a0) / arm.height; t1 = med(a1) / arm.height; }
   }
+  /** centre of one bright band in the rows a..b of the columns x0..x1; undefined when there is none, or more than one */
+  const band = (p: Pixels, x0: number, x1: number, a: number, b: number, perMm: number): number | undefined => {
+    const v: number[] = [], lo = Math.max(0, Math.min(x0, x1)), hi = Math.min(p.width - 1, Math.max(x0, x1));
+    for (let y = a; y <= b; y++) { const c: number[] = []; for (let x = lo; x <= hi; x++) { const q = (y * p.width + x) * 4; if (p.data[q + 3] > 200) c.push(0.3 * p.data[q] + 0.59 * p.data[q + 1] + 0.11 * p.data[q + 2]); } v.push(c.length ? med(c) : 0); }
+    if (v.length < 6) return undefined;
+    const base = med(v), on = v.map((k) => k > base + 70), e = Math.round(0.4 * perMm); let s = -1, runs: [number, number][] = [];
+    for (let i = 0; i <= v.length; i++) { if (i < v.length && on[i]) { if (s < 0) s = i; } else if (s >= 0) { if (i - s >= 0.5 * perMm && s > e && i < v.length - e) runs.push([s, i]); s = -1; } }
+    return runs.length === 1 && runs[0][1] - runs[0][0] < v.length * 0.75 ? a + (runs[0][0] + runs[0][1]) / 2 : undefined;
+  };
   const W = front.width, Hh = front.height, px = W / frame.widthMm, cx = frame.cxFrac * W, cy = frame.cyFrac * Hh;
   const natTop = frame.hingeUpMm + T.attachFrac * T.heightMm - t0 * T.heightMm, real = (t1 - t0) * T.heightMm;
   const solid = (x: number, y: number) => x >= 0 && x < W && y >= 0 && y < Hh && front.data[(y * W + x) * 4 + 3] > 127;
@@ -329,11 +339,13 @@ export function measureJoin(front: Pixels, arm: Pixels | null, frame: FrameSpec)
     let a = ys, b = ys; while (solid(col, a - 1)) a--; while (solid(col, b + 1)) b++;
     // a front that goes on far below (a deep square rim) is not all end piece: the arm's own height decides there
     let inn = edge; for (let y = a; y <= Math.min(b, a + Math.round((real * 1.15 + 1) * px)); y++) if (side * (outer[y] - inn) < 0) inn = outer[y];
-    return { x: side * (edge + (side > 0 ? 1 : 0) - cx) / px, xIn: Math.max(side * (inn - cx) / px, side * (edge - cx) / px - 6), top: (cy - a) / px, bot: (cy - b - 1) / px };
+    const mb = band(front, edge - side * Math.round(0.7 * px), edge - side * Math.round(1.7 * px), a, b, px);
+    return { ...(mb === undefined ? {} : { metal: (cy - mb) / px }), x: side * (edge + (side > 0 ? 1 : 0) - cx) / px, xIn: Math.max(side * (inn - cx) / px, side * (edge - cx) / px - 6), top: (cy - a) / px, bot: (cy - b - 1) / px };
   };
   const l = one(-1), r = one(1); if (!l || !r) return undefined;
-  const q = (v: number, d: number) => Math.round(v * d) / d, f = (e: EndPiece): EndPiece => ({ x: q(e.x, 100), xIn: q(e.xIn, 100), top: q(e.top, 100), bot: q(e.bot, 100) });
-  return { l: f(l), r: f(r), t0: q(t0, 1e4), t1: q(t1, 1e4) };
+  const q = (v: number, d: number) => Math.round(v * d) / d, f = (e: EndPiece): EndPiece => ({ ...(e.metal === undefined ? {} : { metal: q(e.metal, 100) }), x: q(e.x, 100), xIn: q(e.xIn, 100), top: q(e.top, 100), bot: q(e.bot, 100) });
+  const am = arm ? arm.width / T.lengthMm : 0, mt = arm ? band(arm, Math.round(0.4 * am), Math.round(1.4 * am), Math.round(t0 * arm.height), Math.round(t1 * arm.height) - 1, am) : undefined;
+  return { l: f(l), r: f(r), t0: q(t0, 1e4), t1: q(t1, 1e4), ...(mt === undefined ? {} : { metal: q(mt / arm!.height, 1e4) }) };
 }
 const med = (v: number[]) => { const c = [...v].sort((a, b) => a - b); return c[c.length >> 1]; };
 
@@ -375,7 +387,10 @@ export function solveLayers(face: FaceMetric, frame: FrameSpec, o: SolveOpts = {
       // height at the hinge: the arm's own, never more than the end piece; two photos differ by some 15 %, so a nearly equal height is made equal
       const kN = thick ? Math.min(1.15, run / real) : 1, kF = clamp(kN, 0.85, 1.1), h = real * kN;
       // an arm as high as the end piece sits flush with it; a thin arm keeps its own place, inside the end piece
-      const top = thick && h > 0.8 * run ? E.top - (run - h) / 2 : clamp(natTop, E.bot + h, E.top);
+      const flush = thick && h > 0.8 * run, top0 = flush ? E.top - (run - h) / 2 : clamp(natTop, E.bot + h, E.top);
+      // a metal inlay that crosses the hinge is one piece on the real frame: its two halves are brought to one height
+      const inlay = J && J.metal !== undefined && E.metal !== undefined ? E.metal + (J.metal - J.t0) * H * kN - top0 : 0;
+      const top = top0 + (Math.abs(inlay) <= (flush ? 1.6 : 5) ? inlay : 0);
       const hx = side * (E.x - 0.6), len = T_.lengthMm;
       const earX = side * Math.max(face.earHalfMm + 1, Math.abs(hx) - 4) + face.noseOffMm - C.x;
       const earTopUp = clamp((face.earUpMm ?? -19.5) + EAR_TOP_ABOVE_LM_MM * clamp(face.earHalfMm / 75, 0.8, 1.1), -8, 14) - C.y;
@@ -389,15 +404,16 @@ export function solveLayers(face: FaceMetric, frame: FrameSpec, o: SolveOpts = {
       const depth = (x: number, z: number) => face.distMm - apply(face.R, { x: C.x + x, y: C.y + top, z: C.z + z }).z;
       const mid = apply(face.R, { x: C.x + (hx + earX) / 2, y: C.y + frame.hingeUpMm, z: C.z - reach / 2 });
       const kM = face.distMm / (face.distMm - mid.z);
-      const px = side * frame.hingeXMm - off, probe = { from: at(px, frame.hingeUpMm, -1.5), to: at(side * Math.max(face.earHalfMm + 1, Math.abs(px) - 4) + face.noseOffMm - C.x, frame.hingeUpMm * 0.15 + earTopUp * 0.85, -reach) };
+      // the same line for every frame on this head: from beside the eye socket back to the top of the ear
+      const probe = { from: project(face, { x: side * 66, y: 8, z: 8 }), to: project(face, { x: side * (face.earHalfMm + 1), y: earTopUp + C.y - 4, z: -88 }) };
       const toward = side * face.R[6]; // > 0: this side of the head is turned towards the camera
       const lengthPx = Math.hypot(to.x - from.x, to.y - from.y);
       return {
         from, to, lengthPx, heightPx: H * face.pxPerMm * kM,
         angleDeg: deg(Math.atan2(to.y - from.y, to.x - from.x)),
-        // v5: only the arm on the side turned to the camera is drawn, from about 5 degrees. Facing the camera an arm is
-        // hidden by its own end piece; drawing it there left stubs above the end pieces, and on the far side a stub in the lens.
-        opacity: smoothstep(0.08, 0.17, toward), opacityNoMask: smoothstep(0.08, 0.17, toward),
+        // only the arm on the side turned to the camera is drawn: it fades in from 9 to 15 degrees. Facing the camera an arm is hidden by its
+        // own end piece; drawn earlier it is a stub of a few mm with a cut print.
+        opacity: smoothstep(0.156, 0.259, toward), opacityNoMask: smoothstep(0.156, 0.259, toward),
         clip: null, fadeFrom: 0.72,
         attachFrac: T_.attachFrac, near: toward > 0,
         probe, quad, matrix3d: quadToMatrix3d(T_.w, T_.h, quad), persp: depth(xF, -len) / depth(hx, 0),

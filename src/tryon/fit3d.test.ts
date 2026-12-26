@@ -86,6 +86,8 @@ ok(near(nearPdMm(63, 420), 61.2, 0.1), `near pd ${nearPdMm(63, 420)}`);
   const j = measureJoin({ width: W, height: H, data: px }, strip, fr)!; ok(!!j && near(j.r.top - j.r.bot, 11.9, 0.8) && near(j.r.x, 70, 0.8), `end piece ${JSON.stringify(j)}`);
   const f = measureFace(landmarks({ ...base, yaw: 25 }), { w: base.w, h: base.h })!, l = solveLayers(f, { ...fr, temple: { ...fr.temple!, join: j } }), a = l.left!.near ? l.left! : l.right!, q = a.quad!, e = a.join!;
   ok(Math.hypot(q[0].x - e[1].x, q[0].y - e[1].y) < 6 && Math.abs(q[3].y - q[0].y) <= Math.abs(e[2].y - e[1].y) * 1.03, 'arm starts at the end piece and is not higher');
+  const arm2 = (part: number) => { const k = JSON.parse(JSON.stringify(j)) as NonNullable<typeof j>; k.metal = part; k.l.metal = (k.l.top + k.l.bot) / 2; k.r.metal = (k.r.top + k.r.bot) / 2; const w = solveLayers(f, { ...fr, temple: { ...fr.temple!, join: k } }), v = w.left!.near ? w.left! : w.right!; return (v.quad![0].y - q[0].y) / w.pxPerMmFrame; };
+  ok(near(arm2(0.5), 0, 0.15), `inlay already level: ${arm2(0.5).toFixed(2)}`); ok(near(arm2(0.57), -0.85, 0.2), `inlay 0.85 mm low: arm goes up ${arm2(0.57).toFixed(2)}`); ok(near(arm2(0.8), 0, 0.01), `4 mm apart is not the same inlay ${arm2(0.8).toFixed(2)}`);
   ok(Math.abs(q[2].y - q[1].y) < Math.abs(q[3].y - q[0].y) && a.persp! > 1.1, 'far end smaller');
 }
 
