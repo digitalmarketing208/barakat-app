@@ -9,7 +9,7 @@ import { FocusedStatusBar, T } from '../ui';
 import { AUTH } from './config';
 import { useAuth } from './AuthProvider';
 import { Icon, Notice, useAuthNav } from './kit';
-import { alpha, tintRed } from '../account/kit';
+import { Icon as Icon2 } from '../kit/Icon';
 import { AuthKey, useAuthStrings } from './strings';
 import type { AuthErrorCode } from './errors';
 
@@ -66,60 +66,53 @@ export default function SignInScreen() {
   const btn = (m: Method) => ({ onPress: () => { void go(m); }, loading: active === m, dimmed: !configured || (busy && active !== m), disabled: busy || !configured });
   const benefits: [Icon, AuthKey][] = [['cube-outline', 'benefit1'], ['location-outline', 'benefit2'], ['lock-closed-outline', 'benefit3']];
 
+  const L = (ar: string, en: string) => (rtl ? ar : en);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <FocusedStatusBar style="dark" />
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 28 }} keyboardShouldPersistTaps="handled" bounces={false}>
-        <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 8 }}>
-          <View style={{ flexDirection: row }}>
-            <Pressable onPress={leave} style={st.close} hitSlop={8} accessibilityRole="button" accessibilityLabel={s('back')}>
-              <Ionicons name="close" size={24} color={colors.ink} />
-            </Pressable>
-          </View>
-          <Image source={require('../../assets/brand/logo-lockup-color.png')} style={{ width: 180, height: 26, alignSelf: rtl ? 'flex-end' : 'flex-start', marginTop: 12 }} contentFit="contain" accessibilityLabel={t('a11yLogo')} />
-          <T style={{ color: colors.ink, fontFamily: font.bold, fontSize: 24, lineHeight: 34, marginTop: 18 }}>{s('welcome')}</T>
-          <T style={{ color: colors.muted, fontSize: 15, marginTop: 4 }}>{s('welcomeSub')}</T>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 4, paddingBottom: insets.bottom + 20, paddingHorizontal: 16 }} keyboardShouldPersistTaps="handled" bounces={false}>
+        {/* Design acct 01: "shop as guest" on the reading-start side, close on the end side. */}
+        <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
+          <Pressable testID="signin-guest" onPress={leave} hitSlop={8} accessibilityRole="button" accessibilityLabel={s('guest')} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: font.bold, fontSize: 15, color: colors.red }}>{L('تسوّق كزائر', 'Shop as guest')}</Text>
+          </Pressable>
+          <Pressable onPress={leave} style={st.close} hitSlop={8} accessibilityRole="button" accessibilityLabel={s('back')}>
+            <Icon2 name="x" size={24} color={colors.ink} />
+          </Pressable>
         </View>
+        <Image source={require('../../assets/brand/logo-mark-red.png')} style={{ width: 60, height: 54, alignSelf: rtl ? 'flex-end' : 'flex-start', marginTop: 12 }} contentFit="contain" accessibilityLabel={t('a11yLogo')} />
+        <T style={{ color: colors.ink, fontFamily: font.bold, fontSize: 24, lineHeight: 34, marginTop: 20 }} accessibilityRole="header">{L('سجّل دخولك بالبريد الإلكتروني', 'Sign in with your email')}</T>
+        <T style={{ color: colors.muted, fontSize: 15, marginTop: 4 }}>{s('emailNote')}</T>
 
-        <View style={st.sheet}>
+        <View style={{ gap: 12, marginTop: 28 }}>
+          {!configured ? <Notice tone="info" text={s('errConfig')} /> : null}
+          {error ? <Notice text={s(error)} /> : null}
+          <MethodButton {...btn('email')} title={s('withEmail')} icon="mail-outline" bg={colors.red} fg={colors.card} />
+          {AUTH.shopLogin ? <MethodButton {...btn('shop')} title={s('withShop')} icon="bag-handle-outline" bg="#5433EB" fg={colors.card} /> : null}
+          {AUTH.googleLogin ? <MethodButton {...btn('google')} title={s('withGoogle')} icon="logo-google" bg={colors.card} fg={colors.ink} border={colors.line2} /> : null}
           {benefits.map(([icon, key]) => (
-            <View key={key} style={{ flexDirection: row, alignItems: 'center', gap: 10 }}>
-              <View style={st.tick}><Ionicons name={icon} size={16} color={colors.red} /></View>
+            <View key={key} style={{ flexDirection: row, alignItems: 'center', gap: 10, marginTop: key === 'benefit1' ? 10 : 0 }}>
+              <View style={st.tick}><Ionicons name={icon} size={18} color={colors.ink} /></View>
               <T style={{ flex: 1, fontSize: 14 }}>{s(key)}</T>
             </View>
           ))}
         </View>
 
-        <View style={{ paddingHorizontal: 20, gap: 12, marginTop: 22 }}>
-          {!configured ? <Notice tone="info" text={s('errConfig')} /> : null}
-          {error ? <Notice text={s(error)} /> : null}
-          <MethodButton {...btn('email')} title={s('withEmail')} icon="mail-outline" bg={colors.red} fg={colors.card} />
-          <T style={{ fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: -4 }}>{s('emailNote')}</T>
-          {AUTH.shopLogin ? <MethodButton {...btn('shop')} title={s('withShop')} icon="bag-handle-outline" bg="#5433EB" fg={colors.card} /> : null}
-          {AUTH.googleLogin ? <MethodButton {...btn('google')} title={s('withGoogle')} icon="logo-google" bg={colors.card} fg={colors.text} border={colors.line} /> : null}
-
-          <View style={{ flexDirection: row, alignItems: 'center', gap: 10, marginVertical: 4 }}>
-            <View style={st.rule} /><Ionicons name="glasses-outline" size={18} color={colors.line} /><View style={st.rule} />
-          </View>
-
-          <Pressable onPress={leave} accessibilityRole="button" accessibilityLabel={s('guest')}
-            style={({ pressed }) => [st.btn, { borderWidth: 1.5, borderColor: colors.maroon, opacity: pressed ? 0.7 : 1 }]}>
-            <Text style={{ fontFamily: font.bold, fontSize: 16, color: colors.maroon }}>{s('guest')}</Text>
-          </Pressable>
-          <T style={{ fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: -4 }}>{s('guestNote')}</T>
-
-          <View style={{ flexDirection: row, alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
-            <Ionicons name="shield-checkmark-outline" size={16} color={colors.muted} style={{ marginTop: 2 }} />
-            <T style={{ flex: 1, fontSize: 12, color: colors.muted }}>{s('secureNote')}</T>
-          </View>
-          <Pressable onPress={() => nav.navigate('Legal', { doc: 'privacy' })} hitSlop={12} accessibilityRole="link" accessibilityLabel={s('privacyLink')} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text style={{ fontFamily: font.bold, fontSize: 13, color: colors.red, textAlign: 'center' }}>{s('privacyLink')}</Text>
-          </Pressable>
-          {/* App Store 5.1.1(v): account deletion reachable without signing in to the store (Rewards-only or no account). */}
-          <Pressable onPress={() => nav.navigate('DeleteAccount')} hitSlop={12} accessibilityRole="button" accessibilityLabel={s('deleteAccount')} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text style={{ fontFamily: font.medium, fontSize: 12, color: colors.muted, textAlign: 'center' }}>{s('deleteAccount')}</Text>
-          </Pressable>
+        <View style={{ flex: 1, minHeight: 24 }} />
+        <View style={{ flexDirection: row, alignItems: 'flex-start', gap: 8 }}>
+          <Ionicons name="shield-checkmark-outline" size={16} color={colors.muted} style={{ marginTop: 2 }} />
+          <T style={{ flex: 1, fontSize: 12, color: colors.muted }}>{s('secureNote')}</T>
         </View>
+        <Pressable onPress={() => nav.navigate('Legal', { doc: 'terms' })} hitSlop={8} accessibilityRole="link" accessibilityLabel={s('privacyLink')} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: font.regular, fontSize: 13, color: colors.muted, textAlign: 'center' }}>
+            {L('بالمتابعة توافق على ', 'By continuing you agree to the ')}
+            <Text style={{ textDecorationLine: 'underline', color: colors.ink }}>{L('الشروط وسياسة الخصوصية', 'terms and privacy policy')}</Text>
+          </Text>
+        </Pressable>
+        {/* App Store 5.1.1(v): account deletion reachable without signing in to the store (Rewards-only or no account). */}
+        <Pressable onPress={() => nav.navigate('DeleteAccount')} hitSlop={8} accessibilityRole="button" accessibilityLabel={s('deleteAccount')} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: font.medium, fontSize: 12, color: colors.muted, textAlign: 'center' }}>{s('deleteAccount')}</Text>
+        </Pressable>
       </ScrollView>
     </View>
   );
@@ -128,7 +121,7 @@ export default function SignInScreen() {
 const st = StyleSheet.create({
   close: { width: 44, height: 44, borderRadius: 22, marginHorizontal: -10, alignItems: 'center', justifyContent: 'center' },
   sheet: { marginHorizontal: 16, marginTop: 12, backgroundColor: colors.card, borderRadius: radius.md, padding: 16, gap: 12, borderWidth: 1, borderColor: colors.line },
-  tick: { width: 30, height: 30, borderRadius: 15, backgroundColor: tintRed, alignItems: 'center', justifyContent: 'center' },
-  btn: { minHeight: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 22 },
+  tick: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center' },
+  btn: { height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 22 },
   rule: { flex: 1, height: 1, backgroundColor: colors.line },
 });

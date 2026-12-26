@@ -19,6 +19,7 @@ import { alpha, white } from './discovery/tint';
 import { displayPrice, offerForProduct, useOfferNow } from './offers';
 import { whatsapp } from './links';
 import { logError } from './boot/errorLog';
+import { EmptyState } from './ui/new-c/kit';
 
 export const T = ({ style, children, ...p }: React.ComponentProps<typeof Text>) => {
   const { align, rtl } = useI18n();
@@ -213,15 +214,14 @@ export function ErrorState({ message, onRetry, config, where = 'products' }: {
   /** The store is not configured (developer issue): show a friendly message + WhatsApp help to customers, log the reason. */
   config?: boolean; where?: string;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   useEffect(() => { if (config) logError(new Error('Shopify Storefront token is not set (EXPO_PUBLIC_SHOPIFY_TOKEN / config.ts)'), where); }, [config, where]);
+  // design-c (acct 17): rings round the icon, title, one line, red retry button.
   return (
-    <View style={{ padding: 32, alignItems: 'center', gap: 14 }}>
-      <View style={styles.emptyIcon}><Icon name="wifi" size={32} color={colors.ink} /></View>
-      <T style={{ textAlign: 'center', color: colors.muted }}>{config ? t('productsUnavailable') : message}</T>
-      {onRetry && <Button title={t('retry')} onPress={onRetry} variant="secondary" small />}
-      {config && <Button title={t('needHelpWa')} icon="logo-whatsapp" variant="dark" onPress={() => { void whatsapp(t('needHelpWaMsg')); }} />}
-    </View>
+    <EmptyState testID="error-state" icon="wifi" title={config ? t('productsUnavailable') : message}
+      sub={config ? undefined : lang === 'ar' ? 'سلتك ومفضلتك محفوظتان. أعد المحاولة عند عودة الاتصال' : 'Your cart and wishlist are saved. Try again when you are back online'}
+      action={onRetry ? { label: t('retry'), icon: 'refresh', onPress: onRetry } : undefined}
+      link={config ? { label: t('needHelpWa'), icon: 'ion:logo-whatsapp', onPress: () => { void whatsapp(t('needHelpWaMsg')); } } : undefined} />
   );
 }
 
@@ -238,14 +238,9 @@ export function BrandSwitch({ onDark, style, ...p }: SwitchProps & { onDark?: bo
 }
 
 export function Empty({ icon, text, sub, action, testID }: { icon: keyof typeof Ionicons.glyphMap; text: string; sub?: string; action?: { label: string; onPress: () => void }; testID?: string }) {
-  return (
-    <View testID={testID} style={{ padding: 40, alignItems: 'center', gap: 8 }}>
-      <View style={styles.emptyIcon}><Ionicons name={icon} size={36} color={colors.ink} /></View>
-      <T style={{ color: colors.ink, textAlign: 'center', fontFamily: font.bold, fontSize: 20, lineHeight: 30, marginTop: 8 }}>{text}</T>
-      {!!sub && <T style={{ color: colors.muted, textAlign: 'center', fontSize: 15 }}>{sub}</T>}
-      {action && <Button title={action.label} onPress={action.onPress} style={{ marginTop: 12, alignSelf: 'stretch' }} />}
-    </View>
-  );
+  // design-c (acct 13–15): two rings round the icon; a two-line text becomes title + line.
+  const [title, ...rest] = text.split('\n');
+  return <EmptyState testID={testID} icon={`ion:${icon}`} title={title} sub={sub ?? (rest.join(' ') || undefined)} action={action} />;
 }
 
 /** Price as in the spec: Outfit 600 amount, small currency after it, red only on sale, struck-through "was". */

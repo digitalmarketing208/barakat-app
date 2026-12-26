@@ -43,8 +43,8 @@ export function Card({ title, icon, action, children }: { title?: string; icon?:
     <View style={[st.card, border]}>
       {title ? (
         <View style={{ flexDirection: row, alignItems: 'center', gap: 10, marginBottom: 12 }}>
-          {icon ? <View style={st.ic}><Ionicons name={icon} size={18} color={colors.red} /></View> : null}
-          <T style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 26, flex: 1, textAlign: 'center', color: colors.ink }}>{title}</T>
+          {icon ? <View style={st.ic}><Ionicons name={icon} size={20} color={colors.ink} /></View> : null}
+          <T style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 26, flex: 1, color: colors.ink }}>{title}</T>
           {action}
         </View>
       ) : null}
@@ -67,8 +67,8 @@ export function LinkButton({ title, onPress, icon, color = colors.red, disabled 
 export function Field({ label, style, ltr, ...p }: TextInputProps & { label: string; ltr?: boolean }) {
   const { align, rtl } = useI18n();
   return (
-    <View style={{ gap: 4, flex: 1 }}>
-      <T style={{ fontSize: 12, color: colors.muted }}>{label}</T>
+    <View style={{ gap: 6, flex: 1 }}>
+      <T style={{ fontSize: 13, fontFamily: font.bold, color: colors.ink }}>{label}</T>
       <TextInput
         placeholderTextColor={colors.muted} accessibilityLabel={label} {...p}
         style={[st.input, { textAlign: ltr ? 'left' : align, writingDirection: ltr ? 'ltr' : rtl ? 'rtl' : 'ltr' }, style]} />
@@ -77,7 +77,7 @@ export function Field({ label, style, ltr, ...p }: TextInputProps & { label: str
 }
 
 export function Pill({ text, tone = 'neutral' }: { text: string; tone?: 'neutral' | 'good' | 'warn' | 'bad' }) {
-  const map = { neutral: [colors.surfaceAlt, colors.muted], good: ['#E4F5EB', colors.success], warn: [colors.goldSoft, colors.warn], bad: [colors.redSoft, colors.red] } as const;
+  const map = { neutral: [colors.surfaceAlt, colors.muted], good: ['#E4F5EB', colors.success], warn: [colors.goldSoft, colors.warn], bad: ['#FDECEC', colors.red] } as const;
   return (
     <View style={{ backgroundColor: map[tone][0], borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 }}>
       <Text style={{ fontFamily: font.bold, fontSize: 11, lineHeight: 16, color: map[tone][1] }}>{text}</Text>
@@ -89,7 +89,7 @@ export function Notice({ text, tone = 'bad' }: { text: string; tone?: 'bad' | 'g
   const { row } = useI18n();
   const c = tone === 'bad' ? colors.red : tone === 'good' ? colors.success : colors.muted;
   return (
-    <View accessibilityLiveRegion="polite" style={{ flexDirection: row, gap: 8, alignItems: 'center', backgroundColor: tone === 'bad' ? colors.redSoft : tone === 'good' ? '#E4F5EB' : colors.surfaceAlt, borderRadius: radius.sm, padding: 10 }}>
+    <View accessibilityLiveRegion="polite" style={{ flexDirection: row, gap: 8, alignItems: 'center', backgroundColor: tone === 'bad' ? '#FDECEC' : tone === 'good' ? '#E6F3EC' : colors.stage, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12 }}>
       <Ionicons name={tone === 'bad' ? 'alert-circle-outline' : tone === 'good' ? 'checkmark-circle-outline' : 'information-circle-outline'} size={18} color={c} />
       <T style={{ flex: 1, fontSize: 14, color: c }}>{text}</T>
     </View>
@@ -101,6 +101,6 @@ export const Divider = () => <View style={{ height: 1, backgroundColor: colors.l
 const st = StyleSheet.create({
   back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: colors.card, borderRadius: radius.md, padding: 16 },
-  ic: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.redSoft, alignItems: 'center', justifyContent: 'center' },
-  input: { minHeight: 46, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surfaceAlt, paddingHorizontal: 12, paddingVertical: 8, fontFamily: font.regular, fontSize: 15, color: colors.text },
+  ic: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center' },
+  input: { minHeight: 52, paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.line2, backgroundColor: colors.card, paddingHorizontal: 14, fontFamily: font.regular, fontSize: 16, color: colors.ink },
 });
