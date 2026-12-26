@@ -41,8 +41,13 @@ export type FrameSpec = {
   bridgeUnderMm: number; hingeUpMm: number;
   /** Half the width of the front (centre -> hinge), mm; offset of the boxing centre from the middle of the front. */
   hingeXMm: number; centreOffMm?: number;
-  temple?: { w: number; h: number; lengthMm: number; heightMm: number; attachFrac: number };
+  temple?: { w: number; h: number; lengthMm: number; heightMm: number; attachFrac: number; join?: ArmJoin };
 };
+
+/** v6: the end piece of the front where an arm meets it, mm from the boxing centre (x: always positive = outwards, y: up). */
+export type EndPiece = { x: number; xIn: number; top: number; bot: number };
+/** v6: measured once from the two pictures (measureJoin). t0 / t1: where the arm itself starts and ends in the height of its strip, at the hinge. */
+export type ArmJoin = { l: EndPiece; r: EndPiece; t0: number; t1: number };
 
 export type FaceMetric = {
   /** Pixels per millimetre at the depth of the eyes. */
@@ -75,7 +80,15 @@ export type FaceMetric = {
 
 export type TempleLayer = { from: P2; to: P2; lengthPx: number; heightPx: number; angleDeg: number; opacity: number; attachFrac: number; near: boolean;
   /** v3: 'face' = draw only outside the face outline (far arm passing behind the head); fadeFrom = fraction of the length where the ear / hair fade starts. */
-  clip?: 'face' | null; fadeFrom?: number; opacityNoMask?: number };
+  clip?: 'face' | null; fadeFrom?: number; opacityNoMask?: number;
+  /** v6: corners of the arm strip: hinge top, ear top, ear bottom, hinge bottom (px), and the CSS matrix for an element of the strip's own size. */
+  quad?: [P2, P2, P2, P2]; matrix3d?: number[];
+  /** v6: side wall of the end piece, drawn UNDER the front and in the front's own colour: inner top, outer top, outer bottom, inner bottom (px). */
+  join?: [P2, P2, P2, P2];
+  /** v6: camera distance of the ear end / of the hinge. Screen fraction s of the arm -> strip fraction: s / (persp - s * (persp - 1)). */
+  persp?: number;
+  /** v6: the line along which the picture is tested for hair and cloth (hinge point -> ear point of the face mesh): the test was tuned on it. */
+  probe?: { from: P2; to: P2 } };
 export type Layers = {
   /** tl, tr, br, bl of the front PNG, px. */
   quad: [P2, P2, P2, P2];
@@ -282,6 +295,48 @@ export function seat(face: FaceMetric, frame: FrameSpec, o: SolveOpts = {}): P3 
   return { x: clamp(face.noseOffMm, -lim, lim), y: -down, z: o.frameZMm ?? zAuto };
 }
 
+/** RGBA pixels of a picture (canvas ImageData, or decoded file). */
+export type Pixels = { width: number; height: number; data: ArrayLike<number> };
+
+/**
+ * v6: where the arms meet this front, read from the outline of the front's own picture, and the part of the arm strip that is really arm.
+ * Pure and quick (one pass per picture); run it once per frame, or read the result from the manifest (spec.temple.join).
+ */
+export function measureJoin(front: Pixels, arm: Pixels | null, frame: FrameSpec): ArmJoin | undefined {
+  const T = frame.temple; if (!T) return undefined;
+  let t0 = 0, t1 = 1;
+  if (arm) {   // the first 4 mm of the strip, without its very first pixels
+    const a0: number[] = [], a1: number[] = [], n = Math.max(3, Math.round((arm.width / T.lengthMm) * 4));
+    for (let x = 1; x < n; x++) {
+      let lo = -1, hi = -1; for (let y = 0; y < arm.height; y++) if (arm.data[(y * arm.width + x) * 4 + 3] > 127) { if (lo < 0) lo = y; hi = y; }
+      if (lo >= 0) { a0.push(lo); a1.push(hi + 1); }
+    }
+    if (a0.length > 2) { t0 = med(a0) / arm.height; t1 = med(a1) / arm.height; }
+  }
+  const W = front.width, Hh = front.height, px = W / frame.widthMm, cx = frame.cxFrac * W, cy = frame.cyFrac * Hh;
+  const natTop = frame.hingeUpMm + T.attachFrac * T.heightMm - t0 * T.heightMm, real = (t1 - t0) * T.heightMm;
+  const solid = (x: number, y: number) => x >= 0 && x < W && y >= 0 && y < Hh && front.data[(y * W + x) * 4 + 3] > 127;
+  const one = (side: 1 | -1): EndPiece | null => {
+    const outer: number[] = [];   // outermost solid pixel of every row
+    for (let y = 0; y < Hh; y++) { let x = side > 0 ? W - 1 : 0, k = 0; while (k < W / 3 && !solid(x, y)) { x -= side; k++; } outer.push(k < W / 3 ? x : NaN); }
+    const y0 = Math.max(0, Math.round(cy - natTop * px)), y1 = Math.min(Hh - 1, Math.round(cy - (natTop - real) * px));
+    let edge = NaN; for (let y = Math.max(0, y0 - Math.round(2 * px)); y <= Math.min(Hh - 1, y1 + Math.round(2 * px)); y++) if (!(side * (outer[y] - edge) <= 0) && outer[y] === outer[y]) edge = outer[y];
+    if (edge !== edge) return null;
+    // height of the end piece 2.5 mm inside its outer edge, around the middle of the arm
+    const col = edge - side * Math.round(2.5 * px), ym = Math.round((y0 + y1) / 2); let ys = -1;
+    for (let k = 0; k < 8 * px && ys < 0; k++) { if (solid(col, ym - k)) ys = ym - k; else if (solid(col, ym + k)) ys = ym + k; }
+    if (ys < 0) return null;
+    let a = ys, b = ys; while (solid(col, a - 1)) a--; while (solid(col, b + 1)) b++;
+    // a front that goes on far below (a deep square rim) is not all end piece: the arm's own height decides there
+    let inn = edge; for (let y = a; y <= Math.min(b, a + Math.round((real * 1.15 + 1) * px)); y++) if (side * (outer[y] - inn) < 0) inn = outer[y];
+    return { x: side * (edge + (side > 0 ? 1 : 0) - cx) / px, xIn: Math.max(side * (inn - cx) / px, side * (edge - cx) / px - 6), top: (cy - a) / px, bot: (cy - b - 1) / px };
+  };
+  const l = one(-1), r = one(1); if (!l || !r) return undefined;
+  const q = (v: number, d: number) => Math.round(v * d) / d, f = (e: EndPiece): EndPiece => ({ x: q(e.x, 100), xIn: q(e.xIn, 100), top: q(e.top, 100), bot: q(e.bot, 100) });
+  return { l: f(l), r: f(r), t0: q(t0, 1e4), t1: q(t1, 1e4) };
+}
+const med = (v: number[]) => { const c = [...v].sort((a, b) => a - b); return c[c.length >> 1]; };
+
 export function solveLayers(face: FaceMetric, frame: FrameSpec, o: SolveOpts = {}): Layers {
   const C = seat(face, frame, o);
   const L = -frame.cxFrac * frame.widthMm, Rr = (1 - frame.cxFrac) * frame.widthMm;
@@ -292,7 +347,6 @@ export function solveLayers(face: FaceMetric, frame: FrameSpec, o: SolveOpts = {
   const kC = face.distMm / (face.distMm - apply(face.R, C).z);
   const pxPerMmFrame = face.pxPerMm * kC;
   const off = frame.centreOffMm ?? 0;
-  const hL = at(-frame.hingeXMm - off, frame.hingeUpMm, -1.5), hR = at(frame.hingeXMm - off, frame.hingeUpMm, -1.5);
   const out: Layers = {
     quad, matrix3d: quadToMatrix3d(frame.w, frame.h, quad),
     affine: {
@@ -312,33 +366,45 @@ export function solveLayers(face: FaceMetric, frame: FrameSpec, o: SolveOpts = {
   if (frame.temple) {
     // v3: the ear is further back on a big head and nearer on a child's: reach follows the head width (75 mm half-width = 100 mm)
     const reach = Math.min(o.templeReachMm ?? 100 * clamp(face.earHalfMm / 75, 0.8, 1.1), frame.temple.lengthMm + 6);
-    const mk = (side: 1 | -1, from: P2): TempleLayer => {
-      const hx = side * frame.hingeXMm - off;
-      // the arm runs back from the hinge and opens out to the width of the head at the ear
+    const T_ = frame.temple, H = T_.heightMm, J = T_.join;
+    const mk = (side: 1 | -1): TempleLayer => {
+      // v6: the arm is a flat strip in space, seen in perspective: it starts at the outer edge of the end piece and runs back to the ear
+      const natTop = frame.hingeUpMm + T_.attachFrac * H - (J ? J.t0 : 0) * H, real = (J ? J.t1 - J.t0 : 1) * H;
+      const E: EndPiece = J ? (side < 0 ? J.l : J.r) : { x: frame.hingeXMm + side * -off, xIn: frame.hingeXMm + side * -off - 1.5, top: natTop, bot: natTop - real };
+      const run = Math.max(1, E.top - E.bot), thick = real > 0.6 * run;
+      // height at the hinge: the arm's own, never more than the end piece; two photos differ by some 15 %, so a nearly equal height is made equal
+      const kN = thick ? Math.min(1.15, run / real) : 1, kF = clamp(kN, 0.85, 1.1), h = real * kN;
+      // an arm as high as the end piece sits flush with it; a thin arm keeps its own place, inside the end piece
+      const top = thick && h > 0.8 * run ? E.top - (run - h) / 2 : clamp(natTop, E.bot + h, E.top);
+      const hx = side * (E.x - 0.6), len = T_.lengthMm;
       const earX = side * Math.max(face.earHalfMm + 1, Math.abs(hx) - 4) + face.noseOffMm - C.x;
-      // v3: the arm ends on top of THIS ear (landmark height + 22 mm), not at a fixed height behind the hinge;
-      // it follows a nod (pitch) correctly because the ear point is in head axes
       const earTopUp = clamp((face.earUpMm ?? -19.5) + EAR_TOP_ABOVE_LM_MM * clamp(face.earHalfMm / 75, 0.8, 1.1), -8, 14) - C.y;
-      const to = at(earX, frame.hingeUpMm * 0.15 + earTopUp * 0.85, -reach);
+      // a real arm leaves the front straight and bends only behind the ear: one straight line to the ear, at most 2 degrees up, 11 down.
+      // 4 mm lower than the ear point of the face mesh says (it passed 5 - 10 mm above the ear on the lab heads, whose ears are known)
+      const slope = clamp((earTopUp - 4 - frame.hingeUpMm) / reach, -0.2, 0.035);
+      const topN = top + (J ? J.t0 : 0) * H * kN, topF = topN + slope * len + (kF - kN) * T_.attachFrac * H, xF = hx + ((earX - hx) * len) / reach;
+      const quad: [P2, P2, P2, P2] = [at(hx, topN), at(xF, topF, -len), at(xF, topF - H * kF, -len), at(hx, topN - H * kN)];
+      const mix = (a: P2, b: P2): P2 => ({ x: a.x + (b.x - a.x) * T_.attachFrac, y: a.y + (b.y - a.y) * T_.attachFrac });
+      const from = mix(quad[0], quad[3]), to = mix(quad[1], quad[2]);
+      const depth = (x: number, z: number) => face.distMm - apply(face.R, { x: C.x + x, y: C.y + top, z: C.z + z }).z;
       const mid = apply(face.R, { x: C.x + (hx + earX) / 2, y: C.y + frame.hingeUpMm, z: C.z - reach / 2 });
       const kM = face.distMm / (face.distMm - mid.z);
+      const px = side * frame.hingeXMm - off, probe = { from: at(px, frame.hingeUpMm, -1.5), to: at(side * Math.max(face.earHalfMm + 1, Math.abs(px) - 4) + face.noseOffMm - C.x, frame.hingeUpMm * 0.15 + earTopUp * 0.85, -reach) };
       const toward = side * face.R[6]; // > 0: this side of the head is turned towards the camera
       const lengthPx = Math.hypot(to.x - from.x, to.y - from.y);
       return {
-        from, to, lengthPx, heightPx: frame.temple!.heightMm * face.pxPerMm * kM,
+        from, to, lengthPx, heightPx: H * face.pxPerMm * kM,
         angleDeg: deg(Math.atan2(to.y - from.y, to.x - from.x)),
-        // the far arm disappears behind the head; a foreshortened stub shorter than its own thickness is not drawn
-        // v3: the far arm is no longer switched off: it is drawn and clipped by the face outline (clip: 'face'), so the
-        // piece seen past the cheek, through the far lens, is there like on a real face. Renderers without a mask
-        // (app) keep the old rule through `opacityNoMask`.
         // v5: only the arm on the side turned to the camera is drawn, from about 5 degrees. Facing the camera an arm is
         // hidden by its own end piece; drawing it there left stubs above the end pieces, and on the far side a stub in the lens.
         opacity: smoothstep(0.08, 0.17, toward), opacityNoMask: smoothstep(0.08, 0.17, toward),
         clip: null, fadeFrom: 0.72,
-        attachFrac: frame.temple!.attachFrac, near: toward > 0,
+        attachFrac: T_.attachFrac, near: toward > 0,
+        probe, quad, matrix3d: quadToMatrix3d(T_.w, T_.h, quad), persp: depth(xF, -len) / depth(hx, 0),
+        join: [at(side * (E.xIn - 1), top), at(side * E.x, top), at(side * E.x, top - h), at(side * (E.xIn - 1), top - h)],
       };
     };
-    out.left = mk(-1, hL); out.right = mk(1, hR);
+    out.left = mk(-1); out.right = mk(1);
   }
   return out;
 }
@@ -350,6 +416,8 @@ export class OneEuro {
   constructor(private minCut = 1.2, private beta = 0.02, private dCut = 1) {}
   private static a(cut: number, dt: number) { const tau = 1 / (2 * Math.PI * cut); return 1 / (1 + tau / dt); }
   reset() { this.x = null; this.dx = 0; }
+  /** Smoothed speed, units per second. */
+  get speed() { return this.dx; }
   next(v: number, tMs: number): number {
     if (this.x === null || !Number.isFinite(this.x)) { this.x = v; this.t = tMs; return v; }
     const dt = Math.max(1e-3, (tMs - this.t) / 1000); this.t = tMs;
@@ -389,11 +457,16 @@ const ANCHOR: P3 = { x: 0, y: -3, z: 15 };
 /** Smooths a FaceMetric over time (position, scale, angles). */
 export class FaceSmoother {
   private f = { x: new OneEuro(1.2, 0.2, 2), y: new OneEuro(1.2, 0.2, 2), s: new OneEuro(0.8, 80, 3), yaw: new OneEuro(1, 0.1, 2), pitch: new OneEuro(0.8, 0.1, 2), roll: new OneEuro(1, 0.1, 2), nu: new OneEuro(0.3, 0), no: new OneEuro(0.3, 0), ear: new OneEuro(0.3, 0), nf: new OneEuro(0.3, 0), eu: new OneEuro(0.3, 0) };
-  reset() { Object.values(this.f).forEach((x) => x.reset()); }
+  private last = -1;
+  reset() { this.last = -1; Object.values(this.f).forEach((x) => x.reset()); }
   next(m: FaceMetric, tMs: number): FaceMetric {
     const yaw = this.f.yaw.next(m.yawDeg, tMs), pitch = this.f.pitch.next(m.pitchDeg, tMs), roll = this.f.roll.next(m.rollDeg, tMs);
     // v5: the scale is filtered as a ratio (log), so a phone moved closer is followed at any distance and picture size
-    const pxPerMm = Math.exp(this.f.s.next(Math.log(m.pxPerMm), tMs));
+    // The face model reads the size of a coming or going face late (it looks where the face was in the last picture): 17 ms at 30 pictures a second,
+    // 35 ms at 8 (measured, 44 lab recordings). Put back in proportion to the speed, and only from a clear movement on: a still face is left alone.
+    const dt = clamp(this.last < 0 ? 33 : tMs - this.last, 16, 150); this.last = tMs;
+    const ls = this.f.s.next(Math.log(m.pxPerMm), tMs), sp = clamp(this.f.s.speed, -2, 2), late = (0.017 + 0.0002 * (dt - 33)) * smoothstep(0.15, 0.5, Math.abs(sp));
+    const pxPerMm = Math.exp(ls + sp * late);
     // v5: what is held steady is the point where the frame sits, not the pupils 15 mm behind it; a late angle no longer moves the frame
     const a = project(m, ANCHOR), px = { x: this.f.x.next(a.x, tMs), y: this.f.y.next(a.y, tMs) };
     const R = eulerToR(yaw, pitch, roll), distMm = (m.distMm * m.pxPerMm) / pxPerMm;
@@ -428,9 +501,12 @@ export class HeadTracker {
   readonly smoother = new FaceSmoother(); readonly pd = new PdTracker();
   /** farPdMm: the customer's own PD (from a prescription), if given. */
   constructor(public farPdMm?: number) {}
-  reset() { this.s = []; this.shape = null; this.known = null; this.t0 = -1; this.n = 0; this.prev = null; this.pd.reset(); this.smoother.reset(); }
+  reset() { this.again = false; this.s = []; this.shape = null; this.known = null; this.t0 = -1; this.n = 0; this.prev = null; this.pd.reset(); this.smoother.reset(); }
   /** The face was lost for a moment: keep the learned head, forget the movement. */
   lost() { this.prev = null; this.smoother.reset(); }
+  /** Better light: learn the head again, and keep the one known until 30 new pictures are in (no jump). */
+  relearn() { if (this.shape) { this.s = []; this.again = true; } }
+  private again = false;
   get ready() { return !!this.shape; }
   /** The customer typed a PD (or took it back): measure this head again with it. */
   setPd(farPdMm?: number) { this.farPdMm = farPdMm; this.reset(); }
@@ -462,6 +538,7 @@ export class HeadTracker {
     this.s.push({ q: q.map((p) => ({ x: p.x / pd, y: p.y / pd, z: p.z / pd })), ipdPd: pd, nu: raw.noseUpMm, no: raw.noseOffMm, nf: raw.noseFwdMm ?? NOSE_FWD_REF_MM, eu: raw.earUpMm ?? -19.5, eh: raw.earHalfMm, dist: d });
     if (this.s.length > 45) this.s.shift();
     if (this.s.length < (any ? 8 : 5) || (!this.farPdMm && !this.pd.pdMm && !any)) return;
+    if (this.again && this.s.length < 30) return;
     if (this.shape && this.s.length < 45 && this.s.length % 5) return;
     const S = this.s, pdNow = this.farPdMm ?? clamp(this.pd.pdMm ?? median(S.map((x) => x.ipdPd)), 46, 75);
     this.shape = ALLPTS.map((_, j) => ({ x: median(S.map((a) => a.q[j].x)) * pdNow, y: median(S.map((a) => a.q[j].y)) * pdNow, z: median(S.map((a) => a.q[j].z)) * pdNow }));

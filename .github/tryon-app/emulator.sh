@@ -11,4 +11,4 @@ run() {
 }
 run first; run second
 adb shell dumpsys package $PKG | grep -E 'android\.permission\.(WRITE_SETTINGS|ACTIVITY_RECOGNITION)' && exit 1
-grep -q '"system1":false.*"system2":true' "$GITHUB_WORKSPACE/out/first.txt" && ! grep -q 'error\|FATAL' "$GITHUB_WORKSPACE/out/first.txt" && grep -q 'BOLIGHT {"savedAtStart":null' "$GITHUB_WORKSPACE/out/second.txt"
+grep -q '"system1":false.*"system2":true' "$GITHUB_WORKSPACE/out/first.txt" && grep -q '"pixels":{"w":500' "$GITHUB_WORKSPACE/out/first.txt" && ! grep -q 'error\|FATAL' "$GITHUB_WORKSPACE/out/first.txt" && grep -q 'BOLIGHT {"savedAtStart":null' "$GITHUB_WORKSPACE/out/second.txt"

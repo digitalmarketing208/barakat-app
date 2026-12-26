@@ -1,4 +1,4 @@
-import { FrameSpec, HeadTracker, nearPdMm, OneEuro, PdTracker, eulerToR, fitVerdict, measureFace, measureFromEyes, quadToMatrix3d, rToEuler, solveLayers } from './fit3d';
+import { FrameSpec, measureJoin, HeadTracker, nearPdMm, OneEuro, PdTracker, eulerToR, fitVerdict, measureFace, measureFromEyes, quadToMatrix3d, rToEuler, solveLayers } from './fit3d';
 import { Scene, evaluate, landmarks } from './fit3d.sim';
 
 let fail = 0;
@@ -76,6 +76,17 @@ ok(near(nearPdMm(63, 420), 61.2, 0.1), `near pd ${nearPdMm(63, 420)}`);
 }
 { // never quite facing the phone: still measured after 2.5 s
   const T = new HeadTracker(); let t = 0; for (let i = 0; i < 110; i++) T.next(landmarks({ ...base, yaw: 14 }), { w: base.w, h: base.h }, (t += 33)); ok(T.ready, 'measured although turned 14 degrees');
+}
+
+// v6: the arm starts at the end piece: no gap, never higher than it, and its far end is smaller than its near end (perspective)
+{
+  const W = 200, H = 66, px = new Uint8ClampedArray(W * H * 4);   // front 140 x 46 mm: solid, end pieces 12 mm high from 6 mm under the top
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((x > 12 && x < 188) || (y >= 9 && y < 26)) px[(y * W + x) * 4 + 3] = 255;
+  const strip = { width: 100, height: 16, data: new Uint8ClampedArray(6400).fill(255) }, fr: FrameSpec = { ...frame, temple: { w: 100, h: 16, lengthMm: 100, heightMm: 14, attachFrac: 0.5 } };
+  const j = measureJoin({ width: W, height: H, data: px }, strip, fr)!; ok(!!j && near(j.r.top - j.r.bot, 11.9, 0.8) && near(j.r.x, 70, 0.8), `end piece ${JSON.stringify(j)}`);
+  const f = measureFace(landmarks({ ...base, yaw: 25 }), { w: base.w, h: base.h })!, l = solveLayers(f, { ...fr, temple: { ...fr.temple!, join: j } }), a = l.left!.near ? l.left! : l.right!, q = a.quad!, e = a.join!;
+  ok(Math.hypot(q[0].x - e[1].x, q[0].y - e[1].y) < 6 && Math.abs(q[3].y - q[0].y) <= Math.abs(e[2].y - e[1].y) * 1.03, 'arm starts at the end piece and is not higher');
+  ok(Math.abs(q[2].y - q[1].y) < Math.abs(q[3].y - q[0].y) && a.persp! > 1.1, 'far end smaller');
 }
 
 if (fail) process.exit(1);

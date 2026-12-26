@@ -2,6 +2,8 @@
 // screen brightness up and back without a permission, and the light sensor. One line to logcat: BOLIGHT {json}.
 import * as Brightness from 'expo-brightness';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { File, Paths } from 'expo-file-system';
+import { readPixels } from './tryon/pixels';
 import { screen } from './tryon/useLight';
 
 async function run() {
@@ -18,6 +20,11 @@ async function run() {
     out.sensor = await sensor.isAvailableAsync();
     const lux: number[] = []; const sub = sensor.addListener((m) => { lux.push(Math.round(m.illuminance)); });
     await new Promise((r) => setTimeout(r, 15000)); sub.remove(); out.lux = lux.slice(-3);
+    // reading a frame's picture (WebP) from the disk, as look.ts does for the place where the arms join
+    const f = new File(Paths.cache, 'selftest.webp');
+    await File.downloadFileAsync('https://cdn.shopify.com/s/files/1/0620/6888/3755/files/tryon-r-b-rb1427-99-eyeglasses-f.webp', f, { idempotent: true, headers: { Accept: 'image/webp' } });
+    const px = await readPixels(f.uri); let solid = 0; if (px) for (let i = 3; i < px.data.length; i += 4) if (px.data[i] > 250) solid++;
+    out.pixels = px ? { w: px.width, h: px.height, corner: px.data[3], solid: Math.round((400 * solid) / px.data.length) } : null;
     await screen.raise(); // left on: the next start has to clear it
   } catch (e) { out.error = String(e); }
   console.log('BOLIGHT ' + JSON.stringify(out));

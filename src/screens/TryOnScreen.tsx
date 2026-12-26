@@ -36,6 +36,8 @@ import { Live, LiveFit, farPdMm } from '../tryon/live';
 import { ArmCover, CUT_UNKNOWN, cheekOf, lookAtArm, patchBox } from '../tryon/cover';
 import { readBox } from '../tryon/snapshot';
 import { NearArm } from '../tryon/NearArm';
+import { ArmShape, Wall, armShape, hingePx, joinWalls, probeOf } from '../tryon/arm';
+import { useFrameLook } from '../tryon/look';
 import { PdSheet } from '../tryon/PdSheet';
 import { PD_TEXT } from '../tryon/pdText';
 import { loadPd, offeredPd, savePd } from '../tryon/pd';
@@ -72,6 +74,8 @@ const TINTS = [
   { id: 'sun', key: 'tintSun' as const, color: '#3A2A1A', opacity: 0.45 },
   { id: 'gamer', key: 'tintGamer' as const, color: '#FF8A1F', opacity: 0.4 },
 ];
+
+const box = (w: Wall) => ({ left: `${w.left * 100}%`, top: `${w.top * 100}%`, width: `${w.width * 100}%`, height: `${w.height * 100}%` }) as const;
 
 type Perm = { granted: boolean; loading: boolean; request: () => void };
 type Frozen = { uri: string; mirror: boolean; composite: boolean };
@@ -186,9 +190,12 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
     approvedAsset(wantAsset, colour).then((a) => { if (live) { assetRef.current = a; setAsset(a); if (a) setAspect(a.spec.w / a.spec.h); } }).catch(() => { if (live) setAsset(null); });
     return () => { live = false; };
   }, [wantAsset, colour, frames]);
-  const exact = !custom && asset ? asset : null;
+  const plain = !custom && asset ? asset : null;
   // The frame's images from the disk cache (downloaded and verified on first use).
-  const imgs = useFrameImages(exact);
+  const imgs = useFrameImages(plain);
+  const look = useFrameLook(plain, imgs);
+  const exact = look?.asset ?? null;
+  const walls = useMemo(() => (exact ? joinWalls(exact.spec) : null), [exact]);
 
   // Cut-out source: gallery upload, else (no prepared asset) the product photo at 640 px.
   const pickedImg = picked?.featuredImage?.url;
@@ -246,7 +253,10 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
   const infoRef = useRef('');
   const nowRef = useRef<{ live: Live; eyes: [{ x: number; y: number }, { x: number; y: number }] } | null>(null);
   const [cover] = useState(() => new ArmCover());
-  const [armCut, setArmCut] = useState(CUT_UNKNOWN);
+  // (browser test page: __BARAKAT_ARM__ sets it, as __BARAKAT_SIM__ sets the face)
+  const [armCut, setArmCut] = useState(() => (Platform.OS === 'web' ? (globalThis as unknown as { __BARAKAT_ARM__?: number }).__BARAKAT_ARM__ ?? CUT_UNKNOWN : CUT_UNKNOWN));
+  const [shape, setShape] = useState<ArmShape>({ hr: 0.85, persp: 1.2, share: 1 });
+  const shapeRef = useRef('');
   const waiting = sheet === 'wait' || (sheet === 'first' && !none);
   const light = useLight({ ready: auto && facing === 'front' && focused && appActive && !frozen && !waiting && !none, keep: facing === 'front' && focused && appActive, tools: toolsRef });
   const lit = light.on && facing === 'front';
@@ -349,10 +359,12 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
       const arm = (a: TempleLayer | undefined, X: typeof lLen, Y: typeof lLen, len: typeof lLen, h: typeof lLen, ang: typeof lLen, op: typeof lLen, base: number) => {
         if (!a) { op.set(0); return; }
         const ux = (a.from.x - p.cx) / p.width, uy = (a.from.y - p.cy) / p.width;
-        mix(X, ux * c + uy * sn); mix(Y, uy * c - ux * sn); mix(len, a.lengthPx / p.width); mix(h, a.heightPx / p.width);
+        mix(X, ux * c + uy * sn); mix(Y, uy * c - ux * sn); mix(len, a.lengthPx / p.width); mix(h, hingePx(a) / p.width);
         mix(ang, ((((a.angleDeg - p.rotDeg - base + 180) % 360) + 360) % 360) - 180 + base); mix(op, a.opacity);
       };
       arm(L.left, lX, lY, lLen, lH, lAng, lOp, 180); arm(L.right, rX, rY, rLen, rH, rAng, rOp, 0);
+      const nearArm = L.left?.near ? L.left : L.right;
+      if (nearArm && nearArm.opacity > 0) { const f = armShape(nearArm), k = `${f.hr}|${f.persp}|${f.share}`; if (k !== shapeRef.current) { shapeRef.current = k; setShape(f); } }
     } else {
       lOp.set(0); rOp.set(0); nowRef.current = null;
       if (TRYON_TEST && Date.now() - debugAt.current > 500) {
@@ -417,6 +429,8 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
     return { left: w / 2 + rX.get() * w, top: w / asp.get() / 2 + rY.get() * w - attach * h, width: Math.max(1, rLen.get() * w), height: h, opacity: rOp.get(), transform: [{ rotateZ: `${rAng.get()}deg` }] };
   });
 
+  const lWall = useAnimatedStyle(() => ({ opacity: lOp.get() })), rWall = useAnimatedStyle(() => ({ opacity: rOp.get() }));
+
   // Is the arm under a hijab, a shemagh or hair? Looked at while the head is turned, a few times per side, then known.
   useEffect(() => {
     if (Platform.OS !== 'android' || !auto || !tracking || frozen || !focused || !asset?.spec.temple) return;
@@ -427,12 +441,12 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
       if (!arm || yaw < 11 || yaw > 45 || cover.looks(side) >= ARM_LOOKS) return;
       running = true;
       try {
-        const k = a.live.face.pxPerMm, eye = a.eyes[side === 'l' ? 0 : 1], b = patchBox(arm, k);
+        const k = a.live.face.pxPerMm, eye = a.eyes[side === 'l' ? 0 : 1], probe = probeOf(arm), b = patchBox(probe, k);
         const pixel = await readBox(toolsRef.current, view.current.w, { x0: Math.min(b.x0, eye.x - 8 * k), y0: Math.min(b.y0, eye.y), x1: Math.max(b.x1, eye.x + 8 * k), y1: Math.max(b.y1, eye.y + 36 * k) });
         const z = nowRef.current;
         // the head moved on while the picture was read: this look does not count
         if (!live || !pixel || !z || Math.abs(z.live.face.yawDeg - a.live.face.yawDeg) > 5 || Math.hypot(z.live.place.cx - a.live.place.cx, z.live.place.cy - a.live.place.cy) > 6 * k) return;
-        const o = lookAtArm(pixel, arm, k, cheekOf(pixel, eye, k));
+        const o = lookAtArm(pixel, probe, k, cheekOf(pixel, eye, k));
         if (o) { cover.add(side, o); setArmCut(Math.round(cover.cut * 20) / 20); }
       } catch { /* try again next time */ } finally { running = false; }
     }, 500);
@@ -603,13 +617,16 @@ function Shell({ perm, auto }: { perm: Perm; auto: boolean }) {
     <>
       {exact ? (imgs.front ? (
         <>
-          {exact.spec.temple && (imgs.temple || exact.armRgb) ? (
+          {exact.spec.temple && look?.ready && (imgs.temple || exact.armRgb) ? (
             <>
-              <Animated.View style={[s.arm, { transformOrigin: `left ${attach * 100}%` }, lArm]}><NearArm source={imgs.temple} rgb={exact.armRgb} cut={armCut} /></Animated.View>
-              <Animated.View style={[s.arm, { transformOrigin: `left ${attach * 100}%` }, rArm]}><NearArm source={imgs.temple} rgb={exact.armRgb} cut={armCut} /></Animated.View>
+              <Animated.View style={[s.arm, { transformOrigin: `left ${attach * 100}%` }, lArm]}><NearArm source={imgs.temple} rgb={exact.armRgb} cut={armCut} shape={shape} attach={attach} /></Animated.View>
+              <Animated.View style={[s.arm, { transformOrigin: `left ${attach * 100}%` }, rArm]}><NearArm source={imgs.temple} rgb={exact.armRgb} cut={armCut} shape={shape} attach={attach} /></Animated.View>
             </>
           ) : null}
           <Animated.View style={[StyleSheet.absoluteFill, turned]}>
+            {/* the side wall of each end piece, between the front and the arm: without it skin shows through */}
+            {walls && look?.l && armCut >= 0.13 ? <Animated.View style={[s.wall, box(walls.l), { backgroundColor: `rgb(${look.l.join(',')})` }, lWall]} /> : null}
+            {walls && look?.r && armCut >= 0.13 ? <Animated.View style={[s.wall, box(walls.r), { backgroundColor: `rgb(${look.r.join(',')})` }, rWall]} /> : null}
             {/* soft contact shadow of the frame on the skin */}
             <Image source={imgs.front} tintColor="#000" blurRadius={5} style={[StyleSheet.absoluteFill, { opacity: 0.16, transform: [{ translateY: 3 }] }]} contentFit="fill" />
             <Image source={imgs.front} style={StyleSheet.absoluteFill} contentFit="fill" onError={imgs.broken} />
@@ -831,6 +848,7 @@ const s = StyleSheet.create({
   oval: { width: 240, height: 320, borderRadius: 160, borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)', borderStyle: 'dashed' },
   frame: { position: 'absolute', left: 0, top: 0 },
   arm: { position: 'absolute' },
+  wall: { position: 'absolute' },
   lamp: { borderRadius: 28 },
   pdPill: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)', backgroundColor: 'rgba(17,17,17,0.45)' },
   lensTint: { position: 'absolute', left: '14%', right: '14%', top: '26%', height: '46%', borderRadius: 40 },

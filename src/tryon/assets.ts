@@ -22,7 +22,7 @@ export function parseEntry(base: string, e: unknown, variant?: string | null): T
   // the entry itself is the colour of the main photo; the others have pictures of their own
   const own = variant ? all?.colors?.[variantNo(variant)] : undefined;
   const x: Entry | null = all && own?.front ? { ...all, temple: undefined, arm: undefined, ...own, spec: own.spec ?? all.spec } : all;
-  const s = x?.spec;
+  let s = x?.spec;
   if (!x || typeof x.front !== 'string' || !s) return null;
   if (![s.w, s.h, s.widthMm, s.heightMm, s.cxFrac, s.cyFrac, s.bridgeUnderMm, s.hingeUpMm, s.hingeXMm].every(num)) return null;
   if (s.widthMm < 90 || s.widthMm > 190 || s.w < 50 || s.h < 20) return null;
@@ -31,6 +31,9 @@ export function parseEntry(base: string, e: unknown, variant?: string | null): T
   const armRgb = s.temple && typeof x.temple !== 'string' && Array.isArray(rgb) && rgb.length === 3 && rgb.every(num) ? (rgb as [number, number, number]) : undefined;
   const t = s.temple && [s.temple.w, s.temple.h, s.temple.lengthMm, s.temple.heightMm, s.temple.attachFrac].every(num) && typeof x.temple === 'string';
   const mm = Array.isArray(x.mm) && x.mm.length === 3 && x.mm.every(num) ? (x.mm as [number, number, number]) : undefined;
+  // where the arm meets the front (tools: measureJoin); a broken one is left out and measured on the phone
+  const J = s.temple?.join, piece = (q?: { x: number; xIn: number; top: number; bot: number }) => !!q && [q.x, q.xIn, q.top, q.bot].every(num) && q.x > q.xIn && q.top > q.bot;
+  if (J && !(piece(J.l) && piece(J.r) && num(J.t0) && num(J.t1) && J.t1 > J.t0)) s = { ...s, temple: { ...s.temple!, join: undefined } };
   return { front: join(x.front), temple: t ? join(x.temple!) : null, armRgb, spec: t || armRgb ? s : { ...s, temple: undefined }, tinted: x.lens?.kind === 'tint', review: !!x.review, mm };
 }
 
