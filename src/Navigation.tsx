@@ -44,6 +44,7 @@ import { LegalScreen } from './legal';
 import TryOnTestScreen from './screens/TryOnTestScreen';
 import LensTryOnScreen from './screens/LensTryOnScreen';
 import DeleteAccountScreen from './account/DeleteAccountScreen';
+import MeScreen from './ui/new-c/MeScreen';
 import { linking } from './linking';
 import { useStore } from './store';
 import { registerPush, retryPendingUnregister, useNotificationTaps } from './push';
@@ -200,6 +201,7 @@ export default function Navigation() {
         <Stack.Screen name="ReceiptScan" component={feature('receiptScan') ? ReceiptScanScreen : UnavailableScreen} />
         <Stack.Screen name="SignIn" component={SignInScreen} options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="Account" component={AccountScreen} />
+        <Stack.Screen name="Me" component={MeScreen} />
         <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
         <Stack.Screen name="Spin" component={showSpin && feature('rewards') ? SpinRoute : UnavailableScreen} />
         <Stack.Screen name="Game" component={showGame && feature('rewards') ? GameScreen : UnavailableScreen} options={{ gestureEnabled: false }} />

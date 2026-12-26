@@ -5,7 +5,8 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '../kit/Ion';
 import { colors, font, radius, shadow } from '../theme';
 import { useI18n } from '../i18n';
-import { Button, T, BrandSwitch } from '../ui';
+import { Button, T } from '../ui';
+import { Toggle } from '../ui/new-c/kit';
 import { alpha, tap, tintRed, useL } from './kit';
 import {
   DEFAULT_STATE, ReminderKind, ReminderState, RX_VALID_MONTHS, YM,
@@ -52,13 +53,12 @@ function Item({ icon, title, sub, value, onToggle, children, note, noteTone }: {
   return (
     <View style={s.item}>
       <View style={{ flexDirection: row, alignItems: 'center', gap: 12 }}>
-        <View style={s.ic}><Ionicons name={icon} size={20} color={colors.red} /></View>
+        <View style={s.ic}><Ionicons name={icon} size={22} color={colors.ink} /></View>
         <View style={{ flex: 1 }}>
-          <T style={{ fontFamily: font.bold }}>{title}</T>
-          <T style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{sub}</T>
+          <T style={{ fontFamily: font.bold, color: colors.ink, fontSize: 15 }}>{title}</T>
+          <T style={{ color: colors.muted, fontSize: 13 }}>{sub}</T>
         </View>
-        <BrandSwitch value={value} onValueChange={onToggle}
-          accessibilityLabel={title} />
+        <Toggle value={value} onChange={onToggle} label={title} />
       </View>
       {children}
       {note ? (
@@ -112,20 +112,9 @@ export function EyeHealthHub({ onBook }: { onBook: () => void }) {
   const rxOver = isExpired(st.rxDate, now);
 
   return (
-    <View style={[s.card, shadow]}>
-      <View style={{ flexDirection: row, alignItems: 'center', gap: 10 }}>
-        <Ionicons name="eye" size={22} color={colors.maroon} />
-        <View style={{ flex: 1 }}>
-          <T style={{ fontFamily: font.black, fontSize: 17 }}>{L('صحة عينيك', 'Your eye health')}</T>
-          <T style={{ color: colors.muted, fontSize: 12 }}>{L('تذكيرات تحفظ نظرك، تتحكم بها أنت', 'Reminders that protect your sight, you stay in control')}</T>
-        </View>
-      </View>
-
-      <Item icon="timer-outline" value={st.rest} onToggle={toggle('rest')}
-        title={L('استراحة 20-20-20', '20-20-20 break')}
-        sub={L('كل 20 دقيقة: انظر لمسافة 6 أمتار لمدة 20 ثانية', 'Every 20 min: look 6 metres away for 20 seconds')}
-        note={st.rest ? L('مفعّل. أوقفه عند انتهاء وقت الشاشة', 'On. Switch it off when your screen time ends') : undefined} noteTone="ok" />
-
+    <View style={{ gap: 10 }}>
+      <T style={{ color: colors.muted, fontSize: 13, marginHorizontal: 16 }}>{L('نذكّرك في الوقت المناسب، برسالة واحدة لكل تذكير', 'We remind you at the right time, one message per reminder')}</T>
+      <View style={s.card}>
       <Item icon="calendar-outline" value={st.eyeTest} onToggle={toggle('eyeTest')}
         title={L('فحص النظر السنوي', 'Yearly eye test')}
         sub={L('نذكّرك كل سنة بموعد فحصك المجاني', 'A yearly nudge for your free eye exam')}
@@ -150,24 +139,30 @@ export function EyeHealthHub({ onBook }: { onBook: () => void }) {
         ) : null}
       </Item>
 
+      <Item icon="timer-outline" value={st.rest} onToggle={toggle('rest')}
+        title={L('استراحة 20-20-20', '20-20-20 break')}
+        sub={L('كل 20 دقيقة: انظر لمسافة 6 أمتار لمدة 20 ثانية', 'Every 20 min: look 6 metres away for 20 seconds')}
+        note={st.rest ? L('مفعّل. أوقفه عند انتهاء وقت الشاشة', 'On. Switch it off when your screen time ends') : undefined} noteTone="ok" />
+
+      </View>
       {denied ? (
-        <Pressable accessibilityLabel={L('الإشعارات متوقفة لهذا التطبيق. اضغط لفتح الإعدادات', 'Notifications are off for this app. Tap to open Settings')} onPress={() => { Linking.openSettings().catch(() => {}); }} style={[s.note, { flexDirection: row, backgroundColor: alpha(colors.amber, 0.2) }]} accessibilityRole="button">
+        <Pressable accessibilityLabel={L('الإشعارات متوقفة لهذا التطبيق. اضغط لفتح الإعدادات', 'Notifications are off for this app. Tap to open Settings')} onPress={() => { Linking.openSettings().catch(() => {}); }} style={[s.note, { flexDirection: row, backgroundColor: alpha(colors.amber, 0.2), marginHorizontal: 16 }]} accessibilityRole="button">
           <Ionicons name="notifications-off-outline" size={16} color={colors.maroon} />
           <T style={{ flex: 1, fontSize: 12, color: colors.maroon }}>{L('الإشعارات متوقفة لهذا التطبيق. اضغط لفتح الإعدادات', 'Notifications are off for this app. Tap to open Settings')}</T>
         </Pressable>
       ) : null}
 
       {(testOverdue && st.eyeTest) || rxOver ? (
-        <Button title={L('احجز فحص نظر مجاني', 'Book a free eye exam')} icon="calendar-outline" onPress={onBook} />
+        <Button title={L('احجز فحص نظر مجاني', 'Book a free eye exam')} icon="calendar-outline" onPress={onBook} style={{ marginHorizontal: 16 }} />
       ) : null}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, gap: 14 },
-  item: { gap: 10, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.line },
-  ic: { width: 40, height: 40, borderRadius: 20, backgroundColor: tintRed, alignItems: 'center', justifyContent: 'center' },
+  card: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, marginHorizontal: 16, overflow: 'hidden' },
+  item: { gap: 10, paddingVertical: 10, paddingHorizontal: 16, marginTop: -StyleSheet.hairlineWidth, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, minHeight: 60, justifyContent: 'center' },
+  ic: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center' },
   stepper: { alignItems: 'center', gap: 8, backgroundColor: colors.bg, borderRadius: radius.md, paddingVertical: 6, paddingHorizontal: 10 },
   stepBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.35 },

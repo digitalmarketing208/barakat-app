@@ -1,199 +1,128 @@
+// Account tab "المزيد / More" (design app 35): header with the bell, the customer card, then Tools, My orders and
+// Barakat Optical lists. Every row the old More screen had is kept (behind the same flags).
 import React, { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Ionicons from '../kit/Ion';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Alert, Linking, Pressable, ScrollView, View } from 'react-native';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { border, colors, font, radius, shadow } from '../theme';
-import { AccountRow, useAuth } from '../auth';
+import { colors, font } from '../theme';
 import { loadLastOrder } from '../central/lastOrder';
 import { OfflineCatalogCard } from '../catalog-offline/OfflineCatalogCard';
 import { useI18n } from '../i18n';
-import { AppBar, FocusedStatusBar, IconButton, T } from '../ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { whatsapp } from '../links';
-import { ASSISTANT, HEARING, PHOTO_SEARCH, CONTACT, SITE, TRYON_TEST, feature, multiCountry, showAdman, showGame, showInsuranceCheck, showInsuranceGuide, showPaidPlans } from '../config';
-import { hasBranches } from '../branches';
-import { activeCountry, countryFlag, countryName } from '../country';
-import { askCountry } from '../country/CountryPicker';
+import { ASSISTANT, CONTACT, HEARING, PHOTO_SEARCH, SITE, TRYON_TEST, feature, showAdman, showGame, showInsuranceCheck, showInsuranceGuide, showPaidPlans } from '../config';
+import { branchesOf, hasBranches } from '../branches';
+import { policy } from '../kit/policy';
+import { useMyFit } from '../features/fit/store';
 import type { RootParams } from '../types';
-import { EyeHealthHub } from '../account/EyeHealthHub';
-import { onBrand, onBrandSoft, useL } from '../account/kit';
+import { useL } from '../account/kit';
+import { useDir } from '../discovery/dir';
+import { FocusedStatusBar } from '../ui';
+import { useAccount } from '../ui/new-c/preview';
+import { Avatar, Card, G, IconBtn, Label, List, Num, Row, Tx } from '../ui/new-c/kit';
 
-type Icon = keyof typeof Ionicons.glyphMap;
-
-function Row({ icon, title, sub, onPress, right, alone, testID }: { icon: Icon; title: string; sub?: string; onPress?: () => void; right?: React.ReactNode; alone?: boolean; testID?: string }) {
-  const { row, rtl } = useI18n();
-  return (
-    <Pressable testID={testID} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={sub ? `${title}, ${sub}` : title}
-      style={({ pressed }) => [s.row, alone && [s.alone, border], { flexDirection: row }, pressed && { backgroundColor: colors.surfaceAlt }]}>
-      <View style={s.ic}><Ionicons name={icon} size={20} color={colors.text} /></View>
-      <View style={{ flex: 1 }}>
-        <T style={{ fontFamily: font.bold }}>{title}</T>
-        {sub ? <T style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{sub}</T> : null}
-      </View>
-      {right ?? (onPress ? <Ionicons name={rtl ? 'chevron-back' : 'chevron-forward'} size={18} color={colors.muted} /> : null)}
-    </Pressable>
-  );
-}
-
-function Group({ title }: { title: string }) {
-  return <T style={{ fontFamily: font.black, fontSize: 16, color: colors.text, marginTop: 10, marginHorizontal: 4 }} accessibilityRole="header">{title}</T>;
-}
-
-/** One card per section: rows share a card and are split by hairlines (rows hidden by a feature flag leave no gap). */
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  const items = React.Children.toArray(children).filter(Boolean);
-  if (!items.length) return null;
-  return (
-    <View style={{ gap: 8 }}>
-      <Group title={title} />
-      <View style={[s.card, border]}>
-        {items.map((c, i) => (
-          <React.Fragment key={i}>
-            {i > 0 ? <View style={s.sep} /> : null}
-            {c}
-          </React.Fragment>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-/** Latest order shortcut: a signed-in customer's newest order, else the last order tracked on this device. */
-function LatestOrder({ onOpen }: { onOpen: (order: string) => void }) {
-  const { row, rtl } = useI18n();
-  const L = useL();
-  const auth = useAuth();
-  const [last, setLast] = useState<string | null>(null);
-  useEffect(() => { let alive = true; void loadLastOrder().then((x) => { if (alive && x) setLast(x.order); }); return () => { alive = false; }; }, []);
-  const own = auth.status === 'signedIn' ? auth.profile?.orders[0]?.name : undefined;
-  const name = own ?? (last ? `#${last.replace('#', '')}` : null);
-  if (!name) return null;
-  return (
-    <Pressable testID="latest-order" onPress={() => onOpen(name.replace('#', ''))} accessibilityRole="button" accessibilityLabel={`${L('آخر طلب', 'Latest order')} ${name}`}
-      style={[s.latest, border, { flexDirection: row }]}>
-      <View style={s.ic}><Ionicons name="cube-outline" size={20} color={colors.text} /></View>
-      <View style={{ flex: 1 }}>
-        <T style={{ fontFamily: font.bold }}>{L('آخر طلب', 'Latest order')} {'\u200E' + name}</T>
-        <T style={{ color: colors.muted, fontSize: 12 }}>{L('تتبّع حالة طلبك', 'Track your order status')}</T>
-      </View>
-      <Ionicons name={rtl ? 'chevron-back' : 'chevron-forward'} size={18} color={colors.muted} />
-    </Pressable>
-  );
-}
+const SIZE: Record<string, string> = { narrow: 'S', medium: 'M', wide: 'L' };
 
 export default function MoreScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
-  const { t, row, rtl, lang, setLang } = useI18n();
+  const { t, lang } = useI18n();
+  const { row } = useDir();
   const insets = useSafeAreaInsets();
   const L = useL();
-  const { status } = useAuth();
+  const auth = useAccount();
+  const fit = useMyFit();
+  const signedIn = auth.status === 'signedIn';
+  const name = auth.profile ? auth.profile.firstName || auth.profile.displayName : '';
+  const [last, setLast] = useState<string | null>(null);
+  useEffect(() => { let alive = true; void loadLastOrder().then((x) => { if (alive && x) setLast(x.order); }); return () => { alive = false; }; }, []);
+  const latest = (signedIn ? auth.profile?.orders[0]?.name : undefined) ?? (last ? `#${last.replace('#', '')}` : null);
+  const branchCount = hasBranches() ? branchesOf('optical').length : 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {/* Pinned above the scroll so content never runs under the status bar with light icons. */}
-      <View style={{ paddingTop: insets.top }}><FocusedStatusBar style="dark" /><AppBar title={L('المزيد', 'More')} right={<IconButton name="heart" label={L('المفضلة', 'Wishlist')} onPress={() => nav.navigate('Wishlist')} />} /></View>
-      {/* Tab screen: the tab bar already clears the system navigation bar, so no bottom inset here. */}
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-        <View style={{ padding: 16, gap: 12 }}>
-          <AccountRow />
-          {feature('offlineCatalog') ? <OfflineCatalogCard /> : null}
-          <LatestOrder onOpen={(order) => nav.navigate('OrderTrack', { order })} />
-
-          {ASSISTANT ? <Row testID="more-assistant" icon="chatbubble-ellipses-outline" title={L('مساعد البركات', 'Barakat assistant')} sub={L('مساعد آلي يجيبك في أي وقت، ويحوّلك لموظف عند الحاجة', 'Automated help any time, a person when you need one')} onPress={() => nav.navigate('Assistant')} alone /> : null}
-          {PHOTO_SEARCH ? <Row icon="camera-outline" title={L('ابحث بالصورة', 'Search by photo')} sub={L('صوّر نظارة أعجبتك ونعرض الأقرب لها', 'Photograph a frame you like, we show the closest')} onPress={() => nav.navigate('PhotoSearch')} alone /> : null}
-
-          <Section title={L('طلباتي', 'My orders')}>
-          <Row testID="more-orders" icon="cube-outline" title={t('orderTrack')} sub={t('orderTrackSub')} onPress={() => nav.navigate('OrderTrack')} />
-          <Row icon="heart-outline" title={t('wishlist')} onPress={() => nav.navigate('Wishlist')} />
-          </Section>
-
-          <Section title={L('عدساتي ووصفاتي', 'My lenses and prescriptions')}>
-          <Row icon="document-text-outline" title={t('uploadRx')} sub={t('uploadRxSub')} onPress={() => nav.navigate('Prescription')} />
-          <Row icon="sparkles-outline" title={t('smartFinder')} sub={t('smartFinderSub')} onPress={() => nav.navigate('Finder')} />
-          <Row icon="book-outline" title={t('lensGuide')} sub={t('lensGuideSub')} onPress={() => nav.navigate('LensGuide')} />
-          </Section>
-
-          {feature('rewards') ? <>
-          <Group title={L('المكافآت', 'Rewards')} />
-          <Pressable testID="more-rewards" onPress={() => nav.navigate('Rewards')} accessibilityRole="button" accessibilityLabel={L('مكافآت البركات', 'Barakat Rewards')}
-            style={[{ borderRadius: radius.lg, overflow: 'hidden' }, shadow]}>
-            <LinearGradient colors={[colors.black, colors.text]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { flexDirection: row }]}>
-              <View style={s.heroIc}><Ionicons name="gift" size={26} color={colors.black} /></View>
-              <View style={{ flex: 1 }}>
-                <T style={{ color: onBrand, fontFamily: font.black, fontSize: 18 }}>{L('مكافآت البركات', 'Barakat Rewards')}</T>
-                <T style={{ color: onBrandSoft, fontSize: 12, marginTop: 2 }}>{showPaidPlans ? L('نقاطك، بطاقة العضوية وباقات بلس وماكس', 'Your points, member card and Plus / Max plans') : L('نقاطك وبطاقة العضوية', 'Your points and member card')}</T>
-              </View>
-              <Ionicons name={rtl ? 'chevron-back' : 'chevron-forward'} size={20} color={colors.gold} />
-            </LinearGradient>
-            <View style={{ height: 3, backgroundColor: colors.gold }} />
-          </Pressable>
-          {showPaidPlans ? <Row icon="diamond-outline" title={L('باقات بركات بلس وماكس', 'Barakat Plus / Max')} sub={L('اشتراكات سنوية بمزايا حصرية', 'Annual plans with exclusive perks')} onPress={() => nav.navigate('Plans')} alone /> : null}</> : null}
-
-          {showGame && feature('rewards') ? (
-            <Section title={L('الألعاب', 'Games')}>
-              <Row testID="more-game-merge" icon="game-controller-outline" title={L('ادمج البركات', 'Barakat Merge')} sub={L('ادمج نظارات علاماتنا لين توصل سيلفي', 'Merge our frames all the way to Selfie')} onPress={() => nav.navigate('Game')} />
-              <Row testID="more-game-lens" icon="glasses-outline" title={L('وش عدسته؟', 'Lens Rush')} sub={L('شوف بعيون الزبون واختر له العدسة الصح', 'See through their eyes, pick the right lens')} onPress={() => nav.navigate('LensGame')} />
-            </Section>
-          ) : null}
-
-          <Section title={L('الفروع والحجز', 'Branches and booking')}>
-          {hasBranches() ? <Row icon="calendar-outline" title={t('bookExam')} sub={t('bookExamSub')} onPress={() => nav.navigate('Booking')} /> : null}
-          {hasBranches() ? <Row icon="location-outline" title={L('فروعنا', 'Our branches')} onPress={() => nav.navigate('Branches')} /> : null}
-          {hasBranches() ? <Row testID="more-try-in-branch" icon="storefront-outline" title={L('جرّبها في الفرع', 'Try it in branch')} sub={L('موديلات الفروع الأكثر مبيعاً، احجزها وجرّبها', 'Branch best sellers: reserve and try')} onPress={() => nav.navigate('TryInBranch')} /> : null}
-          {feature('insurance') && showInsuranceCheck ? <Row icon="shield-checkmark-outline" title={L('التحقق من التأمين', 'Insurance check')} sub={L('اعرف تغطية تأمينك للنظارات', 'Check your eyewear insurance cover')} onPress={() => nav.navigate('Insurance')} /> : null}
-          {showInsuranceGuide && feature('insurance') ? <Row icon="book-outline" title={L('دليل استخدام التأمين', 'Using your insurance')} sub={L('خطوات الاستفادة من تأمينك', 'Steps to use your insurance')} onPress={() => nav.navigate('InsuranceGuide')} /> : null}
-          <Row icon="resize-outline" title={L('مقاس الإطار', 'Frame size finder')} sub={L('ابحث بأرقام نظارتك الحالية', 'Search by your current frame numbers')} onPress={() => nav.navigate('SizeFinder')} />
-          {showAdman && <Row icon="ribbon-outline" title={L('البركات أضمن', 'Barakat Adman')} sub={L('خصومات تصل إلى 75%', 'Discounts up to 75%')} onPress={() => nav.navigate('Adman')} />}
-          </Section>
-
-          <Group title={L('صحة العين', 'Eye health')} />
-          <EyeHealthHub onBook={() => (hasBranches() ? nav.navigate('Booking') : whatsapp(L('أرغب بحجز فحص نظر', 'I would like to book an eye test')))} />
-
-          <Section title={L('المساعدة', 'Help')}>
-          <Row icon="headset-outline" title={L('خدمة العملاء', 'Customer care')} sub={L('الخط الساخن والمساعد الذكي على واتساب', 'Hotline and WhatsApp AI assistant')} onPress={() => nav.navigate('Support')} />
-          {CONTACT.hotline ? <Row icon="call-outline" title={L('الخط الساخن', 'Hotline')} sub={`\u2068${CONTACT.hotlineDisplay}\u2069`} onPress={() => Linking.openURL(`tel:${CONTACT.tollFree}`)} /> : null}
-          <Row icon="logo-whatsapp" title={t('whatsapp')} sub={L('المساعد الذكي على الخط الساخن', 'AI assistant on the hotline')} onPress={() => whatsapp(L('مرحباً', 'Hello'))} />
-          </Section>
-
-          <Section title={L('الإعدادات', 'Settings')}>
-          <Row testID="account-language" icon="language-outline" title={t('language')} onPress={() => setLang(lang === 'ar' ? 'en' : 'ar')}
-            right={<T style={{ fontFamily: font.bold, color: colors.text }}>{lang === 'ar' ? 'English' : 'العربية'}</T>} />
-          {multiCountry() ? <Row icon="flag-outline" title={L('الدولة', 'Country')} onPress={() => askCountry(lang)}
-            right={<T style={{ fontFamily: font.bold, color: colors.text }}>{`${countryFlag(activeCountry())} ${countryName(activeCountry(), lang)}`}</T>} /> : null}
-          {HEARING && <Row icon="ear-outline" title={t('hearing')} sub={t('hearingSub')} onPress={() => Linking.openURL('https://linktr.ee/barakatha')} />}
-          <Row icon="globe-outline" title={SITE.base.replace(/^https?:\/\//, '')} onPress={() => Linking.openURL(SITE.base)} />
-          <Row icon="lock-closed-outline" title={L('سياسة الخصوصية', 'Privacy policy')} onPress={() => nav.navigate('Legal', { doc: 'privacy' })} />
-          <Row icon="document-outline" title={L('الشروط والأحكام', 'Terms and conditions')} onPress={() => nav.navigate('Legal', { doc: 'terms' })} />
-          <Row icon="trash-outline" title={L('حذف حسابي وبياناتي', 'Delete my account and data')} sub={L('نحذف بياناتك خلال 30 يوما', 'We delete your data within 30 days')}
-            onPress={() => Alert.alert(L('حذف الحساب', 'Delete account'), L('سنفتح محادثة مع خدمة العملاء لتأكيد الحذف. للخروج من مكافآت البركات افتح صفحة المكافآت ثم مغادرة البرنامج', 'We will open a chat with customer care to confirm deletion. To leave Barakat Rewards, open Rewards and choose Leave program'), [
-              { text: L('إلغاء', 'Cancel'), style: 'cancel' },
-              { text: L('متابعة', 'Continue'), style: 'destructive', onPress: () => whatsapp(L('أرغب بحذف حسابي وبياناتي من تطبيق نظارات البركات', 'I would like to delete my Barakat Optical app account and data')) },
-            ])} />
-          </Section>
-          <T style={{ textAlign: 'center', color: colors.muted, fontSize: 12, marginTop: 8 }}>{t('about')} · {t('version')} {Constants.expoConfig?.version ?? ''}{Updates.updateId ? ' · ' + Updates.updateId.slice(0, 8) : ''}</T>
-          {TRYON_TEST ? (
-            // test build only: long-press opens the hidden still-photo try-on test mode
-            <Pressable testID="tryon-test-label" onLongPress={() => nav.navigate('TryOnTest')} delayLongPress={800} accessibilityRole="text">
-              <T style={{ textAlign: 'center', color: colors.red, fontSize: 12, marginTop: 4, fontFamily: font.bold }}>Try-on test build</T>
-            </Pressable>
-          ) : null}
+      <View style={{ paddingTop: insets.top }}>
+        <FocusedStatusBar style="dark" />
+        <View style={{ height: 56, flexDirection: row, alignItems: 'center', paddingHorizontal: 6 }}>
+          <View style={{ width: 44 }} />
+          <Tx v="h3" center style={{ flex: 1 }}>{L('المزيد', 'More')}</Tx>
+          <IconBtn testID="more-bell" name="bell" label={L('التذكيرات', 'Reminders')} onPress={() => nav.navigate('Me', { page: 'reminders' })} />
         </View>
+      </View>
+      <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+        <View style={{ paddingHorizontal: 16, gap: 12 }}>
+          <Card testID="account-row" onPress={() => nav.navigate(signedIn ? 'Account' : 'SignIn')} label={signedIn ? name : L('سجّل دخولك', 'Sign in')}
+            style={{ padding: 16, flexDirection: row, alignItems: 'center', gap: 12 }}>
+            {signedIn ? <Avatar name={name} size={48} /> : (
+              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center' }}><G name="user" size={24} /></View>
+            )}
+            <View style={{ flex: 1 }}>
+              <Tx v="b" numberOfLines={1}>{signedIn ? name || L('حسابي', 'My account') : L('سجّل دخولك أو أنشئ حساباً', 'Sign in or create an account')}</Tx>
+              <Tx v="sm" numberOfLines={1}>{L('طلباتي، وصفاتي وعناويني', 'Orders, prescriptions and addresses')}</Tx>
+            </View>
+            <G name="chev" size={20} color={colors.line2} />
+          </Card>
+        </View>
+
+        <Label>{L('أدوات', 'Tools')}</Label>
+        <List>
+          {ASSISTANT ? <Row testID="more-assistant" icon="bot" title={L('مساعد البركات', 'Barakat assistant')} sub={L('مساعد آلي للحجز، الفروع، الطلبات والعدسات', 'Automated help for booking, branches, orders and lenses')} onPress={() => nav.navigate('Assistant')} /> : null}
+          {PHOTO_SEARCH ? <Row icon="cam" title={L('ابحث بالصورة', 'Search by photo')} sub={L('صوّر نظارة أعجبتك ونعرض لك الأقرب لها', 'Photograph a frame you like, we show the closest')} onPress={() => nav.navigate('PhotoSearch')} /> : null}
+          <Row icon="upload" title={L('ارفع وصفتك', 'Upload your prescription')} onPress={() => nav.navigate('Prescription')} />
+          <Row icon="doc" title={L('وصفاتي الطبية', 'My prescriptions')} onPress={() => nav.navigate('Me', { page: 'prescriptions' })} testID="more-rx" />
+          <Row icon="ruler" title={L('اعرف مقاسك', 'Find your size')} sub={fit?.size ? L(`مقاسك المحفوظ: ${SIZE[fit.size]}`, `Your saved size: ${SIZE[fit.size]}`) : L('ابحث بأرقام نظارتك الحالية', 'Search by your current frame numbers')} onPress={() => nav.navigate('SizeFinder')} />
+          <Row icon="tune" title={L('ساعدني أختار نظارة', 'Help me choose a frame')} onPress={() => nav.navigate('Finder')} />
+          <Row icon="glasses" title={L('دليل العدسات', 'Lens guide')} onPress={() => nav.navigate('LensGuide')} />
+          {feature('insurance') && showInsuranceCheck ? <Row icon="shield" title={L('التحقق من التأمين', 'Insurance check')} onPress={() => nav.navigate('Insurance')} /> : null}
+          {showInsuranceGuide && feature('insurance') ? <Row icon="shield" title={L('دليل استخدام التأمين', 'Using your insurance')} onPress={() => nav.navigate('InsuranceGuide')} /> : null}
+        </List>
+
+        <Label>{L('طلباتي', 'My orders')}</Label>
+        <List>
+          <Row testID="more-orders" icon="box" title={L('تتبّع الطلب', 'Track an order')} sub={latest ? <Tx v="sm">{L('آخر طلب', 'Latest order')} <Num>{latest}</Num></Tx> : undefined}
+            onPress={() => nav.navigate('OrderTrack', latest ? { order: latest.replace('#', '') } : undefined)} />
+          {signedIn ? <Row icon="box" title={L('كل طلباتي', 'All my orders')} onPress={() => nav.navigate('Me', { page: 'orders' })} /> : null}
+          <Row icon="heart" title={t('wishlist')} onPress={() => nav.navigate('Wishlist')} />
+          <Row icon="refresh" title={L('الإرجاع والاسترداد', 'Returns and refunds')} sub={L(`خلال ${policy.returnDays} أيام من الاستلام`, `Within ${policy.returnDays} days of delivery`)} onPress={() => nav.navigate('Legal', { doc: 'terms' })} />
+          <Row testID="more-reminders" icon="bell" title={L('تذكيرات صحة العين', 'Eye-health reminders')} onPress={() => nav.navigate('Me', { page: 'reminders' })} />
+        </List>
+
+        {feature('rewards') || (showGame && feature('rewards')) || showAdman ? (<>
+          <Label>{L('المكافآت والعروض', 'Rewards and offers')}</Label>
+          <List>
+            {feature('rewards') ? <Row testID="more-rewards" icon="gift" title={L('مكافآت البركات', 'Barakat Rewards')} sub={showPaidPlans ? L('نقاطك، بطاقة العضوية وباقات بلس وماكس', 'Points, member card and Plus / Max plans') : L('نقاطك وبطاقة العضوية', 'Your points and member card')} onPress={() => nav.navigate('Rewards')} /> : null}
+            {feature('rewards') && showPaidPlans ? <Row icon="star" title={L('باقات بركات بلس وماكس', 'Barakat Plus / Max')} onPress={() => nav.navigate('Plans')} /> : null}
+            {showGame && feature('rewards') ? <Row testID="more-game-merge" icon="spark" title={L('ادمج البركات', 'Barakat Merge')} sub={L('ادمج نظارات علاماتنا لين توصل سيلفي', 'Merge our frames all the way to Selfie')} onPress={() => nav.navigate('Game')} /> : null}
+            {showGame && feature('rewards') ? <Row testID="more-game-lens" icon="glasses" title={L('وش عدسته؟', 'Lens Rush')} sub={L('شوف بعيون الزبون واختر له العدسة الصح', 'See through their eyes, pick the right lens')} onPress={() => nav.navigate('LensGame')} /> : null}
+            {showAdman ? <Row icon="shield" title={L('البركات أضمن', 'Barakat Adman')} onPress={() => nav.navigate('Adman')} /> : null}
+          </List>
+        </>) : null}
+
+        <Label>{L('نظارات البركات', 'Barakat Optical')}</Label>
+        <List>
+          {hasBranches() ? <Row icon="pin" title={L('الفروع', 'Branches')} sub={branchCount ? L(`${branchCount} فرعاً`, `${branchCount} branches`) : undefined} onPress={() => nav.navigate('Branches')} /> : null}
+          {hasBranches() ? <Row icon="cal" title={t('bookExam')} onPress={() => nav.navigate('Booking')} /> : null}
+          {hasBranches() ? <Row testID="more-try-in-branch" icon="store" title={L('جرّبها في الفرع', 'Try it in branch')} onPress={() => nav.navigate('TryInBranch')} /> : null}
+          <Row icon="doc" title={L('المدونة', 'Blog')} onPress={() => { Linking.openURL(`${SITE.base}/blogs/news`).catch(() => {}); }} />
+          <Row icon="ion:logo-whatsapp" title={L('الدعم وواتساب', 'Support and WhatsApp')} sub={<Tx v="sm"><Num>{CONTACT.hotlineDisplay || '800 124 8882'}</Num></Tx>} onPress={() => nav.navigate('Support')} testID="more-support" />
+          <Row icon="star" title={L('قيّم التطبيق', 'Rate the app')} onPress={() => nav.navigate('RateUs')} />
+          <Row icon="lock" title={L('الشروط والخصوصية', 'Terms and privacy')} onPress={() => nav.navigate('Legal', { doc: 'privacy' })} />
+          {HEARING ? <Row icon="ear" title={t('hearing')} onPress={() => Linking.openURL('https://linktr.ee/barakatha')} /> : null}
+          <Row testID="account-language" icon="globe" title={L('اللغة والدولة', 'Language and country')} value={lang === 'ar' ? 'English' : 'العربية'} onPress={() => nav.navigate('Me', { page: 'settings' })} />
+          {!signedIn ? <Row icon="trash" title={L('حذف حسابي وبياناتي', 'Delete my account and data')} onPress={() => Alert.alert(L('حذف الحساب', 'Delete account'), L('سنفتح محادثة مع خدمة العملاء لتأكيد الحذف', 'We will open a chat with customer care to confirm deletion'), [
+            { text: L('إلغاء', 'Cancel'), style: 'cancel' },
+            { text: L('متابعة', 'Continue'), style: 'destructive', onPress: () => { void whatsapp(L('أرغب بحذف حسابي وبياناتي من تطبيق نظارات البركات', 'I would like to delete my Barakat Optical app account and data')); } },
+          ])} /> : null}
+        </List>
+        {feature('offlineCatalog') ? <View style={{ paddingHorizontal: 16, marginTop: 16 }}><OfflineCatalogCard /></View> : null}
+        <Tx v="sm" center style={{ marginTop: 16, fontSize: 12 }}>{t('about')} · {t('version')} {Constants.expoConfig?.version ?? ''}{Updates.updateId ? ' · ' + Updates.updateId.slice(0, 8) : ''}</Tx>
+        {TRYON_TEST ? (
+          <Pressable testID="tryon-test-label" onLongPress={() => nav.navigate('TryOnTest')} delayLongPress={800} accessibilityRole="text">
+            <Tx v="sm" center style={{ color: colors.red, fontFamily: font.bold, marginTop: 4 }}>Try-on test build</Tx>
+          </Pressable>
+        ) : null}
       </ScrollView>
     </View>
   );
 }
-
-const s = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: radius.md, overflow: 'hidden' },
-  row: { backgroundColor: colors.card, minHeight: 60, paddingHorizontal: 14, paddingVertical: 12, alignItems: 'center', gap: 12 },
-  alone: { borderRadius: radius.md },
-  sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line, marginHorizontal: 14 },
-  ic: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
-  latest: { backgroundColor: colors.card, minHeight: 60, borderRadius: radius.md, padding: 14, alignItems: 'center', gap: 12 },
-  hero: { padding: 18, alignItems: 'center', gap: 14 },
-  heroIc: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
-});

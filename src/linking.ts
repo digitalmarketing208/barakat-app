@@ -49,6 +49,7 @@ export const linking: LinkingOptions<RootParams> = {
       Plans: 'plans',
       ReceiptScan: 'receipt',
       Account: 'account',
+      Me: 'me/:page',
       SignIn: 'sign-in',
       Spin: 'spin',
       Support: 'support',

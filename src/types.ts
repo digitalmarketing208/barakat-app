@@ -21,6 +21,8 @@ export type RootParams = {
   ReceiptScan: undefined;
   SignIn: undefined;
   Account: undefined;
+  /** design-c (2.7): account detail pages (orders, addresses, saved prescriptions, settings, reminders). */
+  Me: { page: 'orders' | 'addresses' | 'prescriptions' | 'settings' | 'reminders' };
   DeleteAccount: undefined;
   Booking: { branch?: string } | undefined;
   LensGuide: undefined;

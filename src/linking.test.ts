@@ -45,6 +45,8 @@ const push: [string, string, Record<string, unknown>?][] = [
   ['barakat://lens-try-on/colored-contact-lenses-lensme-honey', 'LensTryOn', { handle: 'colored-contact-lenses-lensme-honey' }],
   ['barakat://try-in-branch', 'TryInBranch'],
   ['barakat://assistant', 'Assistant'],
+  ['barakat://me/settings', 'Me', { page: 'settings' }],
+  ['barakat://me/orders', 'Me', { page: 'orders' }],
   ['barakat://photo-search', 'PhotoSearch'],
   // 2.6.0: try-on and branches are full-screen routes (they were tabs until 2.5).
   ['barakat://try-on', 'TryOn'],
