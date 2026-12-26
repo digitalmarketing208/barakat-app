@@ -1,6 +1,8 @@
 // Deep links: barakat://... (push taps, WhatsApp bot, QR posters) and https://barakatoptical.com.sa/... (shared links).
 // Website paths are mapped so a shared product or collection link opens the same page in the app.
 import type { LinkingOptions } from '@react-navigation/native';
+// From core (re-exported unchanged by native) so the Node deep-link tests can load this file.
+import { getStateFromPath as navStateFromPath } from '@react-navigation/core';
 import type { RootParams } from './types';
 import { COUNTRIES, STORES, StoreConfig, CountryCode } from './config';
 
@@ -18,6 +20,20 @@ export function storePrefixes(stores: Record<CountryCode, Pick<StoreConfig, 'ena
     }
   }
   return out;
+}
+
+/** Website pages that open an app screen with fixed params: the Antique AlBarakat page (/pages/classics, formerly the
+ *  Barakat Archive) opens the Antique landing, i.e. the Shop tab on the `classic` collection. Pure, exported for tests. */
+export const PAGE_REWRITES: Record<string, string> = {
+  'pages/classics': 'collections/classic',
+  'pages/classic': 'collections/classic',
+  'pages/antique': 'collections/classic',
+};
+export function rewritePath(path: string): string {
+  const m = /^\/*([^?#]*?)\/*([?#].*)?$/.exec(path);
+  const bare = (m?.[1] ?? path).toLowerCase();
+  const to = PAGE_REWRITES[bare];
+  return to ? to + (m?.[2] ?? '') : path;
 }
 
 export const linking: LinkingOptions<RootParams> = {
@@ -63,6 +79,7 @@ export const linking: LinkingOptions<RootParams> = {
       PhotoSearch: 'photo-search',
     },
   },
+  getStateFromPath: (path, options) => navStateFromPath(rewritePath(path), options),
 };
 
 /** Navigation route for a barakat:// or store URL, used for notification taps. */

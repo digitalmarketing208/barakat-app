@@ -124,6 +124,12 @@ type Props = {
   error?: string | null;
   /** Bumps each time an incomplete add is attempted: the lens flow opens at the missing step. */
   errorTick?: number;
+  /** The flow's last button adds frame + lens to the cart (the product page's own add, same lines and keys). */
+  onAdd?: () => void | Promise<void>;
+  /** Bumps to open the flow from an entry on the page (the "Add lenses" row). */
+  openTick?: number;
+  /** Render only the full-screen flow (the page draws its own "Add lenses" entry). */
+  flowOnly?: boolean;
 };
 
 /** Display names for the lens packages in the design (title + English code). Cart values still use lensName(). */
@@ -171,7 +177,7 @@ function FrameRow({ p }: { p: Product | null }) {
   );
 }
 
-function LensFlow({ open, onClose, addons, value, onChange, productHandle, error, startAt }: Props & { open: boolean; onClose: () => void; startAt: Step }) {
+function LensFlow({ open, onClose, addons, value, onChange, productHandle, error, startAt, onAdd }: Props & { open: boolean; onClose: () => void; startAt: Step }) {
   const { lang } = useI18n();
   const { row } = useDir();
   const s = useS();
@@ -210,19 +216,22 @@ function LensFlow({ open, onClose, addons, value, onChange, productHandle, error
       else if (value.rx === 'no') onChange({ ...value, rx: null });
       setStep(2); return;
     }
+    // Last step: close the flow and add frame + lens with the page's add (value is already the page's lens state).
+    const finish = () => { onClose(); if (onAdd) void onAdd(); };
     if (step === 2) {
       if (!value.lens) return;
-      if (use === 'plano') { onClose(); return; }
+      if (use === 'plano') { finish(); return; }
       setStep(3); return;
     }
     if (step === 'manual') {
       if (manualRxIssue(value.manual ?? emptyManualRx())) { setMErr(true); return; }
-      onClose(); return;
+      finish(); return;
     }
-    if (!lensError(value, lang)) onClose();
+    if (!lensError(value, lang)) finish();
   };
+  const last = (step === 2 && use === 'plano') || step === 3 || step === 'manual';
   const nextLabel = step === 1 && use === 'progressive' ? (ar ? 'احجز فحصاً في الفرع' : 'Book in a branch')
-    : (step === 2 && use === 'plano') || step === 3 || step === 'manual' ? (ar ? 'تم' : 'Done') : (ar ? 'التالي' : 'Next');
+    : last ? (onAdd ? (ar ? 'أضف إلى السلة' : 'Add to cart') : (ar ? 'تم' : 'Done')) : (ar ? 'التالي' : 'Next');
   const nextOff = (step === 2 && !value.lens) || (step === 3 && !!lensError(value, lang));
 
   const rxSel: 'photo' | 'type' | 'later' | 'test' | null = value.rx === 'yes' ? (value.rxMode === 'type' ? 'type' : 'photo') : value.rx === 'later' ? (value.rxUri === 'eye-test' ? 'test' : 'later') : null;
@@ -322,7 +331,7 @@ function LensFlow({ open, onClose, addons, value, onChange, productHandle, error
 }
 
 function LensPickerImpl(props: Props) {
-  const { addons, value, error, errorTick } = props;
+  const { addons, value, error, errorTick, openTick, flowOnly } = props;
   const { lang } = useI18n();
   const { row } = useDir();
   const s = useS();
@@ -345,6 +354,10 @@ function LensPickerImpl(props: Props) {
     : value.rx === 'later' ? (value.rxUri === 'eye-test' ? (ar ? 'الوصفة: بعد فحص النظر في الفرع' : 'Prescription: after a branch eye test') : (ar ? 'الوصفة: أرسلها لاحقاً' : 'Prescription: send later'))
       : value.rx === 'no' ? (ar ? 'بدون قوة' : 'No power') : null;
   const go = () => { setStartAt(value.lens ? (value.rx ? 3 : 2) : 1); setRun((n) => n + 1); setOpen(true); };
+  // An entry on the page ("Add lenses") opens the flow where the choice stands.
+  const [seenOpen, setSeenOpen] = useState(openTick);
+  if (openTick !== seenOpen) { setSeenOpen(openTick); if (openTick) go(); }
+  if (flowOnly) return <LensFlow key={run} {...props} open={open} onClose={() => setOpen(false)} startAt={startAt} />;
   return (
     <View style={st.sum} testID="lens-summary">
       <View style={{ flexDirection: row, alignItems: 'center', gap: 12 }}>

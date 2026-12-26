@@ -18,10 +18,10 @@ import { useDir } from '../discovery/dir';
 import { NetworkError, NewLine, Product, ShopifyConfigError, Variant, fetchProduct, money, sized } from '../shopify';
 import { saveRx } from '../account/rxStore';
 import { onReconnect } from '../net/status';
-import { EMPTY_LENS, allLenses, LensPicker, LensState, isBasic, lensError, lensName, useLensAddons } from '../LensPicker';
+import { EMPTY_LENS, allLenses, LensPicker, LensState, isBasic, lensError, lensName, lensUi, useLensAddons } from '../LensPicker';
 import { emptyManualRx, manualRxAttrs } from '../rx/manualRx';
 import { whatsapp } from '../links';
-import { LENS_TRYON, SITE, UPSELL, sitePage } from '../config';
+import { LENS_TRYON, SITE, UPSELL, feature, showInsuranceCheck, sitePage } from '../config';
 import { hasTryOn, tryOnKnown, useTryOnIndex } from '../tryon/index';
 import { swatchOf } from '../kit/swatch';
 import { Icon } from '../kit/Icon';
@@ -95,6 +95,7 @@ export default function ProductScreen() {
   const [guide, setGuide] = useState(false);
   const [barH, setBarH] = useState(96);
   const [lensErr, setLensErr] = useState<string | null>(null);
+  const [lensOpen, setLensOpen] = useState(0); // bumps to open the full-screen lens flow from the "Add lenses" entry
   const [errTick, setErrTick] = useState(0);
   const [descOpen, setDescOpen] = useState(false);
   const [clOpen, setClOpen] = useState(false);
@@ -428,15 +429,35 @@ export default function ProductScreen() {
             </View>
             {canBuy && <InstalmentLine amount={Number(price.amount) + lensPrice} />}
           </View>
-          {needsLens && lensFrom ? (
-            <Pressable testID="pdp-lens-banner" onPress={() => scrollRef.current?.scrollTo({ y: Math.max(0, innerY.current + lensY.current - 90), animated: true })} accessibilityRole="button"
-              style={{ flexDirection: row, gap: 10, alignItems: 'flex-start', padding: 14, borderRadius: 12, backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.goldLine }}>
-              <Icon name="glasses" size={22} color={colors.goldInk} />
-              <View style={{ flex: 1, gap: 6 }}>
-                <T style={{ fontSize: 13.5, lineHeight: 21, color: colors.goldInk }}>{L(`هذا سعر الإطار. أضف عدساتك الطبية من ${lensFrom} ${t('sar')}`, `This is the frame price. Add prescription lenses from ${lensFrom} ${t('sar')}`)}</T>
-                <View style={{ alignSelf: rtl ? 'flex-end' : 'flex-start' }}><Tag label={L('حصري أونلاين', 'Online only')} tone="web" /></View>
-              </View>
-            </Pressable>
+          {needsLens ? (
+            // "Add lenses" entry (design 06-pdp): the full-screen lens flow replaces the inline picker; its last step adds frame + lens.
+            <View onLayout={(e) => { lensY.current = e.nativeEvent.layout.y; }} style={{ gap: 6 }}>
+              <Pressable testID="pdp-lens-banner" onPress={() => setLensOpen((n) => n + 1)} accessibilityRole="button"
+                accessibilityLabel={lensState.lens ? L('تعديل العدسات', 'Edit lenses') : L('أضف العدسات', 'Add lenses')}
+                style={{ flexDirection: row, gap: 10, alignItems: 'center', padding: 14, borderRadius: 12, backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: lensErr ? colors.red : colors.goldLine }}>
+                <Icon name="glasses" size={22} color={colors.goldInk} />
+                <View style={{ flex: 1, gap: 6 }}>
+                  {lensState.lens ? (<>
+                    <T style={{ fontSize: 14, lineHeight: 21, fontFamily: font.bold, color: colors.goldInk }}>{lensUi(lensState.lens, lang).title}</T>
+                    <T style={{ fontSize: 12.5, color: colors.goldInk }}>{lensState.rx === 'yes' ? (lensState.rxMode === 'type' ? L('الوصفة: مُدخلة يدوياً', 'Prescription: typed in') : L('الوصفة: صورة', 'Prescription: photo'))
+                      : lensState.rx === 'later' ? L('الوصفة: أرسلها لاحقاً', 'Prescription: send later') : lensState.rx === 'no' ? L('بدون قوة', 'No power') : L('أكمل الوصفة الطبية', 'Complete your prescription')}</T>
+                  </>) : (
+                    <T style={{ fontSize: 13.5, lineHeight: 21, color: colors.goldInk }}>{lensFrom ? L(`هذا سعر الإطار. أضف عدساتك الطبية من ${lensFrom} ${t('sar')}`, `This is the frame price. Add prescription lenses from ${lensFrom} ${t('sar')}`) : L('هذا سعر الإطار. أضف عدساتك الطبية', 'This is the frame price. Add prescription lenses')}</T>
+                  )}
+                  <View style={{ alignSelf: rtl ? 'flex-end' : 'flex-start' }}><Tag label={L('حصري أونلاين', 'Online only')} tone="web" /></View>
+                </View>
+                <View testID="lens-open" style={{ paddingHorizontal: 14, height: 40, borderRadius: 20, backgroundColor: lensState.lens && !incompleteNow ? colors.card : colors.ink, borderWidth: 1, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontFamily: font.bold, fontSize: 13, color: lensState.lens && !incompleteNow ? colors.ink : colors.card }}>{lensState.lens ? L('تعديل', 'Edit') : L('أضف العدسات', 'Add lenses')}</Text>
+                </View>
+              </Pressable>
+              {!!lensErr && <T testID="lens-error" accessibilityRole="alert" style={{ fontSize: 13, fontFamily: font.bold, color: colors.red }}>{lensErr}</T>}
+              {feature('insurance') && showInsuranceCheck ? (
+                <Pressable onPress={() => nav.navigate('Insurance')} accessibilityRole="link" style={{ minHeight: 36, justifyContent: 'center' }}>
+                  <T style={{ fontSize: 13, color: colors.ink, textDecorationLine: 'underline' }}>{L('تدفع بالتأمين؟ تحقق من تغطيتك', 'Paying with insurance? Check your cover')}</T>
+                </Pressable>
+              ) : null}
+              <LensPicker flowOnly addons={addons} value={lensState} onChange={(v) => { setLensErr(null); setLensState(v); }} productHandle={p.handle} error={lensErr} errorTick={errTick} openTick={lensOpen} onAdd={add} />
+            </View>
           ) : null}
           {!!live && (
             <View style={{ flexDirection: row, alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -529,11 +550,6 @@ export default function ProductScreen() {
           {!isContact && (
             <BranchStockBlock stock={branchStock} loading={stockLoading}
               item={{ title: p.title, variantTitle: variant?.title, variantId: variant?.id, sku: variant?.sku, url: productUrl, image: variant?.image?.url ?? p.featuredImage?.url }} />
-          )}
-          {needsLens && (
-            <View onLayout={(e) => { lensY.current = e.nativeEvent.layout.y; }}>
-              <LensPicker addons={addons} value={lensState} onChange={(v) => { setLensErr(null); setLensState(v); }} productHandle={p.handle} error={lensErr} errorTick={errTick} />
-            </View>
           )}
 
           {needsLens && UPSELL && <LensNudge current={lensState.lens} addons={addons} onSwitch={(l) => setLensState((v) => ({ ...v, lens: l }))} />}

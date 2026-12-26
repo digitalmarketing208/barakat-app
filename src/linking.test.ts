@@ -4,7 +4,7 @@
 // cannot load under Node because it imports react-native).
 import assert from 'node:assert/strict';
 import { getStateFromPath } from '@react-navigation/core';
-import { linking } from './linking';
+import { linking, rewritePath } from './linking';
 
 type State = { routes: { name: string; params?: Record<string, unknown>; state?: State }[] };
 
@@ -90,5 +90,23 @@ test('website collection with encoded handle', () => {
   assert.equal(r.params?.collection, 'sunglasses all');
 });
 test('Tabs nesting for Shop', () => assert.deepEqual(resolve('barakat://collections/y').path, ['Tabs', 'Shop']));
+
+// Antique AlBarakat: the website page /pages/classics opens the Antique landing (Shop on the classic collection).
+test('pages/classics rewrite', () => {
+  assert.equal(rewritePath('pages/classics'), 'collections/classic');
+  assert.equal(rewritePath('/pages/classics/?utm_source=x'), 'collections/classic?utm_source=x');
+  assert.equal(rewritePath('pages/branches'), 'pages/branches');
+});
+test('website /pages/classics opens the Antique landing', () => {
+  for (const url of ['https://barakatoptical.com.sa/pages/classics', 'barakat://pages/classics']) {
+    const st = linking.getStateFromPath!(strip(url), config as never) as State | undefined;
+    assert.ok(st, 'unresolved: ' + url);
+    let r = st.routes[st.routes.length - 1];
+    const path = [r.name];
+    while (r.state) { r = r.state.routes[r.state.routes.length - 1]; path.push(r.name); }
+    assert.deepEqual(path, ['Tabs', 'Shop']);
+    assert.deepEqual(r.params, { collection: 'classic' });
+  }
+});
 
 console.log(`linking: ${passed} tests passed`);

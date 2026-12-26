@@ -41,7 +41,7 @@ export type Cart = {
   discountAllocations?: { discountedAmount: Money }[];
   /** Shopify cart warnings from the last change (e.g. quantity reduced to what is in stock). */
   warnings?: { code: string; message: string }[];
-  lines: { id: string; quantity: number; attributes?: { key: string; value: string }[]; discountAllocations?: { discountedAmount: Money }[]; merchandise: { id: string; title: string; product: { title: string; handle: string }; image?: { url: string } | null; price: Money } }[];
+  lines: { id: string; quantity: number; attributes?: { key: string; value: string }[]; discountAllocations?: { discountedAmount: Money }[]; merchandise: { id: string; title: string; product: { title: string; handle: string; vendor?: string }; image?: { url: string } | null; price: Money } }[];
 };
 
 export class ShopifyConfigError extends Error {}
@@ -367,7 +367,7 @@ const CART_FIELDS = `
   discountCodes { code applicable }
   discountAllocations { discountedAmount { amount currencyCode } }
   lines(first: 100) { nodes { id quantity attributes { key value } discountAllocations { discountedAmount { amount currencyCode } } merchandise { ... on ProductVariant {
-    id title image { url } price { amount currencyCode } product { title handle } } } } }`;
+    id title image { url } price { amount currencyCode } product { title handle vendor } } } } }`;
 type RawCart = Omit<Cart, 'lines'> & { lines: { nodes: Cart['lines'] } };
 const shapeCart = (c: RawCart): Cart => ({ ...c, lines: c.lines.nodes });
 const ERRS = 'userErrors { message } warnings { code message }';

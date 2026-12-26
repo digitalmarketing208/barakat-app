@@ -59,7 +59,7 @@ const PieceCard = memo(function PieceCard({ p, n, width, pick, onOpen }: { p: Pr
           {pick ? (lang === 'ar' ? ' · اختيار الهواة' : ' · Collector pick') : ''}
         </Text>
         <Text numberOfLines={2} style={{ fontFamily: font.bold, fontSize: 15, lineHeight: 23, color: colors.ink, textAlign: al, minHeight: 46 }}>{p.title}</Text>
-        <View style={{ flexDirection: row }}><Price p={p} size={17} /></View>
+        <View style={{ flexDirection: row }}><Price p={p} size={17} whole /></View>
       </View>
     </PressableScale>
   );

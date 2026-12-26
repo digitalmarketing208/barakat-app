@@ -516,10 +516,11 @@ const GroupCard = memo(function GroupCard({ g, busy, onQty, onRemove, onSave, on
   const rx = attr(l, 'Prescription');
   const price = (m: { amount: string }) => `${money(m)} ${t('sar')}`;
   const extra = (l.attributes ?? []).filter((a) => !a.key.startsWith('_') && a.value && !['Lens', 'Prescription', 'For frame'].includes(a.key));
-  const p = l.merchandise.product as { title: string; vendor?: string; handle: string };
+  const p = l.merchandise.product;
   const variant = l.merchandise.title !== 'Default Title' ? l.merchandise.title : '';
   const hex = variant ? swatchOf(variant.split('(')[0].trim()) : null;
-  const vendor = (p as { vendor?: string }).vendor;
+  // Brand above the title (vendor from the cart query, design 07-cart).
+  const vendor = p.vendor;
   return (
     <View testID="cart-line" style={c.card}>
       <View style={{ flexDirection: row, gap: 12 }}>
