@@ -5,7 +5,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '../kit/Ion';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Ellipse, Path } from 'react-native-svg';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -20,6 +20,7 @@ import { Product, fetchProduct, sized } from '../shopify';
 import { SITE } from '../config';
 import { waUrl } from '../links';
 import { tint } from '../product/tint';
+import { ChipPill } from '../ui/new-b/kit';
 import { fetchTryFeed, useProductStock } from '../branchStock/api';
 import { PICKUP_BRANCHES, SWATCH, TryFeed, TryItem, branchesWith, frameShape, modelName, notifyPhotosText, pickupRow, reserveTryText, rowCity, rowName, sizeLabel, tryText } from '../branchStock/data';
 
@@ -28,18 +29,22 @@ const tx = (lang: string, ar: string, en: string) => (lang === 'ar' ? ar : en);
 const CITY_AR: Record<string, string> = { Riyadh: 'الرياض', Jeddah: 'جدة', Makkah: 'مكة المكرمة', Taif: 'الطائف', Khobar: 'الخبر', Jubail: 'الجبيل', 'Al Hofuf': 'الهفوف', 'Al Qassim': 'القصيم', 'Khamis Mushait': 'خميس مشيط' };
 
 function FrameDrawing({ shape }: { shape: 'full' | 'half' | 'rimless' }) {
-  const stroke = colors.red;
-  const lens = 'M14 18 H58 V40 Q58 56 40 56 H28 Q14 56 14 40 Z';
-  const lensR = 'M82 18 H126 V40 Q126 56 112 56 H100 Q82 56 82 40 Z';
+  // Neutral line drawing (design app 25): ink rims, pale lenses, a soft shadow. Never a photo of the piece.
+  const stroke = colors.ink;
+  const glass = '#E6ECEF';
+  const lens = 'M14 18 H60 V36 Q60 54 42 54 H30 Q14 54 14 38 Z';
+  const lensR = 'M80 18 H126 V38 Q126 54 110 54 H98 Q80 54 80 36 Z';
   return (
-    <Svg width={180} height={80} viewBox="0 0 140 70" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Path d="M58 22 Q70 14 82 22" stroke={stroke} strokeWidth={3} fill="none" />
-      <Path d="M14 18 L4 14 M126 18 L136 14" stroke={stroke} strokeWidth={3} fill="none" />
+    <Svg width={220} height={96} viewBox="0 0 140 70" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Ellipse cx={70} cy={64} rx={50} ry={2.5} fill="rgba(17,17,17,0.10)" />
+      <Path d="M60 22 Q70 16 80 22" stroke={stroke} strokeWidth={3.5} fill="none" strokeLinecap="round" />
+      <Path d="M14 19 L3 15 M126 19 L137 15" stroke={stroke} strokeWidth={3} fill="none" strokeLinecap="round" />
       {shape === 'rimless'
-        ? <><Path d={lens} stroke={stroke} strokeWidth={1} strokeDasharray="3 3" fill={colors.goldSoft} /><Path d={lensR} stroke={stroke} strokeWidth={1} strokeDasharray="3 3" fill={colors.goldSoft} /></>
+        ? <><Path d={lens} stroke={stroke} strokeWidth={1} strokeDasharray="3 3" fill={glass} /><Path d={lensR} stroke={stroke} strokeWidth={1} strokeDasharray="3 3" fill={glass} /></>
         : shape === 'half'
-          ? <><Path d={lens} stroke={stroke} strokeWidth={1} fill={colors.goldSoft} /><Path d={lensR} stroke={stroke} strokeWidth={1} fill={colors.goldSoft} /><Path d="M14 18 H58 M82 18 H126" stroke={stroke} strokeWidth={4} /></>
-          : <><Path d={lens} stroke={stroke} strokeWidth={3.5} fill={colors.goldSoft} /><Path d={lensR} stroke={stroke} strokeWidth={3.5} fill={colors.goldSoft} /></>}
+          ? <><Path d={lens} stroke={stroke} strokeWidth={1} fill={glass} /><Path d={lensR} stroke={stroke} strokeWidth={1} fill={glass} /><Path d="M14 18 H60 M80 18 H126" stroke={stroke} strokeWidth={5} strokeLinecap="round" /></>
+          : <><Path d={lens} stroke={stroke} strokeWidth={4.5} fill={glass} strokeLinejoin="round" /><Path d={lensR} stroke={stroke} strokeWidth={4.5} fill={glass} strokeLinejoin="round" /></>}
+      <Path d="M22 24 L30 22 M88 24 L96 22" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" />
     </Svg>
   );
 }
@@ -77,19 +82,19 @@ function ModelCard({ item, no, lang, city }: { item: TryItem; no: number; lang: 
   return (
     <View testID="try-card" style={st.card}>
       <View style={[st.cardHead, { flexDirection: row }]}>
-        <Text style={st.no}>№ {String(no).padStart(2, '0')}</Text>
-        <View style={{ flex: 1 }} />
+        <T style={{ color: colors.muted, fontSize: 14 }}>{tx(lang, 'من الأكثر مبيعاً في فروعنا', 'A best seller in our branches')}</T>
         <View style={[st.dot, { backgroundColor: colors.gold }]} />
-        <T style={{ color: colors.muted, fontSize: 13 }}>{tx(lang, 'من الأكثر مبيعاً في فروعنا', 'A best seller in our branches')}</T>
+        <View style={{ flex: 1 }} />
+        <Text style={[st.no, { writingDirection: 'ltr' }]}>№ {String(no).padStart(2, '0')}</Text>
       </View>
       <View style={{ padding: 16, gap: 10 }}>
         <View style={st.draw}><FrameDrawing shape={shape} /><T style={{ color: colors.muted, fontSize: 12 }}>{tx(lang, 'رسم توضيحي لنوع الإطار · ليست صورة القطعة', 'Drawing of the frame type · not a photo of the piece')}</T></View>
-        <T style={{ color: colors.muted, fontSize: 12, fontFamily: font.bold, letterSpacing: 1 }}>{item.b}</T>
-        <Text style={{ fontFamily: font.black, fontSize: 18, color: colors.text, writingDirection: 'ltr', textAlign: lang === 'ar' ? 'right' : 'left' }}>{modelName(item.m)}</Text>
+        <Text style={{ color: colors.muted, fontSize: 12, fontFamily: font.bold, letterSpacing: 1.2, textAlign: lang === 'ar' ? 'right' : 'left', textTransform: 'uppercase' }}>{item.b}</Text>
+        <Text style={{ fontFamily: font.bold, fontSize: 18, color: colors.ink, writingDirection: 'ltr', textAlign: 'left' }}>{modelName(item.m)}</Text>
         <View style={[st.spec, { flexDirection: row }]}><T style={{ color: colors.muted }}>{tx(lang, 'النوع', 'Type')}</T><T>{kind} · {ft}</T></View>
         {!!item.sz && <View style={[st.spec, { flexDirection: row }]}><T style={{ color: colors.muted }}>{tx(lang, 'المقاس', 'Size')}</T><Text style={{ fontFamily: font.medium, writingDirection: 'ltr' }}>{sizeLabel(item.sz)}</Text></View>}
         {swatches.length > 0 && <View style={[st.spec, { flexDirection: row, borderBottomWidth: 0 }]}><T style={{ color: colors.muted }}>{tx(lang, 'ألوان في الفروع', 'Colours in branches')}</T>
-          <View style={{ flexDirection: row, gap: 6 }}>{swatches.map((c, i) => <View key={i} style={[st.sw, { backgroundColor: c }]} />)}</View></View>}
+          <View style={{ flexDirection: 'row', gap: 6 }}>{swatches.map((c, i) => <View key={i} style={[st.sw, { backgroundColor: c }]} />)}</View></View>}
         {codes.length > 0 && <BranchList codes={codes} lang={lang} limit={open ? 4 : 0} onMore={open ? undefined : () => setOpen(true)} />}
         <Button testID="try-reserve" title={tx(lang, 'احجزها وجرّبها في الفرع', 'Reserve and try it in branch')} icon="logo-whatsapp"
           onPress={() => { Linking.openURL(waUrl(tryText({ lang, item }))).catch(() => {}); }} />
@@ -148,14 +153,11 @@ export default function TryInBranchScreen() {
           'Best sellers in our branches that we have not photographed for the site yet. Pick a model, reserve it on WhatsApp, then try it at your nearest branch before you buy')}</T>
         {!!params?.handle && <ProductTry handle={params.handle} lang={lang} />}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, transform: flip ? [{ scaleX: -1 }] : undefined }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
-          {[null, ...cities].map((c) => {
-            const on = city === c;
-            return (
-              <Pressable key={c ?? 'all'} onPress={() => setCity(c)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[st.chip, on && st.chipOn, { transform: flip ? [{ scaleX: -1 }] : undefined }]}>
-                <Text style={[st.chipTxt, on && { color: colors.onBrand }]}>{c ? (lang === 'ar' ? CITY_AR[c] ?? c : c) : tx(lang, 'كل المدن', 'All cities')}</Text>
-              </Pressable>
-            );
-          })}
+          {[null, ...cities].map((c) => (
+            <View key={c ?? 'all'} style={{ transform: flip ? [{ scaleX: -1 }] : undefined }}>
+              <ChipPill testID="try-city" label={c ? (lang === 'ar' ? CITY_AR[c] ?? c : c) : tx(lang, 'كل المدن', 'All cities')} on={city === c} onPress={() => setCity(c)} />
+            </View>
+          ))}
         </ScrollView>
         {feed === undefined ? <Skeleton style={{ height: 300 }} />
           : items.length ? items.map((it, i) => <ModelCard key={`${it.b}-${it.m}`} item={it} no={i + 1} lang={lang} city={city} />)
@@ -178,18 +180,15 @@ export default function TryInBranchScreen() {
 }
 
 const st = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  card: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
   cardHead: { alignItems: 'center', gap: 8, paddingHorizontal: 16, minHeight: 52, borderBottomWidth: 2, borderBottomColor: colors.red },
-  no: { fontFamily: font.black, color: colors.red, fontSize: 16 },
-  draw: { backgroundColor: colors.surfaceAlt, borderRadius: radius.md, alignItems: 'center', paddingVertical: 18, gap: 8 },
+  no: { fontFamily: font.bold, color: colors.red, fontSize: 16 },
+  draw: { backgroundColor: colors.stage, borderRadius: radius.md, alignItems: 'center', paddingVertical: 22, gap: 10 },
   spec: { justifyContent: 'space-between', alignItems: 'center', minHeight: 44, borderBottomWidth: 1, borderBottomColor: colors.line, borderStyle: 'dashed' },
   sw: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: colors.line },
-  avail: { backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 12, gap: 4 },
+  avail: { backgroundColor: colors.stage, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 8, gap: 0 },
   bRow: { alignItems: 'center', gap: 8, minHeight: 44, borderTopWidth: 1, borderTopColor: colors.line },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.success },
   pill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 2 },
-  chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, justifyContent: 'center', backgroundColor: colors.card },
-  chipOn: { backgroundColor: colors.black, borderColor: colors.black },
-  chipTxt: { fontFamily: font.medium, fontSize: 14, color: colors.text },
   thumb: { width: 88, height: 64, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt },
 });

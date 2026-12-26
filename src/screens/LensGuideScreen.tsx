@@ -1,64 +1,87 @@
+// Lens guide (design app 42): the online-exclusive lens packages as photo cards with their live Shopify prices,
+// a note that progressive lenses are ordered in branches, and one red button to pick a frame.
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Ionicons from '../kit/Ion';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { colors, font, radius, shadow } from '../theme';
+import { colors, font, gutter, radius } from '../theme';
 import { useI18n } from '../i18n';
-import { Button, T } from '../ui';
+import { useDir } from '../discovery/dir';
+import { Button, T, TextLink } from '../ui';
 import type { RootParams } from '../types';
-import { FadeIn, ScreenHeader, tintRed } from '../account/kit';
+import { FadeIn, ScreenHeader } from '../account/kit';
 import { hasBranches } from '../branches';
-import { feature, showGame } from '../config';
+import { activeStore, feature, showGame } from '../config';
+import { currencyLabel } from '../country/money';
 import { LensGameCard } from '../lensgame/LensGameCard';
+import { LENSES, lensUi, useLensAddons } from '../LensPicker';
+import { Ban, Bar, Pr, WebTag } from '../ui/new-b/kit';
 
-const GUIDE = [
-  { icon: 'eye-outline' as const,
-    ar: ['عدسات أحادية الرؤية', 'لتصحيح قصر أو طول النظر بقوة واحدة. الخيار الأنسب للاستخدام اليومي.'],
-    en: ['Single vision', 'One power for near- or far-sightedness. The everyday choice.'] },
-  { icon: 'layers-outline' as const,
-    ar: ['عدسات متعددة البؤر (تدريجية)', 'تنتقل بسلاسة بين النظر البعيد والمتوسط والقريب بدون خط فاصل.'],
-    en: ['Progressive', 'Smooth change between far, middle and near with no visible line.'] },
-  { icon: 'phone-portrait-outline' as const,
-    ar: ['فلتر الضوء الأزرق', 'يقلل إجهاد العين أمام الشاشات والألعاب لفترات طويلة.'],
-    en: ['Blue-light filter', 'Reduces eye strain from long screen and gaming sessions.'] },
-  { icon: 'sunny-outline' as const,
-    ar: ['عدسات متغيرة اللون', 'تغمق في الشمس وتصفو في الداخل، حماية من الأشعة فوق البنفسجية.'],
-    en: ['Photochromic', 'Darken in sunlight and clear indoors, with UV protection.'] },
-  { icon: 'ellipse-outline' as const,
-    ar: ['العدسات اللاصقة', 'يومية أو شهرية أو سنوية. اختر حسب راحتك وطبيعة استخدامك.'],
-    en: ['Contact lenses', 'Daily, monthly or yearly. Pick by comfort and how you use them.'] },
+// Photos from the design (no Gamer imagery: owner rule). Prices always come from the Shopify lens products.
+const CARDS = [
+  { handle: 'lens-addon-uv', img: require('../../assets/design-b/lens-uv.jpg') },
+  { handle: 'lens-addon-blue-cut', img: require('../../assets/design-b/lens-bluecut.jpg') },
+  { handle: 'lens-addon-night-driving', img: require('../../assets/design-b/lens-nightdrive.jpg') },
 ];
 
 export default function LensGuideScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootParams>>();
-  const { t, row, lang } = useI18n();
+  const { t, lang } = useI18n();
+  const { row, alignStart } = useDir();
   const insets = useSafeAreaInsets();
+  const addons = useLensAddons();
+  const ar = lang === 'ar';
+  const cur = currencyLabel(activeStore().currency, ar ? 'ar' : 'en');
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <ScreenHeader title={t('lensGuide')} onBack={() => nav.goBack()} />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 24 }}>
-        {GUIDE.map((g, i) => (
-          <FadeIn key={g.en[0]} index={i}>
-            <View style={[s.card, shadow]}>
-              <View style={{ flexDirection: row, alignItems: 'center', gap: 12 }}>
-                <View style={s.ic} importantForAccessibility="no"><Ionicons name={g.icon} size={22} color={colors.red} /></View>
-                <T style={{ fontFamily: font.black, fontSize: 16, flex: 1 }}>{g[lang][0]}</T>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, gap: 12, paddingBottom: 24 }}>
+        <View style={{ gap: 6, alignItems: alignStart }}>
+          <T style={{ fontSize: 15, lineHeight: 24, color: colors.muted }}>{ar ? 'ثلاثة أسئلة تكفي لاختيار عدستك. الأسعار للزوج وحصرية أونلاين' : 'Three questions are enough to choose your lens. Prices are per pair and online exclusive'}</T>
+          <WebTag text={ar ? 'حصري أونلاين' : 'Online exclusive'} />
+        </View>
+        {CARDS.map((c, i) => {
+          const l = LENSES.find((x) => x.handle === c.handle);
+          if (!l) return null;
+          const u = lensUi(l, lang);
+          const a = addons?.[c.handle];
+          return (
+            <FadeIn key={c.handle} index={i}>
+              <View style={s.card} testID="lens-guide-card" accessible accessibilityLabel={`${u.code}. ${u.desc}${a ? `. ${a.price} ${cur}` : ''}`}>
+                <View style={s.photo}>
+                  <Image source={c.img} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  <View style={s.code}>
+                    <Text style={{ fontFamily: font.bold, fontSize: 18, lineHeight: 24, color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 8 }}>{u.code}</Text>
+                  </View>
+                </View>
+                <View style={[s.body, { flexDirection: row }]}>
+                  <T style={{ flex: 1, fontSize: 15, lineHeight: 24, color: colors.ink }}>{u.desc}</T>
+                  {a ? <Pr amount={String(a.price)} cur={cur} size={18} /> : null}
+                </View>
               </View>
-              <T style={{ color: colors.muted, lineHeight: 22 }}>{g[lang][1]}</T>
-            </View>
-          </FadeIn>
-        ))}
+            </FadeIn>
+          );
+        })}
+        <Ban icon="info" text={ar ? 'متعددة البؤر (بروجرسيف) تُطلب وتُقاس في الفرع' : 'Progressive lenses are ordered and measured in a branch'} />
         {showGame && feature('rewards') ? <LensGameCard onPress={() => nav.navigate('LensGame')} /> : null}
-        {hasBranches() ? <Button title={t('bookExam')} icon="calendar-outline" onPress={() => nav.navigate('Booking')} style={{ marginTop: 6 }} /> : null}
-        <Button title={t('uploadRx')} icon="document-text-outline" variant="ghost" onPress={() => nav.navigate('Prescription')} />
+        <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 4 }}>
+          {hasBranches() ? <TextLink tone="black" title={t('bookExam')} onPress={() => nav.navigate('Booking')} /> : null}
+          <TextLink tone="black" title={t('uploadRx')} onPress={() => nav.navigate('Prescription')} />
+        </View>
       </ScrollView>
+      <Bar pad={insets.bottom}>
+        <Button testID="lens-guide-shop" title={ar ? 'اختر إطاراً وأضف عدساتك' : 'Pick a frame and add your lenses'}
+          onPress={() => nav.navigate('Tabs', { screen: 'Shop', params: { collection: 'eyeglasses-all-brands', title: ar ? 'نظارات طبية' : 'Eyeglasses' } })} />
+      </Bar>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, gap: 10 },
-  ic: { width: 42, height: 42, borderRadius: 21, backgroundColor: tintRed, alignItems: 'center', justifyContent: 'center' },
+  card: { backgroundColor: '#FFFFFF', borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  photo: { height: 130, backgroundColor: colors.stage },
+  code: { position: 'absolute', bottom: 10, left: 16 },
+  body: { alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 14 },
 });
